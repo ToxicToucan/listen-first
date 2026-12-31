@@ -16,6 +16,10 @@ export const presets: Record<string, { file: string; own?: number }> = {
   clara: { file: 'en-gb-f' },
   narrator: { file: 'en-gb-own-narrator', own: require('../../../assets/voices/pokka/narrator.bin') },
   reaper: { file: 'en-gb-own-reaper', own: require('../../../assets/voices/pokka/reaper.bin') },
+  'reaper-dramatic': {
+    file: 'en-gb-own-reaper-dramatic',
+    own: require('../../../assets/voices/pokka/reaper-dramatic.bin'),
+  },
   walter: { file: 'en-us-m' },
   dean: { file: 'en-us-m2' },
   grace: { file: 'en-us-f' },
@@ -37,7 +41,7 @@ export const styles: Record<string, number> = {
 };
 
 const of = (from: PackId, name: string, group: Group, sample: number): Speaker => ({
-  id: name.toLowerCase().replace('é', 'e'),
+  id: name.toLowerCase().replace('é', 'e').replace(' ', '-'),
   name,
   from,
   group,
@@ -66,6 +70,12 @@ export const speakers: Speaker[] = [
   of('pokka', 'Oliver', 'British men', require('../../../assets/voices/samples/pokka-oliver.m4a')),
   of('pokka', 'Narrator', 'British men', require('../../../assets/voices/samples/pokka-narrator.m4a')),
   of('pokka', 'Reaper', 'British men', require('../../../assets/voices/samples/pokka-reaper.m4a')),
+  of(
+    'pokka',
+    'Reaper Dramatic',
+    'British men',
+    require('../../../assets/voices/samples/pokka-reaper-dramatic.m4a'),
+  ),
   of('kokoro', 'Emma', 'British women', require('../../../assets/voices/samples/kokoro-emma.m4a')),
   of('kokoro', 'Isabella', 'British women', require('../../../assets/voices/samples/kokoro-isabella.m4a')),
   of('phonon', 'Bryony', 'British women', require('../../../assets/voices/samples/phonon-bryony.m4a')),
