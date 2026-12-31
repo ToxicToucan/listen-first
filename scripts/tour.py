@@ -402,6 +402,9 @@ def _():
     scroll_to("Test voice, Pokka")
     shot("own-voice")
     tap("Change Test voice")
+    if find("Continue"):  # What a new iPhone says about its keyboard.
+        tap("Continue")
+    assert expect("Name of the voice")["y"] < 560, "the keyboard covers the name"
     shot("own-voice-change")
     tap("Keep the name")
 

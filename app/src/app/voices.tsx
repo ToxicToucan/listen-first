@@ -32,6 +32,8 @@ export default function Voices() {
   return (
     <View style={styles.fill}>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
           {
