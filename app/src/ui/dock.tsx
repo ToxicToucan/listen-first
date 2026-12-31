@@ -10,6 +10,7 @@ import { speakerOf } from '@/voice/on-phone/speakers';
 
 import { Listening, sleepWords } from './listening';
 import { Key, Words } from './parts';
+import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
 import { useDesk, useNarration, useNarrationPart } from './use-desk';
 
@@ -66,53 +67,60 @@ export function Dock({ insets }: { insets: Edges }) {
             ? `${share}% · ${left} · ${isFrench ? frenchName(desk) : voiceName(desk)}`
             : 'Nothing to read yet';
   return (
-    <View
-      style={[
-        styles.dock,
-        {
-          backgroundColor: theme.bar,
-          borderColor: theme.mainLine,
-          paddingBottom: Math.max(14, insets.bottom),
-          paddingLeft: 14 + (insets.left ?? 0),
-          paddingRight: 14 + (insets.right ?? 0),
-        },
-      ]}>
-      <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
-        {said}
-      </Words>
-      {isOpen && <Listening />}
-      <View style={styles.keys} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-        <Key
-          icon="rewind"
-          says={`Back ${desk.skip} seconds`}
-          onPress={() => narrator.skip(-desk.skip)}
-          style={styles.key}
-        />
-        <Key
-          icon={isPlaying ? 'pause' : 'play'}
-          says={isPlaying ? 'Pause' : 'Play'}
-          isMain
-          isDisabled={length === 0}
-          onPress={() => (isPlaying ? narrator.pause() : narrator.play())}
-          style={styles.play}
-        />
-        <Key
-          icon="skip"
-          says={`Forward ${desk.skip} seconds`}
-          onPress={() => narrator.skip(desk.skip)}
-          style={styles.key}
-        />
-        <Key
-          label={`${speed}×`}
-          icon={width >= widthForIcon ? 'clock' : undefined}
-          says={`Speed ${speed}, sleep timer and more`}
-          isOn={isOpen}
-          onPress={() => setOpen(!isOpen)}
-          style={[styles.speed, width >= widthForIcon && styles.wider]}
-        />
-        <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={styles.key} />
+    <>
+      {isOpen && <Beside onClose={() => setOpen(false)} />}
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: theme.bar,
+            borderColor: theme.mainLine,
+            paddingBottom: Math.max(14, insets.bottom),
+            paddingLeft: 14 + (insets.left ?? 0),
+            paddingRight: 14 + (insets.right ?? 0),
+          },
+        ]}>
+        <Sheet isOpen={isOpen} onClose={() => setOpen(false)}>
+          <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+            <Listening />
+          </View>
+        </Sheet>
+        <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
+          {said}
+        </Words>
+        <View style={styles.keys} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+          <Key
+            icon="rewind"
+            says={`Back ${desk.skip} seconds`}
+            onPress={() => narrator.skip(-desk.skip)}
+            style={styles.key}
+          />
+          <Key
+            icon={isPlaying ? 'pause' : 'play'}
+            says={isPlaying ? 'Pause' : 'Play'}
+            isMain
+            isDisabled={length === 0}
+            onPress={() => (isPlaying ? narrator.pause() : narrator.play())}
+            style={styles.play}
+          />
+          <Key
+            icon="skip"
+            says={`Forward ${desk.skip} seconds`}
+            onPress={() => narrator.skip(desk.skip)}
+            style={styles.key}
+          />
+          <Key
+            label={`${speed}×`}
+            icon={width >= widthForIcon ? 'clock' : undefined}
+            says={`Speed ${speed}, sleep timer and more`}
+            isOn={isOpen}
+            onPress={() => setOpen(!isOpen)}
+            style={[styles.speed, width >= widthForIcon && styles.wider]}
+          />
+          <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={styles.key} />
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 

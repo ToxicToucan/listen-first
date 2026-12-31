@@ -1,10 +1,12 @@
 /** A short message over the page, with Undo when there is something to take back. */
 
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { Animated, StyleSheet } from 'react-native';
 
 import { tell } from '@/state/desk';
 
 import { Key, Words } from './parts';
+import { useSwipeDown } from './sheet';
 import { useTheme } from './theme';
 import { useDesk } from './use-desk';
 
@@ -12,9 +14,13 @@ export function Note({ bottom }: { bottom: number }) {
   const theme = useTheme();
   const { note, busy } = useDesk();
   const text = busy ?? note?.text;
+  // What is still being done stays until it is.
+  const { y, handlers } = useSwipeDown(() => !busy && tell(null));
+  useEffect(() => y.setValue(0), [text, y]);
   if (!text) return null;
   return (
-    <View
+    <Animated.View
+      {...(!busy && handlers)}
       accessibilityLiveRegion="polite"
       style={[
         styles.note,
@@ -23,6 +29,7 @@ export function Note({ bottom }: { bottom: number }) {
           backgroundColor: theme.selected,
           borderColor: theme.edge,
           boxShadow: `3px 3px 0 ${theme.shadow}`,
+          transform: [{ translateY: y }],
         },
       ]}>
       <Words color={theme.onSelected} style={styles.words}>
@@ -38,7 +45,7 @@ export function Note({ bottom }: { bottom: number }) {
           }}
         />
       )}
-    </View>
+    </Animated.View>
   );
 }
 

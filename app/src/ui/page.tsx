@@ -18,6 +18,8 @@ export function Page({ title, right, children }: { title: string; right?: ReactN
       <ScrollView
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        // The keyboard goes down with the finger.
+        keyboardDismissMode="interactive"
         contentContainerStyle={[
           styles.content,
           {

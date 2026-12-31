@@ -76,8 +76,8 @@ export default function Web() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { paddingTop: Math.max(insets.top, 20) }]}>
-      {/* A swipe from the edge goes to the page before, as in any browser. */}
-      <Stack.Screen options={{ gestureEnabled: false }} />
+      {/* A swipe from the edge goes to the page before, as in any browser, and at the first one it closes this. */}
+      <Stack.Screen options={{ gestureEnabled: !canGoBack }} />
       <View style={[styles.bar, { paddingLeft: gap.lg + insets.left, paddingRight: gap.lg + insets.right }]}>
         <Key icon="close" says="Close the browser" onPress={goBack} />
         <Field
@@ -119,7 +119,8 @@ export default function Web() {
           onError={() => tell('That page didn’t open.')}
           // The phone lets go of a page when memory runs low, and the screen would stay white.
           onContentProcessDidTerminate={() => page.current?.reload()}
-          allowsBackForwardNavigationGestures
+          allowsBackForwardNavigationGestures={canGoBack}
+          pullToRefreshEnabled
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction
           mediaCapturePermissionGrantType="deny"

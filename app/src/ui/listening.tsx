@@ -1,5 +1,6 @@
 /** Speed, the sleep timer and the rest of what changes how it is heard. It opens from the bar that plays. */
 
+import { useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { changeExtras, narrator, setAwake, setSkip, setSpeed } from '@/state/desk';
@@ -24,12 +25,18 @@ export function Listening() {
   const { doc, sections, pages } = useDesk();
   const isTimed = useNarrationPart((now) => now.sleep !== null);
   const isPart = useNarrationPart((now) => now.sleep === 'part');
-  const { height } = useWindowDimensions();
+  const most = useWindowDimensions().height * 0.5;
+  const [inside, setInside] = useState(0);
   const { french, practice, isHiding } = useExtras();
   const part =
     doc?.kind === 'pages' && pages.length > 1 ? 'Page end' : sections.length > 1 ? 'Section end' : null;
   return (
-    <ScrollView style={{ maxHeight: height * 0.5 }} contentContainerStyle={styles.all}>
+    <ScrollView
+      style={{ maxHeight: most }}
+      contentContainerStyle={styles.all}
+      // Without anything to scroll, a swipe down closes it wherever it starts.
+      scrollEnabled={inside > most}
+      onContentSizeChange={(_, tall) => setInside(tall)}>
       <SpeedChoice />
       {french && (
         <Choices name="Each French sentence">

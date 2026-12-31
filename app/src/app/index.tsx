@@ -43,6 +43,21 @@ export default function Home() {
         <PasteKey isLarge />
         <View style={styles.keys}>
           <Key
+            says="Write something to hear"
+            icon="write"
+            isTall
+            onPress={() => router.push('/write')}
+            style={styles.way}
+          />
+          <Key
+            says="Pick the pages of a comic"
+            icon="comic"
+            isTall
+            onPress={() => void takePhoto('library', { kind: 'comic' })}
+            style={styles.way}
+          />
+          <Key says="Open a file" icon="file" isTall onPress={() => void pickFile()} style={styles.way} />
+          <Key
             says="Pick photos to read"
             icon="photo"
             isTall
@@ -57,25 +72,10 @@ export default function Home() {
             style={styles.way}
           />
           <Key
-            says="Pick the pages of a comic"
-            icon="comic"
-            isTall
-            onPress={() => void takePhoto('library', { kind: 'comic' })}
-            style={styles.way}
-          />
-          <Key says="Open a file" icon="file" isTall onPress={() => void pickFile()} style={styles.way} />
-          <Key
             says="Open a website"
             icon="web"
             isTall
             onPress={() => router.push('/web')}
-            style={styles.way}
-          />
-          <Key
-            says="Write something to hear"
-            icon="write"
-            isTall
-            onPress={() => router.push('/write')}
             style={styles.way}
           />
         </View>
