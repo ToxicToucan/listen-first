@@ -365,14 +365,13 @@ def _():
     assert any("Marcel" in one for one in said), "another voice stood in"
 
 
-@check("Reads with Reaper Dramatic, a Pokka voice with pauses of its own")
+@check("Picks Reaper Dramatic, which has pauses of its own")
 def _():
     get_voice("Reaper Dramatic", "Pokka", "British men")
-    for _ in range(6):
-        if expect("Back")["y"] > 0:
-            break
-        ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
-    tap("Back")
+
+
+@check("Reads with Reaper Dramatic")
+def _():
     paste(story)
     said = listen(8, "reaper")
     assert any("Reaper Dramatic" in one for one in said), "another voice stood in"
