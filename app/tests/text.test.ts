@@ -52,7 +52,7 @@ test('cuts a very long sentence and loses no letter', () => {
 test('says an address as its site and skips marks and sources', () => {
   const text = 'Look ★ at https://www.example.com/a/b?c=1, it is true.[12] 🙂 Yes';
   const { text: said, wordAt } = speechOf(wordsOf(text));
-  expect(said).toBe('Look at link to example.com, it is true. Yes');
+  expect(said).toBe('Look at link to example dot com, it is true. Yes');
   const words = wordsOf(text).map(({ from, to }) => text.slice(from, to));
   expect(words[wordAt(said.indexOf('to example'))]).toBe('https://www.example.com/a/b?c=1,');
   expect(words[wordAt(said.indexOf('Yes'))]).toBe('Yes');
