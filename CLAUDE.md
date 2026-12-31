@@ -38,6 +38,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - A picked order holds for the pages after it (`readingLike`). A box that was drawn is only for its page.
 - Marks are places too (`state/marks.ts`), so they stay when the order changes.
 - `isLater` in `desk.ts` decides if something new waits in `next`. `narrator.onEnd` opens the next one without closing the lock screen's session, and a time to sleep goes on counting. What waits can't ask, so its columns are guessed.
+- The PC's page with the code has a port of its own that only the PC can use (`own` in `pc/server.py`), because what comes through Tailscale looks local. Never serve the page on the phone's port.
 - Files from the PC wait in `pc/waiting` until the phone has opened them. Only with the key, and only IDs from the list.
 - Repeats and gaps are made in `voice/take.ts` as sound, so they also work while the phone is locked.
 - What can be set is on `app/settings.tsx`, behind one key on Home. A new setting goes there or on a page behind one of its rows, not on Home. The keys for speed, skips and the screen are the same parts as in the bar that plays (`ui/listening.tsx`).

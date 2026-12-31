@@ -192,8 +192,8 @@ def as_bytes(kind, value):
     return {"words": b"W", "end": b"E", "problem": b"P"}[kind] + struct.pack("<I", len(body)) + body
 
 
-def handler(studio, settings, waiting, port):
-    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+def handler(studio, settings, waiting, port, own=False):
+    """`port` is where the phone asks. `own` is for the second door, which only this PC itself can use."""
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -281,8 +281,13 @@ def handler(studio, settings, waiting, port):
             self.answer(200, {"files": waiting.list()})
 
         def page(self):
-            """The code for the phone. It has the key in it, so only this PC itself gets to see it."""
-            if self.client_address[0] != "127.0.0.1" or self.headers.get("Host") not in hosts:
+            """The code for the phone. It has the key in it, so only this PC itself gets to see it.
+
+            It has a door of its own. What comes through Tailscale looks like it comes from this PC, so the
+            door of the phone can't tell the two apart.
+            """
+            here_only = self.server.server_address[1]
+            if not own or self.headers.get("Host") not in {f"127.0.0.1:{here_only}", f"localhost:{here_only}"}:
                 return self.answer(403, {"problem": "Open this page on the PC itself."})
             import segno
 
@@ -386,13 +391,20 @@ def main():
     from voices import device, families
 
     studio = Studio(families)
+    waiting = Waiting(asked.settings.parent / "waiting")
     try:
-        server = Server(("0.0.0.0", asked.port), handler(studio, settings, Waiting(asked.settings.parent / "waiting"), asked.port))
+        server = Server(("0.0.0.0", asked.port), handler(studio, settings, waiting, asked.port))
     except OSError:
         sys.exit(f"Port {asked.port} is taken. Is the voice server open in another window?")
     print("Runs on the " + ("graphics card." if device == "cuda" else "processor."), flush=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    page = f"http://127.0.0.1:{asked.port}/"
+    of_page = handler(studio, settings, waiting, asked.port, own=True)
+    try:
+        own = Server(("127.0.0.1", asked.port + 1), of_page)
+    except OSError:
+        own = Server(("127.0.0.1", 0), of_page)  # Any port that is free.
+    threading.Thread(target=own.serve_forever, daemon=True).start()
+    page = f"http://127.0.0.1:{own.server_address[1]}/"
     print(f"To connect a phone, open {page} on this PC. Close this window to stop.", flush=True)
     if not asked.no_page:
         webbrowser.open(page)
