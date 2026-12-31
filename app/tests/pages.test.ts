@@ -1,4 +1,13 @@
-import { isPlain, pageLines, readingOf, splitRows, touched, type Page, type Row } from '@/domain/pages';
+import {
+  isPlain,
+  mendRows,
+  pageLines,
+  readingOf,
+  splitRows,
+  touched,
+  type Page,
+  type Row,
+} from '@/domain/pages';
 
 const letter = 6;
 const row = (text: string, x: number, y: number, h = 10): Row => {
@@ -79,4 +88,31 @@ test('a word that was cut at the end of a row is whole again', () => {
   expect(line.text).toContain('in the cupboard where');
   expect(line.spots[line.words.findIndex(({ say }) => say === 'where')].y).toBe(94);
   expect(line.spots).toHaveLength(line.words.length);
+});
+
+test('mends rows that came in parts, also ones cut inside a word, and leaves columns apart', () => {
+  const rows = [
+    ...left.map((text, number) => row(text, 50, 100 + number * 14)),
+    ...rightSide.map((text, number) => row(text, 330, 100 + number * 14)),
+  ];
+  const cut = rows.flatMap((one, number) => {
+    const { words, y, h } = one;
+    if (number % 2) return [one];
+    const at = 3;
+    const part = (some: Row['words']): Row => ({
+      x: some[0].x,
+      y,
+      h,
+      w: some.at(-1)!.x + some.at(-1)!.w - some[0].x,
+      words: some,
+    });
+    const { text, x, w } = words[at];
+    const start = { ...words[at], text: text.slice(0, 1), w: letter };
+    const end = { ...words[at], text: text.slice(1), x: x + letter, w: w - letter };
+    return [part([end, ...words.slice(at + 1)]), part([...words.slice(0, at), start])];
+  });
+  expect(cut.length).toBeGreaterThan(rows.length);
+  const said = (all: Row[]) => all.map(({ words }) => words.map(({ text }) => text).join(' ')).sort();
+  expect(said(mendRows(cut))).toEqual(said(rows));
+  expect(readingOf(page(mendRows(cut))).areas).toHaveLength(2);
 });

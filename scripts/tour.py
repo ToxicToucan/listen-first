@@ -105,7 +105,7 @@ def check(name):
 def listen(seconds, name):
     """Waits for the first word, then watches the light and keeps a few screens."""
     began = time.time()
-    expect("Pause", 20)
+    expect("Back 5 seconds", 40)
     while find("Getting the voice"):
         assert time.time() - began < 60, "the voice never came"
         time.sleep(0.1)
@@ -120,7 +120,7 @@ def listen(seconds, name):
 
 def paste(text):
     simctl("pbcopy", text=text)
-    tap("Paste and read")
+    tap("Paste")
     time.sleep(1)
     if find("Allow Paste"):
         tap("Allow Paste")
@@ -160,7 +160,7 @@ for _ in range(4):
 
 @check("Opens")
 def _():
-    expect("Paste and read", 120)
+    expect("Paste", 120)
     shot("home")
 
 
@@ -177,7 +177,7 @@ def _():
     tap("Voice:")
     tap("Download")
     began = time.time()
-    while not find("Remove these voices"):
+    while not find("Remove ("):
         assert time.time() - began < 420, f"still: {[name[:80] for name, _ in elements()][:20]}"
         time.sleep(3)
     print(f"Kokoro was there after {time.time() - began:.0f} s", flush=True)

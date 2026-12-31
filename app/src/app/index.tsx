@@ -77,7 +77,7 @@ export default function Home() {
           </Words>
         )}
       </ScrollView>
-      {isHeard && <Dock bottom={insets.bottom} />}
+      {isHeard && <Dock insets={insets} />}
       <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
     </View>
   );

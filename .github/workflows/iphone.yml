@@ -113,3 +113,27 @@ jobs:
             base64 -i small.jpg | fold -w 1000
             echo "screen-end"
           done
+
+  # A draft is only seen by who can write to the repository. Nothing here publishes one.
+  draft:
+    needs: build
+    if: (inputs.task || github.event.label.name) == 'build-ipa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: ipa
+      - run: |
+          file=$(ls AlterVox-*.ipa)
+          name=${file#AlterVox-}
+          gh release create "v${name%-unsigned.ipa}" "$file" --draft --prerelease --title "Test build ${name%-unsigned.ipa}" \
+            --notes "Unsigned test build from commit $GITHUB_SHA. A sideloading tool signs it."

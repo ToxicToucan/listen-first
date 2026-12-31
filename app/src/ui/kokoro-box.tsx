@@ -31,7 +31,7 @@ export function KokoroBox({ desk, isOffer }: { desk: Desk; isOffer?: boolean }) 
           />
         ))}
         <View style={styles.words}>
-          <Key label={`Remove these voices (${megabytes} MB)`} onPress={dropKokoro} />
+          <Key label={`Remove (${megabytes} MB)`} onPress={dropKokoro} />
         </View>
       </Box>
     );

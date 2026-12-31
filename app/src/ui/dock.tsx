@@ -18,7 +18,10 @@ export function voiceName({ voice, pc }: Desk): string {
   return 'iPhone';
 }
 
-export function Dock({ bottom = 0 }: { bottom?: number }) {
+type Edges = { bottom: number; left?: number; right?: number };
+
+/** Its color runs to the edges of the screen, and `insets` keep the keys clear of the camera and the clock. */
+export function Dock({ insets }: { insets: Edges }) {
   const theme = useTheme();
   const desk = useDesk();
   const { status, line, isWaiting, isStandIn, isSilent, speed } = useNarration();
@@ -40,7 +43,13 @@ export function Dock({ bottom = 0 }: { bottom?: number }) {
     <View
       style={[
         styles.dock,
-        { backgroundColor: theme.bar, borderColor: theme.accent, paddingBottom: Math.max(14, bottom) },
+        {
+          backgroundColor: theme.bar,
+          borderColor: theme.accent,
+          paddingBottom: Math.max(14, insets.bottom),
+          paddingLeft: 14 + (insets.left ?? 0),
+          paddingRight: 14 + (insets.right ?? 0),
+        },
       ]}>
       <Words kind="small" color={theme.muted} numberOfLines={1} accessibilityLiveRegion="polite">
         {said}
@@ -79,7 +88,7 @@ export function Dock({ bottom = 0 }: { bottom?: number }) {
 }
 
 const styles = StyleSheet.create({
-  dock: { borderTopWidth: 2, paddingHorizontal: 14, paddingTop: 9, gap: gap.sm },
+  dock: { borderTopWidth: 2, paddingTop: 9, gap: gap.sm },
   keys: { flexDirection: 'row', gap: gap.sm },
   key: { flexGrow: 1, flexBasis: 0, minHeight: 48, width: undefined },
   play: { flexGrow: 1.6, flexBasis: 0, minHeight: 48, width: undefined },

@@ -107,28 +107,24 @@ export default function Read() {
               <PasteChoice />
             </View>
           )}
-          {!isPicking && <Dock bottom={insets.bottom} />}
+          {!isPicking && <Dock insets={{ bottom: insets.bottom }} />}
         </View>
         <Note bottom={18} />
       </View>
     );
   }
+  const beside = { paddingLeft: insets.left, paddingRight: insets.right };
   return (
-    <View
-      style={[
-        styles.grow,
-        { paddingTop: Math.max(insets.top, 20), paddingLeft: insets.left, paddingRight: insets.right },
-      ]}>
-      <View style={styles.top}>
-        {title}
-        {!isPicking && tools}
+    <View style={[styles.grow, { paddingTop: Math.max(insets.top, 20) }]}>
+      <View style={[styles.grow, beside]}>
+        <View style={styles.top}>
+          {title}
+          {!isPicking && tools}
+        </View>
+        <View style={styles.grow}>{page}</View>
+        {isPicking && <View style={[styles.under, { paddingBottom: insets.bottom + 14 }]}>{tools}</View>}
       </View>
-      <View style={styles.grow}>{page}</View>
-      {isPicking ? (
-        <View style={[styles.under, { paddingBottom: insets.bottom + 14 }]}>{tools}</View>
-      ) : (
-        <Dock bottom={insets.bottom} />
-      )}
+      {!isPicking && <Dock insets={insets} />}
       <Note bottom={insets.bottom + 120} />
     </View>
   );

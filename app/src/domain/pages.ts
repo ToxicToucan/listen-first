@@ -46,6 +46,37 @@ export function splitRows(rows: Row[]): Row[] {
   });
 }
 
+/** Puts a row back together that came in parts. Apple's PDFKit now and then gives half a row and then the rest. */
+export function mendRows(rows: Row[]): Row[] {
+  const mended: Row[] = [];
+  for (const row of [...rows].sort((a, b) => a.x - b.x)) {
+    const at = mended.findIndex((one) => {
+      const gap = row.x - right(one);
+      const height = Math.max(one.h, row.h);
+      const beside = Math.min(bottom(one), bottom(row)) - Math.max(one.y, row.y);
+      // No further away than the next word. A gap between columns is wider.
+      return beside > height * 0.7 && gap < height * 0.7 && gap > -height * 0.5;
+    });
+    if (at < 0) {
+      mended.push(row);
+      continue;
+    }
+    const { words, h, ...before } = mended[at];
+    const [last, first] = [words.at(-1)!, row.words[0]];
+    // The cut can also be inside a word.
+    const isOneWord = first.x - right(last) < h * 0.08;
+    const joined = isOneWord
+      ? [
+          ...words.slice(0, -1),
+          { ...around([last, first]), text: last.text + first.text },
+          ...row.words.slice(1),
+        ]
+      : [...words, ...row.words];
+    mended[at] = { ...around([{ ...before, h }, row]), words: joined };
+  }
+  return mended.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
 /** Puts rows that stand under each other into blocks. */
 export function areasOf(rows: Row[]): Area[] {
   const areas: number[][] = [];

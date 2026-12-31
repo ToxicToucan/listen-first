@@ -3,7 +3,7 @@
 import { requireOptionalNativeModule, type NativeModule } from 'expo';
 import { Directory, File } from 'expo-file-system';
 
-import { splitRows, type Page, type Row } from '@/domain/pages';
+import { mendRows, splitRows, type Page, type Row } from '@/domain/pages';
 
 import type { PageReader } from './page-reader.types';
 
@@ -20,8 +20,8 @@ const toPage = ({ width, height, rows }: Found, picture: File): Page => ({
   height,
   // Only the name: iOS moves the app's folder with every update.
   image: `${picture.parentDirectory.name}/${picture.name}`,
-  rows: splitRows(
-    rows.map((words) => ({ x: 0, y: 0, w: 0, h: Math.max(...words.map(({ h }) => h)), words })),
+  rows: mendRows(
+    splitRows(rows.map((words) => ({ x: 0, y: 0, w: 0, h: Math.max(...words.map(({ h }) => h)), words }))),
   ),
 });
 
