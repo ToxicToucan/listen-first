@@ -3,6 +3,7 @@
  * and is read at once. Pages of the app only ask it and show it.
  */
 
+import { getStringAsync } from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
 
 import {
@@ -33,6 +34,7 @@ import type { OpenedPages } from '@/files/page-reader.types';
 import { dropFolder, folderOf } from '@/files/pictures';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
+import { lockScreen } from '@/voice/lock-screen';
 import { Narrator, skipLengths, type Choice } from '@/voice/narrator';
 import { kokoro } from '@/voice/on-phone/kokoro';
 import { getPack, packState, removePack } from '@/voice/on-phone/packs';
@@ -707,6 +709,29 @@ function closeDoc() {
   set({ doc: null, sections: [], pages: [], lines: [], picking: null, before: null });
 }
 
+// ---- From Shortcuts and the Action button
+
+/** Reads on: what is open, or else what was read last. */
+export async function goOn(): Promise<void> {
+  await start();
+  const last = desk.doc ?? desk.recent[0];
+  if (!last) return tell('Nothing to go on with yet. Paste something first.');
+  if (!(await openDoc(last.id)) || desk.picking !== null) return;
+  if (narrator.now.status !== 'playing') narrator.play();
+}
+export async function readCopied(): Promise<void> {
+  const text = await getStringAsync().catch(() => '');
+  if (text.trim()) await takeText(text);
+  else tell('Nothing to paste. Copy some text first.');
+}
+export async function lookForWanted(): Promise<void> {
+  const wanted = lockScreen?.takeWanted();
+  if (wanted?.what === 'go-on') await goOn();
+  else if (wanted?.what === 'copied') await readCopied();
+  else if (wanted?.what === 'text' && wanted.text.trim()) await takeText(wanted.text);
+}
+lockScreen?.addListener('onWanted', () => void lookForWanted());
+
 // ---- From other apps
 
 /** Takes what the share sheet left. It is looked for when the app opens and each time it comes back. */
@@ -727,6 +752,12 @@ export function takeLink(link: string): boolean {
   }
   if (link.startsWith('file://')) {
     void takeFile(link, decodeURIComponent(link.split('/').at(-1) ?? ''));
+    return true;
+  }
+  // The same as Shortcuts, for a link on a website or in a note.
+  const asked = /^[\w.+-]+:\/\/\/?(go-on|copied)\/?$/.exec(link)?.[1];
+  if (asked) {
+    void (asked === 'go-on' ? goOn() : readCopied());
     return true;
   }
   const shared = /^[\w.+-]+:\/\/\/?shared\/?(?:\?(.*))?$/.exec(link);

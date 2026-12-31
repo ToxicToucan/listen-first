@@ -3,17 +3,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, View } from 'react-native';
 
-import { addTarget, setPasteMode, takeFile, takeText, tell } from '@/state/desk';
+import { addTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
 
 import { Key, Words } from './parts';
 import { useDesk } from './use-desk';
 import { fonts, keyLook, useTheme } from './theme';
-
-async function pasteNow() {
-  const text = await Clipboard.getStringAsync().catch(() => '');
-  if (text.trim()) await takeText(text);
-  else tell('Nothing to paste. Copy some text first.');
-}
 
 /** Apple's own paste key doesn't ask for permission each time, so it is used where there is one. */
 export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
@@ -26,7 +20,7 @@ export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
         says="Paste and read"
         isMain
         isTall={isLarge}
-        onPress={() => void pasteNow()}
+        onPress={() => void readCopied()}
       />
     );
   }

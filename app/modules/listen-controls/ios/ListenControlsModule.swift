@@ -9,12 +9,27 @@ public final class ListenControlsModule: Module {
   /// iOS puts an app to sleep in the short gap between two sentences when nothing plays, so silence does.
   private var silence: AVAudioPlayer?
   private var title = ""
+  private var wantedObserver: NSObjectProtocol?
   private var skipSeconds = 5
 
   public func definition() -> ModuleDefinition {
     Name("ListenControls")
 
-    Events("onCommand")
+    Events("onCommand", "onWanted")
+
+    // Shortcuts and the Action button leave what they want in the settings, because the app may still be starting.
+    OnCreate {
+      self.wantedObserver = NotificationCenter.default.addObserver(
+        forName: Notification.Name("ListenWanted"), object: nil, queue: .main
+      ) { [weak self] _ in self?.sendEvent("onWanted", [:]) }
+    }
+
+    /// What was asked for, once.
+    Function("takeWanted") { () -> [String: String]? in
+      let wanted = UserDefaults.standard.dictionary(forKey: "ListenWanted") as? [String: String]
+      if wanted != nil { UserDefaults.standard.removeObject(forKey: "ListenWanted") }
+      return wanted
+    }
 
     AsyncFunction("playing") { (title: String, done: Double, all: Double, speed: Double) throws in
       let session = AVAudioSession.sharedInstance()
@@ -53,6 +68,7 @@ public final class ListenControlsModule: Module {
     }.runOnQueue(.main)
 
     OnDestroy {
+      if let observer = self.wantedObserver { NotificationCenter.default.removeObserver(observer) }
       DispatchQueue.main.async { self.end() }
     }
   }

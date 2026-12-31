@@ -225,6 +225,32 @@ def _():
     tap("Pause")
 
 
+@check("Opens speed, timer and skips")
+def _():
+    paste(story)
+    listen(1, "before-choices")
+    tap("Speed 1, sleep timer")
+    tap("Stop after 15 minutes")
+    tap("Skip 15 seconds")
+    expect("Forward 15 seconds")
+    assert any("stops in 15 min" in label for label, _ in elements()), "the bar doesn't tell of the timer"
+    shot("choices")
+    tap("Skip 5 seconds")
+    tap("Off")
+    tap("Speed 1, sleep timer")
+    tap("Pause")
+
+
+@check("Goes on when Shortcuts ask for it")
+def _():
+    simctl("openurl", "altervox://go-on")
+    time.sleep(2)
+    if find("Open"):
+        tap("Open")
+    listen(1, "go-on")
+    tap("Pause")
+
+
 @check("Adds a section")
 def _():
     tap("Adds a section")
