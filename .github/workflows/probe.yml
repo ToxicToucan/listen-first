@@ -1,0 +1,15 @@
+name: Probe
+on:
+  push:
+    branches: [claude/pdf-words]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: swiftc -O scripts/probe.swift -o probe && ./probe scripts/samples/columns.pdf && ./probe scripts/samples/plain.pdf
