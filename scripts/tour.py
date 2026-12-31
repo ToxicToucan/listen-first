@@ -227,6 +227,8 @@ def _():
     expect("Column, not read", 30)
     tap("Guess for me")
     shot("columns")
+    boxes = [name for name, _ in elements() if name.startswith("Column")]
+    assert len(boxes) == 3, f"a heading and two columns came out as {boxes}"
     tap("Listen")
     listen(3, "columns-read")
 
