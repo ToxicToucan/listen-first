@@ -5,7 +5,7 @@ import { FlatList, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 
 import type { Section } from '@/domain/doc';
 import type { Line } from '@/domain/text';
-import { jumpTo, removeSection, reselect, select, textSizes, unselect } from '@/state/desk';
+import { jumpTo, removeSection, reselect, select, setNever, tell, textSizes, unselect } from '@/state/desk';
 
 import { BackKeys } from './back-keys';
 import { Key, Words } from './parts';
@@ -225,13 +225,19 @@ const hold = (line: Line, number: number, word: number) => {
     select({ line: number, from: from + before.length, to: from + before.length + bare.length, text: bare });
 };
 
+/** What is never read can be brought back with a tap, and doesn't move the voice. */
+const touch = (line: Line, number: number, word: number) =>
+  line.isSkipped
+    ? tell('This is never read.', () => setNever(line.text, false), 'Read it')
+    : jumpTo(number, word);
+
 /** Every word can be tapped, to go there, and held, to select it. The space before a word belongs to it. */
 const wordTexts = (line: Line, number: number, from: number, to: number) =>
   line.words.slice(from, to).map((word, at) => (
     <Text
       key={word.from}
       suppressHighlighting
-      onPress={() => jumpTo(number, from + at)}
+      onPress={() => touch(line, number, from + at)}
       onLongPress={() => hold(line, number, from + at)}>
       {line.text.slice(line.words[from + at - 1]?.to ?? 0, word.to)}
     </Text>
@@ -250,7 +256,11 @@ const TapLine = memo(function TapLine({
   return (
     <Text
       accessibilityLabel={isHidden ? 'Hidden until it is heard' : undefined}
-      style={isHidden && { color: theme.header, backgroundColor: theme.header }}>
+      style={
+        isHidden
+          ? { color: theme.header, backgroundColor: theme.header }
+          : line.isSkipped && { color: theme.muted, textDecorationLine: 'line-through' }
+      }>
       {wordTexts(line, number, 0, line.words.length)}
       {line.text.slice(line.words.at(-1)?.to ?? 0)}
     </Text>

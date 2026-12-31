@@ -13,6 +13,7 @@ import {
   guessPicks,
   narrator,
   renameDoc,
+  setForAll,
   setTextSize,
   startPicking,
   textSizes,
@@ -20,7 +21,7 @@ import {
 } from '@/state/desk';
 import { Dock } from '@/ui/dock';
 import { Note } from '@/ui/note';
-import { PagesView, PickView } from '@/ui/pages-view';
+import { largest, PagesView, PickView } from '@/ui/pages-view';
 import { Key, Words } from '@/ui/parts';
 import { ComicKeys } from '@/ui/comic-keys';
 import { SelectedKeys } from '@/ui/selected-keys';
@@ -30,13 +31,14 @@ import { fonts, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
 
-const zooms = [1, 1.4, 1.9, 2.6];
+/** What A+ makes of a page with each tap. Two fingers go freely. */
+const step = 1.35;
 
 export default function Read() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { doc, picking, pages, lines, textSize, isAwake, selected } = useDesk();
+  const { doc, picking, pages, lines, textSize, isAwake, selected, isForAll } = useDesk();
   const { french, comics } = useExtras();
   // A comic can be shown in English.
   const [isTurned, setTurned] = useState(false);
@@ -45,14 +47,15 @@ export default function Read() {
   // The choices for listening need the room of Paste where both are in one column.
   const [isChoosing, setChoosing] = useState(false);
   const [isText, setText] = useState(false);
-  const [zoom, setZoom] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [isDrawing, setDrawing] = useState(false);
   // An open iPhone Duo has the page on the left and all keys on the right.
   const isWide = width >= 700 && width > height;
   const isPages = doc?.kind === 'pages';
   const isPicking = isPages && picking !== null && !!pages[picking];
 
   const resize = (by: number) => {
-    if (isPages && !isText) setZoom(Math.min(zooms.length - 1, Math.max(0, zoom + by)));
+    if (isPages && !isText) setZoom(Math.min(largest, Math.max(1, zoom * step ** by)));
     else setTextSize(Math.min(textSizes.length - 1, Math.max(0, textSize + by)));
   };
   const order = () => startPicking((lines as PageLine[])[narrator.now.line]?.spots[0]?.page ?? 0);
@@ -84,15 +87,30 @@ export default function Read() {
   const tools = isPicking ? (
     <View style={styles.tools}>
       <Words kind="small" color={theme.onBackgroundMuted} style={styles.hint}>
-        {pages[picking].reading.order.length === 0
-          ? `Tap the ${pages[picking].reading.comic ? 'bubbles' : 'columns'} in the order you want to hear them.`
-          : 'What has no number is skipped.'}
+        {isDrawing
+          ? 'Draw a box with one finger. It becomes the next number.'
+          : pages[picking].reading.order.length === 0
+            ? `Tap the ${pages[picking].reading.comic ? 'bubbles' : 'columns'} in the order you want to hear them.`
+            : 'What has no number is skipped.'}
       </Words>
       {comics && !doc?.source && <ComicKeys />}
       <View style={styles.keys}>
         <Key label="Guess for me" onPress={guessPicks} style={styles.grow} />
         <Key label="Clear" onPress={clearPicks} isDisabled={pages[picking].reading.order.length === 0} />
+        <Key
+          icon="frame"
+          says="Draw a box around what you want to hear"
+          isOn={isDrawing}
+          onPress={() => setDrawing(!isDrawing)}
+        />
       </View>
+      {doc.total > picking + 1 && !pages[picking].reading.comic && (
+        <Key
+          label={isForAll ? 'Same on the next pages: on' : 'Same on the next pages: off'}
+          isOn={isForAll}
+          onPress={() => setForAll(!isForAll)}
+        />
+      )}
       <Key
         label="Listen"
         icon="play"
@@ -127,9 +145,9 @@ export default function Read() {
     </View>
   );
   const page = isPicking ? (
-    <PickView key={picking} number={picking} />
+    <PickView key={picking} number={picking} isDrawing={isDrawing} />
   ) : isPages && !isText ? (
-    <PagesView zoom={zooms[zoom]} isTurned={isTurned && french} />
+    <PagesView zoom={zoom} onZoom={setZoom} isTurned={isTurned && french} />
   ) : (
     <TextView key={doc?.id} />
   );

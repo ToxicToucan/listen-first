@@ -16,10 +16,19 @@ public final class DocPagesModule: Module {
       try self.document(file).pageCount
     }
 
-    /// `number` starts at 0. `picture` is where the picture goes.
-    AsyncFunction("page") { (file: URL, number: Int, picture: URL) throws -> [String: Any] in
+    /// The words of a page. `number` starts at 0.
+    AsyncFunction("page") { (file: URL, number: Int) throws -> [String: Any] in
       guard let page = try self.document(file).page(at: number) else { throw PageProblem("That page isn't there.") }
-      return try autoreleasepool { try Self.read(page, picture: picture) }
+      return try autoreleasepool { try Self.read(page) }
+    }
+
+    /// The picture of a page, for when it is looked at. A long book would fill the iPhone with them.
+    AsyncFunction("draw") { (file: URL, number: Int, picture: URL) throws in
+      guard let page = try self.document(file).page(at: number) else { throw PageProblem("That page isn't there.") }
+      try autoreleasepool {
+        let (_, size) = try Self.sizes(of: page)
+        try Self.draw(page, size: size).jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
+      }
     }
 
     AsyncFunction("photo") { (file: URL, picture: URL) throws -> [String: Any] in
@@ -58,22 +67,29 @@ public final class DocPagesModule: Module {
     }
   }
 
-  private static func read(_ page: PDFPage, picture: URL) throws -> [String: Any] {
+  private static func sizes(of page: PDFPage) throws -> (box: CGRect, size: CGSize) {
     let box = page.bounds(for: .cropBox)
     let isTurned = page.rotation % 180 != 0
     let size = isTurned ? CGSize(width: box.height, height: box.width) : box.size
     guard size.width > 0, size.height > 0 else { throw PageProblem("That page is empty.") }
+    return (box, size)
+  }
+
+  private static func draw(_ page: PDFPage, size: CGSize) -> UIImage {
     // Sharp enough for a page as wide as an open iPhone Duo, and a little closer.
     let scale = min(3, max(1, 1600 / size.width))
-    let image = draw(size, scale: scale) { context in
+    return draw(size, scale: scale) { context in
       context.translateBy(x: 0, y: size.height)
       context.scaleBy(x: 1, y: -1)
       page.draw(with: .cropBox, to: context)
     }
-    try image.jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
+  }
+
+  private static func read(_ page: PDFPage) throws -> [String: Any] {
+    let (box, size) = try sizes(of: page)
     let rows = words(on: page, box: box, size: size)
     // A scan has no words of its own, so they are read off the picture.
-    return answer(size, rows.isEmpty ? try look(at: image, size: size) : rows)
+    return answer(size, rows.isEmpty ? try look(at: draw(page, size: size), size: size) : rows)
   }
 
   /// The words of a PDF, row by row. Each word is asked for its place as a selection. `characterBounds` counts

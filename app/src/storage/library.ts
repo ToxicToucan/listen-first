@@ -204,6 +204,9 @@ export const library = {
     const rows = await db.getAllAsync<{ name: string; value: string }>('SELECT name, value FROM settings');
     return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
   },
+  async dropSetting(name: string): Promise<void> {
+    await (await database()).runAsync('DELETE FROM settings WHERE name = ?', name);
+  },
   async setSetting(name: string, value: string): Promise<void> {
     await (
       await database()

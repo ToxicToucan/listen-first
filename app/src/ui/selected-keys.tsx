@@ -4,7 +4,7 @@ import { setStringAsync } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { jumpTo, tell, translateBegin, unselect } from '@/state/desk';
+import { jumpTo, setNever, tell, translateBegin, unselect } from '@/state/desk';
 
 import { Key, Words } from './parts';
 import { SendKeys } from './send-keys';
@@ -46,6 +46,17 @@ export function SelectedKeys() {
             }}
           />
         )}
+        <Key
+          label="Skip"
+          says="Never read this sentence, wherever it stands in this text"
+          icon="mute"
+          onPress={() => {
+            const sentence = lines[line].text;
+            unselect();
+            setNever(sentence, true);
+            tell('This sentence is never read here.', () => setNever(sentence, false));
+          }}
+        />
         <Key
           icon="copy"
           says="Copy"

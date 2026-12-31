@@ -30,7 +30,7 @@ export function Note({ bottom }: { bottom: number }) {
       </Words>
       {!busy && note?.undo && (
         <Key
-          label="Undo"
+          label={note.label ?? 'Undo'}
           onPress={() => {
             const { undo } = note;
             tell(null);

@@ -1,31 +1,41 @@
 /** The pages of a PDF or a photo, with the light on the page itself. Also where its columns are picked. */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  Image,
-  type GestureResponderEvent,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { FlatList, type GestureResponderEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { lightOf, touched, type PageLine, type Spot } from '@/domain/pages';
-import { pictureOf } from '@/files/pictures';
-import { jumpTo, narrator, pickArea, select, unselect, type OpenPage } from '@/state/desk';
+import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler';
+
+import { lightOf, touched, type Box, type PageLine, type Spot } from '@/domain/pages';
+import {
+  jumpTo,
+  narrator,
+  pickArea,
+  select,
+  unselect,
+  type OpenPage,
+  askToRead,
+  drawBox,
+  setNever,
+  tell,
+} from '@/state/desk';
 
 import { BackKeys } from './back-keys';
 import { Bubbles } from './bubbles';
+import { DrawBox } from './draw-box';
+import { PagePicture } from './page-picture';
 import { Words } from './parts';
 import { useDesk, useNarrationPart } from './use-desk';
 import { useExtras } from './use-store';
 
 const edge = 8;
 const tagSize = 22;
+/** As many times as wide as the screen. */
+export const largest = 4;
 const none: string[] = [];
 
-export function PagesView({ zoom, isTurned }: { zoom: number; isTurned: boolean }) {
+type PagesProps = { zoom: number; onZoom: (zoom: number) => void; isTurned: boolean };
+
+export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
   const { pages, lines, selected } = useDesk();
   const { french } = useExtras();
   // Bubbles that were tapped, so they are in the other language than the page. A new page setting clears them.
@@ -38,6 +48,15 @@ export function PagesView({ zoom, isTurned }: { zoom: number; isTurned: boolean 
     });
   useEffect(() => () => unselect(false), []);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // By page: columns nobody picked, headers, and sentences that are never read.
+  const unread = useMemo(() => {
+    const all: Box[][] = pages.map(({ reading }) =>
+      reading.areas.filter((_, at) => !reading.order.includes(at)),
+    );
+    for (const { isSkipped, spots } of lines as PageLine[])
+      if (isSkipped) for (const spot of lightOf(spots)) all[spot.page]?.push(spot);
+    return all;
+  }, [pages, lines]);
   const line = useNarrationPart((now) => now.line);
   const spots = (lines as PageLine[])[line]?.spots;
   const light = useMemo(() => lightOf(spots ?? []), [spots]);
@@ -46,6 +65,33 @@ export function PagesView({ zoom, isTurned }: { zoom: number; isTurned: boolean 
   const width = Math.max(0, (size.width - edge * 2) * zoom);
   const heights = pages.map(({ page }) => (page.height / page.width) * width + 12);
   const [first] = light;
+
+  // Two fingers make the page larger. While they move only the picture grows, and then it is laid out again.
+  const across = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const at = useRef({ x: 0, y: 0 });
+  const wanted = useRef<{ x: number; y: number } | null>(null);
+  const [pinch, setPinch] = useState(1);
+  const gesture = usePinchGesture({
+    runOnJS: true,
+    onUpdate: ({ scale }) => setPinch(Math.min(largest / zoom, Math.max(1 / zoom, scale))),
+    onDeactivate: ({ focalX, focalY }) => {
+      // What was between the fingers stays there.
+      wanted.current = {
+        x: (at.current.x + focalX) * pinch - focalX,
+        y: (at.current.y + focalY) * pinch - focalY,
+      };
+      setPinch(1);
+      setFollowing(false);
+      onZoom(zoom * pinch);
+    },
+  });
+  useEffect(() => {
+    const { x, y } = wanted.current ?? {};
+    wanted.current = null;
+    if (x === undefined || y === undefined) return;
+    across.current?.scrollTo({ x: Math.max(0, x), animated: false });
+    list.current?.scrollToOffset({ offset: Math.max(0, y), animated: false });
+  }, [zoom]);
 
   const goTo = (isAnimated: boolean) => {
     if (!first || !size.height) return;
@@ -66,46 +112,60 @@ export function PagesView({ zoom, isTurned }: { zoom: number; isTurned: boolean 
       style={styles.fill}
       onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
       {width > 0 && (
-        <ScrollView horizontal scrollEnabled={zoom > 1} contentContainerStyle={{ width: width + edge * 2 }}>
-          <FlatList
-            ref={list}
-            data={pages}
-            extraData={[light, isTurned, others, french, selected]}
-            keyExtractor={(_, number) => String(number)}
-            getItemLayout={(_, index) => ({
-              index,
-              length: heights[index],
-              offset: heights.slice(0, index).reduce((sum, height) => sum + height, 0),
-            })}
-            initialNumToRender={2}
-            windowSize={3}
-            style={{ height: size.height }}
-            onScrollBeginDrag={() => setFollowing(false)}
-            renderItem={({ item, index }) => (
-              <OnePage
-                open={item}
-                number={index}
-                width={width}
-                bubbles={french && item.reading.comic ? { isTurned, others, onTurn } : null}
-                onHold={(x, y) => {
-                  const found = touched(lines as PageLine[], index, x, y);
-                  if (!found) return;
-                  // On a picture of a page the whole sentence is taken.
-                  const { text } = lines[found.line];
-                  narrator.seek(found.line);
-                  select({ line: found.line, from: 0, to: text.length, text });
-                }}
-                light={light.some(({ page }) => page === index) ? light : null}
-                onTouch={(x, y) => {
-                  const found = touched(lines as PageLine[], index, x, y);
-                  if (!found) return;
-                  setFollowing(true);
-                  jumpTo(found.line, found.word);
-                }}
-              />
-            )}
-          />
-        </ScrollView>
+        <GestureDetector gesture={gesture}>
+          <ScrollView
+            ref={across}
+            horizontal
+            scrollEnabled={zoom > 1}
+            scrollEventThrottle={50}
+            onScroll={({ nativeEvent }) => (at.current.x = nativeEvent.contentOffset.x)}
+            style={pinch !== 1 && { transform: [{ scale: pinch }] }}
+            contentContainerStyle={{ width: width + edge * 2 }}>
+            <FlatList
+              ref={list}
+              data={pages}
+              extraData={[light, isTurned, others, french, selected]}
+              keyExtractor={(_, number) => String(number)}
+              getItemLayout={(_, index) => ({
+                index,
+                length: heights[index],
+                offset: heights.slice(0, index).reduce((sum, height) => sum + height, 0),
+              })}
+              initialNumToRender={2}
+              windowSize={3}
+              style={{ height: size.height }}
+              onScrollBeginDrag={() => setFollowing(false)}
+              scrollEventThrottle={50}
+              onScroll={({ nativeEvent }) => (at.current.y = nativeEvent.contentOffset.y)}
+              renderItem={({ item, index }) => (
+                <OnePage
+                  open={item}
+                  number={index}
+                  width={width}
+                  bubbles={french && item.reading.comic ? { isTurned, others, onTurn } : null}
+                  onHold={(x, y) => {
+                    const found = touched(lines as PageLine[], index, x, y);
+                    if (!found) return;
+                    // On a picture of a page the whole sentence is taken.
+                    const { text } = lines[found.line];
+                    narrator.seek(found.line);
+                    select({ line: found.line, from: 0, to: text.length, text });
+                  }}
+                  unread={unread[index]}
+                  light={light.some(({ page }) => page === index) ? light : null}
+                  onTouch={(x, y) => {
+                    const found = touched(lines as PageLine[], index, x, y);
+                    if (!found) return askToRead(index, x, y);
+                    const { isSkipped, text } = lines[found.line];
+                    if (isSkipped) return tell('This is never read.', () => setNever(text, false), 'Read it');
+                    setFollowing(true);
+                    jumpTo(found.line, found.word);
+                  }}
+                />
+              )}
+            />
+          </ScrollView>
+        </GestureDetector>
       )}
       <BackKeys isFollowing={isFollowing} onFollow={() => setFollowing(true)} />
     </View>
@@ -117,6 +177,8 @@ type OnePageProps = {
   number: number;
   width: number;
   light: Spot[] | null;
+  /** What isn't read on this page. */
+  unread: Box[];
   onTouch: (x: number, y: number) => void;
   onHold: (x: number, y: number) => void;
   /** For a comic in two languages. */
@@ -132,7 +194,7 @@ function placeIn({ nativeEvent }: GestureResponderEvent): [number, number] {
 }
 
 const OnePage = memo(
-  function OnePage({ open, number, width, light, onTouch, onHold, bubbles }: OnePageProps) {
+  function OnePage({ open, number, width, light, unread, onTouch, onHold, bubbles }: OnePageProps) {
     const { page } = open;
     const scale = width / page.width;
     return (
@@ -148,11 +210,14 @@ const OnePage = memo(
         }}
         style={[styles.page, { width, height: page.height * scale }]}>
         {page.image ? (
-          <Image source={{ uri: pictureOf(page.image) }} style={styles.picture} />
+          <PagePicture image={page.image} />
         ) : (
           <Words color="#26221c" style={styles.missing}>{`Page ${number + 1} didn’t open.`}</Words>
         )}
         <View style={[StyleSheet.absoluteFill, styles.untouched]}>
+          {unread.map((box, at) => (
+            <View key={at} testID="unread" style={[styles.dim, placeOf(box, scale, 1)]} />
+          ))}
           {light?.map(
             (spot, at) =>
               spot.page === number && <View key={at} style={[styles.light, placeOf(spot, scale, 2)]} />,
@@ -166,6 +231,7 @@ const OnePage = memo(
   (a, b) =>
     a.open === b.open &&
     a.width === b.width &&
+    a.unread === b.unread &&
     a.light === b.light &&
     a.onTouch === b.onTouch &&
     a.bubbles === b.bubbles,
@@ -192,7 +258,7 @@ function LitWord({ page, scale }: { page: number; scale: number }) {
 }
 
 /** One page with its columns. A tap gives a column its number, and a second tap takes it away. */
-export function PickView({ number }: { number: number }) {
+export function PickView({ number, isDrawing }: { number: number; isDrawing: boolean }) {
   const { pages } = useDesk();
   const { page, reading } = pages[number];
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -204,7 +270,7 @@ export function PickView({ number }: { number: number }) {
       onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
       {scale > 0 && (
         <View style={[styles.page, { width: page.width * scale, height: page.height * scale }]}>
-          <Image source={{ uri: pictureOf(page.image) }} style={styles.picture} />
+          <PagePicture image={page.image} />
           {reading.areas.map((area, at) => {
             const place = reading.order.indexOf(at);
             return (
@@ -225,6 +291,11 @@ export function PickView({ number }: { number: number }) {
               </Pressable>
             );
           })}
+          {isDrawing && (
+            <DrawBox
+              onBox={({ x, y, w, h }) => drawBox({ x: x / scale, y: y / scale, w: w / scale, h: h / scale })}
+            />
+          )}
         </View>
       )}
     </View>
@@ -235,7 +306,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   hold: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { backgroundColor: '#ffffff', marginHorizontal: edge, marginBottom: 12 },
-  picture: { width: '100%', height: '100%' },
+  /** Over what isn't read, so it can still be seen. */
+  dim: { position: 'absolute', backgroundColor: '#ffffffb0' },
   missing: { padding: 24 },
   untouched: { pointerEvents: 'none' },
   light: { position: 'absolute', backgroundColor: '#f0d85c70' },

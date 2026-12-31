@@ -17,8 +17,18 @@ import {
 } from '@/domain/doc';
 import { Listeners } from '@/domain/listeners';
 import { withSayings } from '@/domain/sayings';
+import {
+  Headers,
+  pickedFor,
+  readingLike,
+  sameText,
+  withBox,
+  withLess,
+  withoutHeaders,
+} from '@/domain/page-rules';
 import { articleIn, bookIn, wordFileIn } from '@/domain/markup';
 import {
+  type Box,
   isPlain,
   looksLikeComic,
   missingPage,
@@ -35,7 +45,7 @@ import { bytesOf } from '@/files/bytes';
 import { keepFile, keepText, keptFile } from '@/files/keep';
 import { pageReader } from '@/files/page-reader';
 import type { OpenedPages } from '@/files/page-reader.types';
-import { dropFolder, folderOf } from '@/files/pictures';
+import { dropFolder, dropPictures, folderOf } from '@/files/pictures';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
 import { lockScreen } from '@/voice/lock-screen';
@@ -72,12 +82,14 @@ export type Desk = {
   lines: Line[] | PageLine[];
   /** The page whose columns are being picked, or null. */
   picking: number | null;
+  /** The order that is picked now also counts for the pages after it. */
+  isForAll: boolean;
   /** What is selected, or null. The keys for it show meanwhile. */
   selected: Selected | null;
   /** What is being fetched or opened, in words. */
   busy: string | null;
   /** Something to tell, with Undo when that is possible. */
-  note: { text: string; undo?: () => void } | null;
+  note: { text: string; undo?: () => void; label?: string } | null;
   pasteMode: PasteMode;
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
@@ -105,6 +117,7 @@ let desk: Desk = {
   pages: [],
   lines: [],
   picking: null,
+  isForAll: true,
   selected: null,
   busy: null,
   note: null,
@@ -141,9 +154,10 @@ function show(page: '/read' | '/voices') {
 }
 
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
-export function tell(text: string | null, undo?: () => void) {
+/** `label` is what the key says, when it does something else than Undo. */
+export function tell(text: string | null, undo?: () => void, label?: string) {
   clearTimeout(noteTimer);
-  set({ note: text === null ? null : { text, undo } });
+  set({ note: text === null ? null : { text, undo, label } });
   if (text) noteTimer = setTimeout(() => set({ note: null }), undo ? 7000 : 4500);
 }
 
@@ -160,6 +174,9 @@ export const start = () => (starting ??= begin());
 async function begin() {
   const [saved, recent] = await Promise.all([library.settings(), library.recent()]);
   readExtras(saved.extras);
+  for (const [name, value] of Object.entries(saved))
+    if (name.startsWith(neverKey('')))
+      never.set(name.slice(neverKey('').length), read<string[]>(value) ?? []);
   narrator.setPractice(practiceNow());
   const link = read<PcLink>(saved.pc);
   const pc = link ? new Pc(link) : null;
@@ -184,7 +201,14 @@ async function begin() {
     .catch(() => undefined);
   void lookForPc();
   library.sweep().then(
-    (old) => old.forEach(dropFolder),
+    (old) => {
+      old.forEach(dropFolder);
+      old.forEach((id) => void library.dropSetting(neverKey(id)).catch(() => undefined));
+      // Pages of a PDF are drawn again when they are looked at, so their pictures need no room meanwhile.
+      desk.recent
+        .filter(({ id, source }) => source && id !== desk.doc?.id)
+        .forEach(({ id }) => dropPictures(id));
+    },
     () => undefined,
   );
 }
@@ -419,22 +443,47 @@ export function translateDone() {
 
 // ---- Extras
 
-/** The lines of what is open, said the way they were asked for. */
-const linesNow = ({ doc, sections, pages }: Desk) =>
-  doc?.kind === 'pages'
-    ? withSayings(linesOfPages(pages), saysNow())
-    : withSayings(sections.flatMap(sectionLines), saysNow());
+/** What is never read, by document. */
+const never = new Map<string, string[]>();
+const neverKey = (doc: string) => `never ${doc}`;
 
-export function changeExtras(change: Partial<Extras>) {
-  const before = saysNow();
-  setExtras(change);
-  narrator.setPractice(practiceNow());
-  if (saysNow() === before || (saysNow().length === 0 && before.length === 0)) return;
+/** Lines with what the voice says for them: words said your way, and nothing for what is left out. */
+const asSaid = <T extends Line>(lines: T[], doc = desk.doc?.id): T[] =>
+  withLess(withSayings(lines, saysNow()), extras.get().leave, never.get(doc ?? '') ?? []);
+
+/** New lines in the same places. The voice goes on from its word. */
+function resay() {
   const lines = linesNow(desk);
   if (lines.length === 0) return;
   set({ lines });
   narrator.replace(lines);
   if (readingIn === desk.doc?.id) narrator.extend(lines, true);
+}
+
+/** A sentence is skipped from now on, wherever it stands in this text. */
+export function setNever(text: string, isNever: boolean) {
+  const { doc } = desk;
+  if (!doc) return;
+  const same = sameText(text);
+  const others = (never.get(doc.id) ?? []).filter((one) => one !== same);
+  const all = isNever ? [...others, same] : others;
+  never.set(doc.id, all);
+  void library.setSetting(neverKey(doc.id), JSON.stringify(all));
+  resay();
+}
+
+/** The lines of what is open, said the way they were asked for. */
+const linesNow = ({ doc, sections, pages }: Desk) =>
+  doc?.kind === 'pages'
+    ? asSaid(linesOfPages(pages), doc.id)
+    : asSaid(sections.flatMap(sectionLines), doc?.id);
+
+export function changeExtras(change: Partial<Extras>) {
+  const voiceNow = () => JSON.stringify([saysNow(), extras.get().leave]);
+  const before = voiceNow();
+  setExtras(change);
+  narrator.setPractice(practiceNow());
+  if (voiceNow() !== before) resay();
 }
 
 // ---- Coming in
@@ -489,7 +538,7 @@ async function takeParagraphs(
     total: 0,
     source: null,
   };
-  const lines = withSayings(sections.flatMap(sectionLines), saysNow());
+  const lines = asSaid(sections.flatMap(sectionLines));
   // It is read before it is saved, so nothing waits for the storage.
   set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
@@ -511,7 +560,7 @@ async function addTo(target: Doc, added: Section[]): Promise<boolean> {
   if (desk.doc?.id !== target.id && !(await openDoc(target.id, false))) return false;
   const first = desk.lines.length;
   const sections = [...desk.sections, ...added];
-  const lines = withSayings(sections.flatMap(sectionLines), saysNow());
+  const lines = asSaid(sections.flatMap(sectionLines));
   const isPlaying = narrator.now.status === 'playing';
   const minutes = minutesOf(lines.reduce((sum, { text }) => sum + text.length, 0));
   set({ sections, lines, doc: { ...desk.doc!, minutes } });
@@ -532,7 +581,7 @@ export async function removeSection(id: string): Promise<void> {
   const { doc } = desk;
   const sections = desk.sections.filter((section) => section.id !== id);
   if (!doc || sections.length === 0 || sections.length === desk.sections.length) return;
-  const lines = withSayings(sections.flatMap(sectionLines), saysNow());
+  const lines = asSaid(sections.flatMap(sectionLines));
   set({ sections, lines, before: null, selected: null });
   narrator.replace(lines);
   await library.removeSection(doc.id, id);
@@ -665,7 +714,7 @@ async function showPages(
   const isComic = !!reading.comic;
   const isClear = !isComic && isPlain(reading);
   const pages = [{ page, reading: isClear || isComic ? reading : { ...reading, order: [] } }];
-  const lines = withSayings(linesOfPages(pages), saysNow());
+  const lines = asSaid(linesOfPages(pages));
   const doc: Doc = {
     id,
     kind: 'pages',
@@ -684,6 +733,7 @@ async function showPages(
     pages,
     lines,
     picking: isClear ? null : 0,
+    isForAll: true,
     busy: null,
     before: null,
     selected: null,
@@ -702,7 +752,9 @@ async function readOn(id: string, opened: Opened, from: number, isWaiting = fals
   // Closed and opened again, a new round has taken over.
   const round = ++reads;
   const isOpen = () => desk.doc?.id === id && round === reads;
-  let fresh: OpenPage[] = [];
+  let fresh: { page: Page; isBroken: boolean }[] = [];
+  const headers = new Headers();
+  desk.pages.forEach(({ page }) => headers.add(page));
   if (from < opened.count) {
     readingIn = id;
     narrator.extend(desk.lines, true);
@@ -710,10 +762,17 @@ async function readOn(id: string, opened: Opened, from: number, isWaiting = fals
   const give = (isLast = false) => {
     if (!isOpen()) return;
     if (isLast) readingIn = null;
-    const pages = [...desk.pages, ...fresh];
-    fresh.forEach(({ page, reading }) => liner.add(page, reading));
+    const pages = [...desk.pages];
+    for (const { page, isBroken } of fresh) {
+      const number = pages.length;
+      const reading = opened.readingOf?.(page) ?? guessFor(page, headers, pickedFor(pages, number));
+      pages.push({ page, reading });
+      liner.add(page, reading);
+      // A page that doesn't open isn't kept, and the ones after it keep their numbers.
+      if (!isBroken) void library.addPage(id, number, page, reading).catch(() => undefined);
+    }
     fresh = [];
-    const lines = withSayings(liner.lines, saysNow());
+    const lines = asSaid(liner.lines);
     set({ pages, lines });
     narrator.extend(lines, !isLast);
     if (isWaiting && lines.length > 0) {
@@ -724,12 +783,11 @@ async function readOn(id: string, opened: Opened, from: number, isWaiting = fals
   };
   for (let number = from; number < opened.count && isOpen(); number++) {
     const page = await opened.read(number).catch(() => null);
-    const reading = opened.readingOf?.(page ?? missingPage) ?? readingOf(page ?? missingPage);
-    // A page that doesn't open isn't kept, and the ones after it keep their numbers.
-    if (page) await library.addPage(id, number, page, reading);
-    fresh.push({ page: page ?? missingPage, reading });
-    // One by one at first, and later in bunches, which is less work for a long book.
-    if (number < 6 || fresh.length >= 12) give();
+    fresh.push({ page: page ?? missingPage, isBroken: !page });
+    headers.add(page ?? missingPage);
+    // The second page waits for the third, because a header only shows as one when it comes back. After that
+    // they come one by one, and later in bunches, which is less work for a long book.
+    if ((number > 1 && number < 6) || fresh.length >= 12) give();
   }
   give(true);
   if (!isOpen()) return;
@@ -740,12 +798,55 @@ async function readOn(id: string, opened: Opened, from: number, isWaiting = fals
   await refresh();
 }
 
+/** How a page is read that nobody picked an order for. */
+function guessFor(page: Page, headers: Headers, picked?: OpenPage): Reading {
+  const guess = withoutHeaders(page, readingOf(page), headers.on(page));
+  return picked ? readingLike(page, picked, guess) : guess;
+}
+
+/** The order that was picked goes for the pages after it too, until one that was picked by itself. */
+function pickForRest(pages: OpenPage[], picked: number): OpenPage[] {
+  const headers = new Headers();
+  pages.forEach(({ page }) => headers.add(page));
+  let isOver = false;
+  return pages.map((one, number) => {
+    if (number <= picked || isOver) return one;
+    if (one.reading.picked === 'after') isOver = true;
+    if (one.reading.picked || one.reading.comic) return one;
+    const reading = guessFor(one.page, headers, pages[picked]);
+    return JSON.stringify(reading) === JSON.stringify(one.reading) ? one : { ...one, reading };
+  });
+}
+
+/** Something on a page that isn't read, and was tapped. */
+export function askToRead(number: number, x: number, y: number) {
+  const { page, reading } = desk.pages[number];
+  const area = reading.areas.findIndex(
+    (one, at) =>
+      !reading.order.includes(at) &&
+      x >= one.x - 4 &&
+      x <= one.x + one.w + 4 &&
+      y >= one.y - 4 &&
+      y <= one.y + one.h + 4,
+  );
+  if (area < 0) return;
+  const read = () => {
+    // It comes before the first one that stands lower.
+    const lower = reading.order.findIndex((one) => reading.areas[one].y > reading.areas[area].y);
+    const order = reading.order.toSpliced(lower < 0 ? reading.order.length : lower, 0, area);
+    setReading(number, { ...reading, order, picked: reading.picked ?? 'page' });
+    keep(desk.doc!.id, number, desk.pages[number]);
+    resay();
+  };
+  if (page.rows.length > 0) tell('This part isn’t read.', read, 'Read it');
+}
+
 // ---- Pictures: one, or the pages of a comic
 
 /** The comic or the photo that a picture is added to: what is open, or else what was read last. */
-export const pictureTarget = ({ doc, recent, pasteMode }: Desk, { comics }: Extras): Doc | null => {
+export const pictureTarget = ({ doc, recent, pasteMode }: Desk): Doc | null => {
   const last = doc ?? recent[0];
-  return comics && pasteMode === 'add' && last?.kind === 'pages' && !last.source ? last : null;
+  return pasteMode === 'add' && last?.kind === 'pages' && !last.source ? last : null;
 };
 
 /** What a new page of pictures is read as. Pages of one comic all go the same way. */
@@ -757,12 +858,12 @@ export async function takeFiles(files: { file: string; name: string; type?: stri
   await start();
   const isPicture = ({ name, type = '' }: { name: string; type?: string }) =>
     /^image\//.test(type) || pictureEnding.test(endingOf(name));
-  if (extras.get().comics && files.length > 1 && files.every(isPicture)) {
+  if (files.length > 1 && files.every(isPicture)) {
     const mine = ++turn;
     set({ busy: 'Opening the pages…' });
     try {
       const all = files.map(({ file }) => file);
-      return await takePictures(all, nameOnly(files[0].name) || 'A comic', mine);
+      return await takePictures(all, nameOnly(files[0].name) || 'Photos', mine);
     } catch {
       return tell('Those pictures didn’t open.');
     } finally {
@@ -773,7 +874,7 @@ export async function takeFiles(files: { file: string; name: string; type?: stri
 }
 
 async function takePictures(files: string[], name: string, mine: number): Promise<void> {
-  const target = pictureTarget(desk, extras.get());
+  const target = pictureTarget(desk);
   if (target) return addPictures(target, files);
   const id = randomUUID();
   const first = await readPicture(id, files[0]);
@@ -823,7 +924,7 @@ async function putPages(pages: OpenPage[]): Promise<void> {
   const order = pages.map(({ page }) => desk.pages.findIndex((one) => one.page === page));
   const { line, word, status } = narrator.now;
   const old = desk.lines[line];
-  const lines = withSayings(linesOfPages(pages), saysNow());
+  const lines = asSaid(linesOfPages(pages));
   const place = old ? placeAt(old, word) : null;
   const next = findPlace(
     lines,
@@ -888,8 +989,20 @@ export function pickArea(area: number) {
 export function guessPicks() {
   if (desk.picking === null) return;
   const { page, reading } = desk.pages[desk.picking];
-  setReading(desk.picking, readingOf(page, reading.comic));
+  const headers = new Headers();
+  desk.pages.forEach((one) => headers.add(one.page));
+  setReading(desk.picking, withoutHeaders(page, readingOf(page, reading.comic), headers.on(page)));
 }
+/** Only what is in a box that was drawn, or that as well. */
+export function drawBox(box: Box) {
+  if (desk.picking === null) return;
+  const { page, reading } = desk.pages[desk.picking];
+  setReading(desk.picking, withBox(page, reading, box));
+  // A box is about this page, unless someone says otherwise.
+  setForAll(false);
+}
+export const setForAll = (isForAll: boolean) => set({ isForAll });
+
 /** Reads the page as a comic, from the left or the right, or as a page with columns. */
 export function setComic(comic: Comic | undefined) {
   if (desk.picking !== null) setReading(desk.picking, readingOf(desk.pages[desk.picking].page, comic));
@@ -903,25 +1016,37 @@ function setReading(number: number, reading: Reading) {
 
 export function startPicking(number: number) {
   narrator.pause();
-  set({ picking: number });
+  set({ picking: number, isForAll: desk.pages[number]?.reading.picked !== 'page' });
 }
 /** Reads the page in the order that was picked. */
 export function finishPicking() {
-  const { picking, doc, pages } = desk;
+  const { picking, doc } = desk;
   if (picking === null || !doc) return;
-  const lines = withSayings(linesOfPages(pages), saysNow());
+  keepPicks();
+  const { pages } = desk;
+  const lines = asSaid(linesOfPages(pages));
   set({ picking: null, lines, before: null, selected: null });
   narrator.open(lines, doc.title);
   if (readingIn === doc.id) narrator.extend(lines, true);
   const first = (lines as PageLine[]).findIndex(({ spots }) => spots[0]?.page === picking);
   if (first >= 0) narrator.playFrom(first);
-  keep(doc.id, picking, pages[picking]);
 }
 const keep = (id: string, number: number, { reading }: OpenPage) =>
   void library.setReading(id, number, reading).catch(() => undefined);
+/** Keeps the order that was picked, also for the pages after it when that is on. */
 function keepPicks() {
-  const { doc, picking, pages } = desk;
-  if (doc && picking !== null) keep(doc.id, picking, pages[picking]);
+  const { doc, picking, pages: old, isForAll } = desk;
+  if (!doc || picking === null) return;
+  const { reading } = old[picking];
+  const headers = new Headers();
+  old.forEach(({ page }) => headers.add(page));
+  // An order that would have been guessed says nothing new about the other pages.
+  const isGuess = String(guessFor(old[picking].page, headers).order) === String(reading.order);
+  const isShared = isForAll && !reading.comic && !isGuess;
+  setReading(picking, { ...reading, picked: isShared ? 'after' : 'page' });
+  const pages = isShared ? pickForRest(desk.pages, picking) : desk.pages;
+  set({ pages });
+  pages.forEach((one, number) => one !== old[number] && keep(doc.id, number, one));
 }
 
 // ---- Recent

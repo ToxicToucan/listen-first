@@ -14,7 +14,9 @@ export type Page = { width: number; height: number; image: string; rows: Row[] }
 /** A column or another block of rows. `rows` are numbers into the page's rows. */
 export type Area = Box & { rows: number[] };
 /** What was found on a page and in which order it is read. What isn't in `order` is skipped. */
-export type Reading = { areas: Area[]; order: number[]; comic?: Comic };
+export type Reading = { areas: Area[]; order: number[]; comic?: Comic; picked?: Picked };
+/** The order was picked by hand, for this page or also for the pages after it. */
+export type Picked = 'page' | 'after';
 /** A comic is read in rows of panels. Manga goes from the right to the left. */
 export type Comic = 'left' | 'right';
 /** Where a word of a line stands. */
@@ -246,7 +248,16 @@ export function isPlain({ areas, order }: Reading): boolean {
 /** `id` is the place of a word in the file: its row and its number there. Another order changes nothing about it. */
 type PieceWord = { at: number; spot: Spot; id: string };
 /** `usual` is the language of the page. */
-type Piece = { text: string; words: PieceWord[]; isHead: boolean; usual?: Language; isBubble?: true };
+type Piece = {
+  text: string;
+  words: PieceWord[];
+  isHead: boolean;
+  usual?: Language;
+  isBubble?: true;
+  isNote?: true;
+};
+
+const textIn = (row: Row) => row.words.map(({ text }) => text).join(' ');
 
 /** The paragraphs of a page in the order that was picked. */
 function piecesOf(page: Page, { areas, order, comic }: Reading, number: number): Piece[] {
@@ -260,6 +271,10 @@ function piecesOf(page: Page, { areas, order, comic }: Reading, number: number):
       const before = pieces.at(-1);
       const lastText = before?.text ?? '';
       const isHead = row.h > usual * 1.25;
+      const isNote =
+        row.h < usual * 0.9 &&
+        row.y > page.height * 0.55 &&
+        (pieces.at(-1)?.isNote || /^(?:\d{1,3}|[*†‡§])[.)]?(?:\s|\p{L}|$)/u.test(textIn(row)));
       const width = areas[area].w;
       // A new paragraph starts after a gap, after a short row, with an indent, or in another size.
       const starts: boolean =
@@ -269,9 +284,16 @@ function piecesOf(page: Page, { areas, order, comic }: Reading, number: number):
         Math.min(row.h, last.h) / Math.max(row.h, last.h) < 0.75 ||
         (/[.!?:"”’)]$/.test(lastText) && last.w < width * 0.85);
       // A sentence that isn't over goes on in the next column.
-      const goesOver = !last && !!before && !before.isHead && !isHead && !/[.!?:"”’)]$/.test(lastText);
+      const goesOver =
+        !last &&
+        !!before &&
+        !before.isHead &&
+        !before.isNote &&
+        !isHead &&
+        !isNote &&
+        !/[.!?:"”’)]$/.test(lastText);
       if (before && (!starts || goesOver)) add(before, row, at, number);
-      else pieces.push(add({ text: '', words: [], isHead }, row, at, number));
+      else pieces.push(add({ text: '', words: [], isHead, ...(isNote && { isNote }) }, row, at, number));
       last = row;
     }
   }
@@ -311,7 +333,8 @@ function add(piece: Piece, row: Row, number: number, page: number, change = (tex
   return piece;
 }
 
-const isOpenEnd = ({ text, isHead, isBubble }: Piece) => !isHead && !isBubble && !/[.!?:"”’)]$/.test(text);
+const isOpenEnd = ({ text, isHead, isBubble, isNote }: Piece) =>
+  !isHead && !isBubble && !isNote && !/[.!?:"”’)]$/.test(text);
 
 /**
  * The lines of pages that come in one after the other. A paragraph that goes on overleaf is read as one, so a
@@ -360,7 +383,7 @@ export function pageLines(pages: Page[], readings: (Reading | undefined)[]): Pag
 /** Stands in for a page that couldn't be opened, so the pages after it keep their numbers. */
 export const missingPage: Page = { width: 612, height: 792, image: '', rows: [] };
 
-function linesOfPiece({ text, words, isHead, usual }: Piece): PageLine[] {
+function linesOfPiece({ text, words, isHead, isNote, usual }: Piece): PageLine[] {
   const sentences = sentencesOf(text);
   let start = 0;
   return sentences.map((sentence, at) => {
@@ -382,6 +405,7 @@ function linesOfPiece({ text, words, isHead, usual }: Piece): PageLine[] {
       words: shown,
       language,
       isHead,
+      ...(isNote && { isNote }),
       rest: at < sentences.length - 1 ? 0 : isHead ? 0.45 : 0.3,
       spots: shown.map((word) => sourceOf(from + word.from).spot),
     };

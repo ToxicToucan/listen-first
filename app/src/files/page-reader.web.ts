@@ -48,6 +48,7 @@ export const pageReader: PageReader = {
       },
     };
   },
+  draw: () => Promise.resolve(),
   /** A browser can't find words on a picture. A test can put them in its storage, one page for each picture. */
   async openPhoto(file) {
     const saved = window.localStorage.getItem('words on photos');

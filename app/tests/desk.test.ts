@@ -12,6 +12,7 @@ import {
   pickPage,
   removePage,
   setComic,
+  setNever,
   setPasteMode,
   takeFile,
   takeFiles,
@@ -30,12 +31,12 @@ const mockPage = (number: number): Page => ({
   rows: [
     {
       x: 40,
-      y: 100,
+      y: 300,
       w: 120,
       h: 12,
       words: [
-        { text: 'Page', x: 40, y: 100, w: 30, h: 12 },
-        { text: `${number}.`, x: 76, y: 100, w: 10, h: 12 },
+        { text: 'Page', x: 40, y: 300, w: 30, h: 12 },
+        { text: `${number}.`, x: 76, y: 300, w: 10, h: 12 },
       ],
     },
   ],
@@ -165,4 +166,14 @@ test('the voice waits for the translation, and goes on from the sentence that wa
   translateShows(translateBegin());
   translateDone();
   expect(narrator.now.status).toBe('paused');
+});
+
+test('a sentence is never read again, until it is brought back', async () => {
+  await takeText('Read it in the app. The lamp went out. Read it in the app.');
+  setNever('Read it in the app.', true);
+  expect(getDesk().lines.map(({ isSkipped }) => !!isSkipped)).toEqual([true, false, true]);
+  expect(texts()).toHaveLength(3);
+  setNever('Read it in the app.', false);
+  expect(getDesk().lines.some(({ isSkipped }) => isSkipped)).toBe(false);
+  narrator.pause();
 });

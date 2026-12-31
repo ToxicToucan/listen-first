@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
 import { openDoc, removeDoc, takeFiles, tell, type Desk } from '@/state/desk';
-import { extras } from '@/state/extras';
 import { Dock, voiceName } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
@@ -20,8 +19,7 @@ import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
 
 async function pickFile() {
-  const multiple = extras.get().comics;
-  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple });
+  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true });
   if (assets?.length)
     await takeFiles(assets.map(({ uri, name, mimeType }) => ({ file: uri, name, type: mimeType })));
 }
@@ -33,8 +31,8 @@ async function takePhoto(from: 'camera' | 'library') {
   const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync()
     : ImagePicker.launchImageLibraryAsync({
-        // The pages of a comic come in the order they are tapped.
-        allowsMultipleSelection: extras.get().comics,
+        // Several pages come in the order they are tapped.
+        allowsMultipleSelection: true,
         orderedSelection: true,
       }));
   if (assets?.length)
@@ -73,7 +71,7 @@ export default function Home() {
           />
           <Key
             label="Photo"
-            says="Pick a photo to read"
+            says="Pick photos to read"
             icon="photo"
             onPress={() => void takePhoto('library')}
             style={styles.way}

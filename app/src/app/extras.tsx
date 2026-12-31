@@ -3,6 +3,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import type { LeaveOut } from '@/domain/page-rules';
 import { changeExtras } from '@/state/desk';
 import type { ExtraId } from '@/state/extras';
 import { Page } from '@/ui/page';
@@ -28,7 +29,7 @@ const all: {
   {
     id: 'comics',
     name: 'Comics',
-    says: 'Pictures that come together become one comic, read bubble by bubble. With “Adds a section” a pasted picture is its next page.',
+    says: 'Pictures are read bubble by bubble, in rows of panels. With “Adds a section” a pasted picture is the next page.',
   },
   {
     id: 'sayings',
@@ -41,6 +42,12 @@ const all: {
     name: 'Send to other apps',
     says: 'Keys for Google Translate, ChatGPT and the share menu, for a sentence or what you hold. Nothing leaves the iPhone until you tap one.',
   },
+];
+
+const leaves: { id: keyof LeaveOut; label: string; says: string }[] = [
+  { id: 'sources', label: 'Sources', says: 'Sources in brackets, as in (Smith, 2020)' },
+  { id: 'footnotes', label: 'Footnotes', says: 'Small print at the bottom of pages' },
+  { id: 'links', label: 'Links', says: 'Addresses of websites' },
 ];
 
 export default function ExtrasPage() {
@@ -81,6 +88,26 @@ export default function ExtrasPage() {
           </View>
         </Box>
       ))}
+      <Box title="Not read aloud">
+        <View style={styles.words}>
+          <Words>
+            What you pick here is skipped by the voice in every text. It stays on the page. For one sentence,
+            hold it and tap Skip.
+          </Words>
+          <View style={styles.keys}>
+            {leaves.map(({ id, label, says }) => (
+              <Key
+                key={id}
+                label={label}
+                says={`Skip: ${says}`}
+                isOn={extras.leave[id]}
+                onPress={() => changeExtras({ leave: { ...extras.leave, [id]: !extras.leave[id] } })}
+                style={styles.part}
+              />
+            ))}
+          </View>
+        </View>
+      </Box>
     </Page>
   );
 }
@@ -89,4 +116,5 @@ const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
   words: { padding: gap.md, gap: gap.md },
   grow: { flex: 1 },
+  part: { flexGrow: 1, paddingHorizontal: 4 },
 });
