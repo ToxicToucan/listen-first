@@ -6,6 +6,8 @@ test.each([
   ['Bonjour !', 'fr'],
   ['C’est l’été.', 'fr'],
   ['Où est la gare ?', 'fr'],
+  ['MAIS OÙ EST-IL PASSÉ ?', 'fr'],
+  ['WHERE ARE YOU?', 'en'],
   ['The cat sleeps on the table.', 'en'],
   ['We met at a café in Paris.', 'en'],
   ['Thanks!', 'en'],

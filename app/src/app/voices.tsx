@@ -115,6 +115,7 @@ function PcBox({ desk: { pc, voice } }: { desk: Desk }) {
       </View>
       <ByGroup
         all={pc.answer?.voices ?? []}
+        isPicked={({ id }) => voice.from === 'pc' && voice.id === id}
         row={({ id, name, family, accent, group }) => (
           <VoiceRow
             key={id}

@@ -1,15 +1,15 @@
 /** The voices that run on the iPhone itself: hearing them, getting them, picking one and making room again. */
 
 import { router } from 'expo-router';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { dropPack, narrator, pickSpeaker, type Desk } from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
-import { firstSpeaker, isFrench, speakers, type PackId } from '@/voice/on-phone/speakers';
+import { firstSpeaker, isFrench, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
 import { playSample, stopSample } from '@/voice/sample';
-import { groups, isFrenchGroup, type SourceVoice } from '@/voice/source';
+import { groups, isFrenchGroup, type Group, type SourceVoice } from '@/voice/source';
 
 import { Box, Key, VoiceRow, Words } from './parts';
 import { gap, useTheme } from './theme';
@@ -28,29 +28,65 @@ function usePacks(): Record<PackId, PackState> {
   return { kokoro, phonon, pokka };
 }
 
-/** Voices under the four headings that every list of them has. */
-export function ByGroup<T extends SourceVoice>({ all, row }: { all: T[]; row: (one: T) => ReactNode }) {
-  const theme = useTheme();
+type ByGroupProps<T> = { all: T[]; isPicked: (one: T) => boolean; row: (one: T) => ReactNode };
+
+/** Voices under the headings that every list of them has. Those with the picked voices start open, so the list stays short. */
+export function ByGroup<T extends SourceVoice>({ all, isPicked, row }: ByGroupProps<T>) {
+  const [turned, setTurned] = useState<Partial<Record<Group, boolean>>>({});
   const others = all.filter(({ group }) => !group);
   return (
     <>
       {groups.map((group) => {
         const found = all.filter((one) => one.group === group);
+        if (found.length === 0) return null;
+        const picked = found.find(isPicked);
+        const isOpen = turned[group] ?? !!picked;
         return (
-          found.length > 0 && (
-            <View key={group}>
-              <View style={[styles.group, { backgroundColor: theme.background, borderColor: theme.line }]}>
-                <Words kind="small" color={theme.onBackground} accessibilityRole="header">
-                  {isFrenchGroup(group) ? `${group}, for what is in French` : group}
-                </Words>
-              </View>
-              {found.map(row)}
-            </View>
-          )
+          <View key={group}>
+            <GroupHead
+              name={group}
+              side={picked?.name ?? `${found.length}`}
+              isOpen={isOpen}
+              onPress={() => setTurned({ ...turned, [group]: !isOpen })}
+            />
+            {isOpen && found.map(row)}
+          </View>
         );
       })}
       {others.map(row)}
     </>
+  );
+}
+
+type GroupHeadProps = { name: Group; side: string; isOpen: boolean; onPress: () => void };
+function GroupHead({ name, side, isOpen, onPress }: GroupHeadProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${side}`}
+      accessibilityState={{ expanded: isOpen }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.group,
+        { backgroundColor: theme.background, borderColor: theme.line },
+        pressed && styles.pressed,
+      ]}>
+      <Words kind="head" color={theme.onBackground} style={styles.sign}>
+        {isOpen ? '−' : '+'}
+      </Words>
+      <View style={styles.grow}>
+        <Words color={theme.onBackground}>{name}</Words>
+        {isFrenchGroup(name) && (
+          <Words kind="small" color={theme.onBackgroundMuted}>
+            Reads what is written in French
+          </Words>
+        )}
+      </View>
+      <Words kind="small" color={theme.onBackgroundMuted}>
+        {side}
+      </Words>
+    </Pressable>
   );
 }
 
@@ -67,10 +103,15 @@ export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
   useEffect(() => stopSample, []);
   const there = speakers.filter(({ from }) => states[from].kind !== 'none');
   if (there.length === 0) return null;
+  const isPicked = (one: Speaker) =>
+    isFrench(one)
+      ? states[one.from].kind === 'ready' && french === one.id
+      : voice.from === one.from && voice.id === one.id;
   return (
     <Box title="On this iPhone" isMain>
       <ByGroup
         all={there}
+        isPicked={isPicked}
         row={(one) => {
           const state = states[one.from];
           const { name } = packs[one.from];
@@ -84,9 +125,7 @@ export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
                   ? name
                   : `${name}. ${progressOf(state) ?? `Tap to download ${megabytesOf(one.from)} MB`}`
               }
-              isOn={
-                isFrench(one) ? isReady && french === one.id : voice.from === one.from && voice.id === one.id
-              }
+              isOn={isPicked(one)}
               onPress={() => {
                 stopSample();
                 void pickSpeaker(one);
@@ -170,12 +209,18 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   side: { paddingRight: gap.md },
   group: {
+    minHeight: 48,
     paddingHorizontal: gap.md,
     paddingVertical: 6,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     marginTop: -1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: gap.md,
   },
+  pressed: { opacity: 0.6 },
+  sign: { width: 12 },
   pack: { flexDirection: 'row', alignItems: 'center', gap: gap.md, padding: gap.md, borderTopWidth: 1 },
   offer: { padding: gap.md, gap: gap.md },
 });

@@ -91,10 +91,13 @@ def scroll_to(label):
         time.sleep(1)
 
 
-def get_voice(name, engine):
+def get_voice(name, engine, group):
     """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
     tap("Voice:")
-    expect("Hear George")
+    expect(f"{group}, ")
+    if not find(f"Hear {name}"):
+        scroll_to(f"{group}, ")
+        tap(f"{group}, ")
     scroll_to(f"{name}, {engine}")
     shot(f"voices-before-{name}")
     tap(f"Hear {name}")
@@ -212,7 +215,7 @@ def _():
 
 @check("Gets Kokoro")
 def _():
-    get_voice("Emma", "Kokoro")
+    get_voice("Emma", "Kokoro", "British women")
 
 
 @check("Reads with Kokoro")
@@ -297,7 +300,7 @@ def _():
 
 @check("Gets Phonon")
 def _():
-    get_voice("Hugh", "Phonon")
+    get_voice("Hugh", "Phonon", "British men")
 
 
 @check("Reads with Phonon")
@@ -309,7 +312,7 @@ def _():
 
 @check("Gets Pokka")
 def _():
-    get_voice("Clara", "Pokka")
+    get_voice("Clara", "Pokka", "British women")
 
 
 @check("Reads with Pokka")
@@ -321,7 +324,7 @@ def _():
 
 @check("Reads French with a French voice")
 def _():
-    get_voice("Marcel", "Pokka")
+    get_voice("Marcel", "Pokka", "French men")
     paste(lesson)
     said = listen(10, "french")
     assert any("Marcel" in one for one in said), "another voice stood in"
