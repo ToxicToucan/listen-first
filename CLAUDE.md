@@ -10,7 +10,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 
 ## Decisions
 
-- A voice is a `VoiceSource` (`app/src/voice/source.ts`): it gives sound and word times in pieces. Kokoro on the phone is the default, the PC is an extra, and a paid voice can be another. Its key must never be in the app.
+- A voice is a `VoiceSource` (`app/src/voice/source.ts`): it gives sound and word times in pieces. Pokka's Reaper Dramatic on the phone is the default (`firstSpeaker`), and Emma if it is ever taken out, the PC is an extra, and a paid voice can be another. Its key must never be in the app.
 - `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
 - No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
 - No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.
@@ -18,6 +18,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - Phonon doesn't tell when it says a word. `word-light.ts` works it out from the sound: half of the words within 0.04 s and 97 of 100 within 0.16 s, over 64 recordings. Kokoro is exact.
 - Each line has a `language` (`domain/language.ts`). French lines go to `Choice.french`, which only Pokka has, or else to the iPhone's own French voice, and the others to the voice that was picked. French text isn't changed by `spoken.ts`, because Pokka reads its own numbers.
 - Pokka is built from `pokka` on the Mac. It guesses the time of a word at first and gives it exactly at the end of the sentence, so `Take` lets a time move. It keeps its memory only while it is used: `applyVoice` lets the others rest.
+- Voices from files (`domain/own-voice.ts`, `on-phone/own.ts`): a small `.safetensors` with `voice_latents` for Pokka, added on the page of voices or opened like any file. Its `__metadata__` says the name, accent, temperature, low cut, low shelf and pauses, and a voice that comes with the app can say the same in its file. `pokka/src/finish.rs` does that to the whole line and moves the times of the words. Never commit a voice that someone gave for themselves.
 - `narrator.wake` goes on from the same word when a voice stopped while the phone was locked.
 - Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
@@ -29,4 +30,15 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - What a text was taken from is kept beside its pages, named after its first section.
 - What reads the clock or the narrator while a page is drawn goes through `useNarrationPart`, or React Compiler keeps the first answer.
 - Extras are off until they are switched on. A microphone that always listens is out.
+- Extras live in `state/extras.ts`. A key of an extra only shows while it is on. `changeExtras` in `desk.ts` is the only way to change them, because lines and the voice follow. `desk.ts` puts `withSayings` around every list of lines it makes.
+- Translating is Apple's (`modules/translator`, iOS 26.4, never on a simulator). Each word goes in with a time as its mark, because Apple says it carries those over, and `domain/phrases.ts` colors only what is sure. `domain/gloss.ts` is our own list of small words. Nothing goes to Google or ChatGPT without a tap.
+- A tap always moves the voice. Holding a word selects it with Apple's own handles and menu (`modules/select-text` lies over the paragraph and has to look the same), and our keys take the place of the tools meanwhile. On a picture of a page the whole sentence is held.
+- A comic is a `Reading` with `comic`. Each bubble is one paragraph, said in usual letters. Its order is cut at the widest gap (`comicOrder`). The picture never changes: covers and lines lie over it. Pages that move go through `putPages`, which keeps the voice at its word.
+- What isn't read keeps its line: `asSaid` in `desk.ts` gives its words `say: ''` and `isSkipped`, for headers (`withoutHeaders`), footnotes and links, and sentences someone skipped. Taking a line out would move every place after it. `domain/page-rules.ts` has the rules.
+- A picked order holds for the pages after it (`readingLike`). A box that was drawn is only for its page.
+- Marks are places too (`state/marks.ts`), so they stay when the order changes.
+- `isLater` in `desk.ts` decides if something new waits in `next`. `narrator.onEnd` opens the next one without closing the lock screen's session, and a time to sleep goes on counting. What waits can't ask, so its columns are guessed.
+- Files from the PC wait in `pc/waiting` until the phone has opened them. Only with the key, and only IDs from the list.
+- Repeats and gaps are made in `voice/take.ts` as sound, so they also work while the phone is locked.
+- What can be set is on `app/settings.tsx`, behind one key on Home. A new setting goes there or on a page behind one of its rows, not on Home. The keys for speed, skips and the screen are the same parts as in the bar that plays (`ui/listening.tsx`).
 - Looks: Press Pause's nineteen themes, in `ui/palettes.ts`. Take colors and edges only from `useTheme`, `keyLook` and `boxLook`, and keys, boxes and rows from `ui/parts.tsx`, so every theme works. On the background use `onBackground`, not `text`. One box on a page is `isMain`. The light of a text is worked out in `ui/theme.ts` and `tests/themes.test.ts` checks that it is seen in each theme. On a PDF it keeps its own colors, because the page is white. Square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.

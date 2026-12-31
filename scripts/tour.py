@@ -95,6 +95,7 @@ def scroll_to(label):
 
 def get_voice(name, engine, group):
     """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
+    tap("Settings")
     tap("Voice:")
     expect(f"{group}, ")
     if not find(f"Hear {name}"):
@@ -113,6 +114,11 @@ def get_voice(name, engine, group):
         time.sleep(3)
     print(f"{engine} was there after {time.time() - began:.0f} s", flush=True)
     shot(f"voices-with-{name}")
+
+
+def hold(x, y):
+    ui("tap", int(x), int(y), "--duration", "1.2")
+    time.sleep(1.5)
 
 
 def shot(name):
@@ -173,13 +179,13 @@ def paste(text):
         tap("Allow Paste")
 
 
-def share(file, name):
-    """Leaves a file where the share sheet puts it, and comes back to the app."""
+def share(file, name, times=1):
+    """Leaves a file where the share sheet puts it, once or as several pages, and comes back to the app."""
     home = Path(simctl("get_app_container", bundle, "data").strip())
     parcel = home / "Library/Caches/shared" / f"tour-{int(time.time())}"
     parcel.mkdir(parents=True)
     shutil.copy(file, parcel / file.name)
-    (parcel / "item.json").write_text(json.dumps({"files": [{"file": file.name, "name": name}], "at": time.time()}))
+    (parcel / "item.json").write_text(json.dumps({"files": [{"file": file.name, "name": name}] * times, "at": time.time()}))
     simctl("terminate", bundle)
     simctl("launch", bundle)
 
@@ -284,6 +290,19 @@ def _():
     tap("Starts new")
 
 
+@check("Keeps a mark, and lets a paste wait")
+def _():
+    paste("The first text has one sentence for the mark, and it is long enough to hear while another one comes in.")
+    tap("Mark this line")
+    tap("Find, marks and contents")
+    expect("Write a note on it")
+    shot("find")
+    tap("Back")
+    tap("Back")
+    tap("Waits until this is over")
+    tap("Starts new")
+
+
 @check("Reads a PDF at once")
 def _():
     share(samples / "plain.pdf", "Plain page.pdf")
@@ -342,18 +361,126 @@ def _():
 @check("Reads French with a French voice")
 def _():
     paste(lesson)
-    said = listen(10, "french")
+    # The text is short, and once it has ended the bar no longer names the voice.
+    said = listen(4, "french")
     assert any("Marcel" in one for one in said), "another voice stood in"
+
+
+@check("Reads with Reaper Dramatic, a Pokka voice with pauses of its own")
+def _():
+    get_voice("Reaper Dramatic", "Pokka", "British men")
+    for _ in range(6):
+        if expect("Back")["y"] > 0:
+            break
+        ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
+    tap("Back")
+    paste(story)
+    said = listen(8, "reaper")
+    assert any("Reaper Dramatic" in one for one in said), "another voice stood in"
+
+
+def voice_file():
+    """A voice file as a player could have one: a French man of Pokka's who has to speak English, with calm pauses."""
+    source = (Path(__file__).parent.parent / "app/assets/voices/pokka/fr-m1.bin").read_bytes()
+    size = int.from_bytes(source[:8], "little")
+    head = json.loads(source[8 : 8 + size])
+    head["__metadata__"] = {
+        "name": "Test voice", "accent": "en-GB", "temperature": "0.25", "low_cut_hz": "62", "low_cut_order": "3",
+        "low_shelf_hz": "135", "low_shelf_db": "-3", "pause_comma": "0.25", "pause_comma_most": "0.40",
+        "pause_stop": "0.75", "pause_stop_most": "1.00",
+    }  # fmt: skip
+    said = json.dumps(head).encode()
+    file = Path("test-voice.safetensors")
+    file.write_bytes(len(said).to_bytes(8, "little") + said + source[8 + size :])
+    return file
+
+
+@check("Adds a voice from a file")
+def _():
+    share(voice_file(), "Test voice.safetensors")
+    tap("Settings")
+    expect("Voice: Test voice", 60)
+    tap("Voice:")
+    scroll_to("Test voice, Pokka")
+    shot("own-voice")
+    tap("Change Test voice")
+    if find("Continue"):  # What a new iPhone says about its keyboard.
+        tap("Continue")
+    assert expect("Name of the voice")["y"] < 560, "the keyboard covers the name"
+    shot("own-voice-change")
+    tap("Keep the name")
+
+
+@check("Reads with a voice from a file")
+def _():
+    paste(story)
+    said = listen(8, "own")
+    assert any("Test voice" in one for one in said), "another voice stood in"
+
+
+@check("Selects a word the iPhone's way")
+def _():
+    paste(story)
+    listen(1, "before-hold")
+    tap("Pause")
+    frame = expect("Nobody at Gull Point calls")
+    hold(frame["x"] + 30, frame["y"] + 12)
+    shot("held")
+    expect("Let go")
+    expect("“Nobody”")
+    # Apple's own menu, or the page only has ours.
+    print("menu:", [label for label, _ in elements() if label in ("Copy", "Look Up", "Translate", "Select All", "Share…")], flush=True)
+    tap("Let go")
+
+
+@check("Switches the extras on")
+def _():
+    tap("Settings")
+    scroll_to("Extras:")
+    tap("Extras:")
+    for name in ("French", "Comics", "Say it like this", "Send to other apps"):
+        scroll_to(f"{name} on")
+        tap(f"{name} on")
+    shot("extras")
+    tap("Back")
+
+
+@check("Opens a sentence to translate")
+def _():
+    paste(lesson)
+    listen(1, "before-translate")
+    tap("Translate this sentence")
+    # A simulator has no translator, so the page has to say so, and still show the sentence.
+    expect("Send to Google Translate")
+    print("translator:", [label[:90] for label, _ in elements()], flush=True)
+    shot("translate")
+    tap("Back")
+    expect("Pause")
+    tap("Pause")
+
+
+@check("Reads a comic in the order of its panels")
+def _():
+    share(samples / "comic.png", "Photo.png", times=2)
+    expect("Column, read as number 4", 60)
+    shot("comic-order")
+    tap("Listen")
+    listen(4, "comic")
+    tap("Text")
+    print("comic:", [label for label, _ in elements() if "robot" in label.lower() or "maison" in label.lower()], flush=True)
+    shot("comic-text")
 
 
 @check("Changes the colors")
 def _():
+    tap("Settings")
+    shot("settings")
     for name in ("Poster", "Beige"):
         tap("Colors:")
         tap(name)
         shot(f"colors-{name}")
         tap("Back")
-        shot(f"home-{name}")
+        shot(f"settings-{name}")
 
 
 crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))

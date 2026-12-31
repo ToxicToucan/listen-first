@@ -22,7 +22,7 @@ final class PokkaVoice {
     }
   }
 
-  func start(_ id: Int, _ text: String, by speaker: String, from folder: URL) {
+  func start(_ id: Int, _ text: String, by speaker: String, from folder: URL, temperature: Double, finish: [Double]) {
     let one = Telling()
     lock.withLock { telling[id] = one }
     queue.async {
@@ -30,20 +30,28 @@ final class PokkaVoice {
       do {
         let pokka = try self.pokka(for: folder)
         var problem = [CChar](repeating: 0, count: 256)
-        let isSaid = pokka_say(
-          pokka, speaker, text,
-          { samples, count, user in
-            guard let samples, let user else { return false }
-            let one = Unmanaged<Telling>.fromOpaque(user).takeUnretainedValue()
-            one.add(sound: UnsafeBufferPointer(start: samples, count: count))
-            return !one.isStopped
-          },
-          { words, count, _, _, user in
-            guard let words, let user, count > 0 else { return }
-            Unmanaged<Telling>.fromOpaque(user).takeUnretainedValue()
-              .add(words: UnsafeBufferPointer(start: words, count: count))
-          },
-          Unmanaged.passUnretained(one).toOpaque(), &problem)
+        // Nothing for a voice that asks for nothing.
+        let asked = finish.count == 8
+          ? [PokkaFinish(
+            low_cut: finish[0], low_cut_order: finish[1], low_shelf: finish[2], low_shelf_gain: finish[3],
+            comma_least: finish[4], comma_most: finish[5], stop_least: finish[6], stop_most: finish[7])]
+          : []
+        let isSaid = asked.withUnsafeBufferPointer { asked in
+          pokka_say(
+            pokka, speaker, text, Float(temperature), asked.isEmpty ? nil : asked.baseAddress,
+            { samples, count, user in
+              guard let samples, let user else { return false }
+              let one = Unmanaged<Telling>.fromOpaque(user).takeUnretainedValue()
+              if count > 0 { one.add(sound: UnsafeBufferPointer(start: samples, count: count)) }
+              return !one.isStopped
+            },
+            { words, count, _, _, user in
+              guard let words, let user, count > 0 else { return }
+              Unmanaged<Telling>.fromOpaque(user).takeUnretainedValue()
+                .add(words: UnsafeBufferPointer(start: words, count: count))
+            },
+            Unmanaged.passUnretained(one).toOpaque(), &problem)
+        }
         one.end(isSaid ? nil : PokkaProblem(errorDescription: String(cString: problem)))
       } catch {
         one.end(error)

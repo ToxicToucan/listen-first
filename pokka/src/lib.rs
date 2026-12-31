@@ -1,6 +1,8 @@
 //! Pokka for an iPhone app: opens the voice, says a text piece by piece and tells when each word is
 //! heard. `pokka.h` is the same for Swift and C.
 
+mod finish;
+
 use std::ffi::{c_char, c_void, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -11,6 +13,8 @@ use pokka_core::{
     short_chunk_silence_samples, GenParams, PokkaFrontend, PokkaModel, SilenceStopMonitor,
     StreamSilenceTrimmer, DEFAULT_FADE_SAMPLES, DEFAULT_MAX_PAUSE_SAMPLES, SAMPLE_RATE,
 };
+
+pub use finish::PokkaFinish;
 
 pub struct Pokka {
     model: PokkaModel,
@@ -28,6 +32,43 @@ pub struct PokkaWord {
 
 type Sound = extern "C" fn(*const f32, usize, *mut c_void) -> bool;
 type Words = extern "C" fn(*const PokkaWord, usize, usize, bool, *mut c_void);
+
+/// Says a whole line first, because a pause can only be changed once it is known where the words are.
+fn say_finished(
+    pokka: &Pokka,
+    speaker: &str,
+    text: &str,
+    temperature: f32,
+    finish: &PokkaFinish,
+    mut sound: impl FnMut(&[f32]) -> bool,
+    mut words: impl FnMut(&[PokkaWord], usize, bool),
+) -> Result<(), String> {
+    let mut whole: Vec<f32> = Vec::new();
+    let mut exact: Vec<PokkaWord> = Vec::new();
+    let mut is_wanted = true;
+    pokka.say(
+        speaker,
+        text,
+        temperature,
+        |part| {
+            whole.extend_from_slice(part);
+            // Nothing yet, but it hears whether the line is still wanted.
+            is_wanted = sound(&[]);
+            is_wanted
+        },
+        |found, _, is_exact| {
+            if is_exact {
+                exact.extend_from_slice(found);
+            }
+        },
+    )?;
+    if is_wanted {
+        let (whole, exact) = finish.apply(text, &whole, &exact);
+        words(&exact, 0, true);
+        sound(&whole);
+    }
+    Ok(())
+}
 
 /// What an iPhone needs that Pokka only does on a Mac: it would start a thread for the slow cores too,
 /// and every step would then wait for the slowest.
@@ -138,6 +179,7 @@ impl Pokka {
         &self,
         speaker: &str,
         text: &str,
+        temperature: f32,
         mut sound: impl FnMut(&[f32]) -> bool,
         mut words: impl FnMut(&[PokkaWord], usize, bool),
     ) -> Result<(), String> {
@@ -161,7 +203,7 @@ impl Pokka {
             let begins = given;
             let offset = begins as f64 / SAMPLE_RATE as f64;
             let settings = GenParams {
-                temp: 0.25,
+                temp: if temperature > 0.0 { temperature } else { 0.25 },
                 eos_threshold: defaults.eos_threshold,
                 steps_after_eos: defaults.steps_after_eos,
                 min_steps_before_eos: defaults.min_steps_before_eos,
@@ -302,12 +344,15 @@ pub unsafe extern "C" fn pokka_say(
     pokka: *const Pokka,
     speaker: *const c_char,
     text: *const c_char,
+    temperature: f32,
+    finish: *const PokkaFinish,
     sound: Sound,
     words: Option<Words>,
     user: *mut c_void,
     problem: *mut c_char,
 ) -> bool {
     let carried = Carried((pokka, user));
+    let finish = finish.as_ref().copied();
     let done = (|| {
         let (speaker, text) = (read(speaker)?, read(text)?);
         // A thread of its own, because those of Swift have little room and no hurry.
@@ -320,16 +365,24 @@ pub unsafe extern "C" fn pokka_say(
                     cores::hurry();
                     safely(|| {
                         let pokka = pokka.as_ref().ok_or("The voice isn't open.")?;
-                        pokka.say(
-                            speaker,
-                            text,
-                            |part| sound(part.as_ptr(), part.len(), user),
-                            |found, first, exact| {
-                                if let Some(words) = words {
-                                    words(found.as_ptr(), found.len(), first, exact, user)
-                                }
-                            },
-                        )
+                        let sound = |part: &[f32]| sound(part.as_ptr(), part.len(), user);
+                        let words = |found: &[PokkaWord], first, exact| {
+                            if let Some(words) = words {
+                                words(found.as_ptr(), found.len(), first, exact, user)
+                            }
+                        };
+                        match &finish {
+                            Some(finish) => say_finished(
+                                pokka,
+                                speaker,
+                                text,
+                                temperature,
+                                finish,
+                                sound,
+                                words,
+                            ),
+                            None => pokka.say(speaker, text, temperature, sound, words),
+                        }
                     })
                 })
                 .map_err(|e| e.to_string())?

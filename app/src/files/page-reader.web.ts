@@ -1,6 +1,6 @@
 /** Reads PDFs in a browser, for trying the app on a computer. Photos need an iPhone. */
 
-import { splitRows, type Row } from '@/domain/pages';
+import { splitRows, type Page, type Row } from '@/domain/pages';
 
 import type { PageReader } from './page-reader.types';
 
@@ -48,5 +48,14 @@ export const pageReader: PageReader = {
       },
     };
   },
-  openPhoto: () => Promise.reject(new Error('no reader')),
+  draw: () => Promise.resolve(),
+  /** A browser can't find words on a picture. A test can put them in its storage, one page for each picture. */
+  async openPhoto(file) {
+    const saved = window.localStorage.getItem('words on photos');
+    const pages = saved ? (JSON.parse(saved) as Omit<Page, 'image'>[]) : [];
+    const [page, ...rest] = pages;
+    if (!page) throw new Error('no reader');
+    window.localStorage.setItem('words on photos', JSON.stringify(rest));
+    return { count: 1, read: async () => ({ ...page, image: file }) };
+  },
 };

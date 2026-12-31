@@ -3,6 +3,7 @@
  * picked into lines to read. Every word keeps its place on the page, so the light can move there.
  */
 
+import { isLoud, quiet, sentenceCase } from './capitals';
 import { languageOf, type Language } from './language';
 import { join, sentencesOf, wordsOf, type Line } from './text';
 
@@ -13,7 +14,11 @@ export type Page = { width: number; height: number; image: string; rows: Row[] }
 /** A column or another block of rows. `rows` are numbers into the page's rows. */
 export type Area = Box & { rows: number[] };
 /** What was found on a page and in which order it is read. What isn't in `order` is skipped. */
-export type Reading = { areas: Area[]; order: number[] };
+export type Reading = { areas: Area[]; order: number[]; comic?: Comic; picked?: Picked };
+/** The order was picked by hand, for this page or also for the pages after it. */
+export type Picked = 'page' | 'after';
+/** A comic is read in rows of panels. Manga goes from the right to the left. */
+export type Comic = 'left' | 'right';
 /** Where a word of a line stands. */
 export type Spot = Box & { page: number };
 export type PageLine = Line & { spots: Spot[] };
@@ -164,7 +169,67 @@ export function guessOrder(areas: Area[], page: Page): number[] {
   return found;
 }
 
-export function readingOf(page: Page): Reading {
+/** The bubbles of a comic. Their rows are in the middle, and no size or edge says that two belong together. */
+export function bubblesOf(rows: Row[]): Area[] {
+  const bubbles: number[][] = [];
+  rows.forEach((row, number) => {
+    const isBeside = (other: Row) => {
+      const gap = Math.max(row.y, other.y) - Math.min(bottom(row), bottom(other));
+      const height = Math.min(row.h, other.h);
+      if (shared(row, other) > Math.min(row.w, other.w) * 0.3) return gap < height * 0.9;
+      // Two halves of one row.
+      return gap < -height * 0.6 && shared(row, other) > -height * 0.8;
+    };
+    const homes = bubbles.filter((bubble) => bubble.some((one) => isBeside(rows[one])));
+    for (const home of homes) bubbles.splice(bubbles.indexOf(home), 1);
+    bubbles.push([...homes.flat(), number]);
+  });
+  return bubbles.map((bubble) => {
+    const sorted = bubble.sort((a, b) =>
+      // Rows of one height go from left to right.
+      Math.abs(rows[a].y - rows[b].y) < Math.min(rows[a].h, rows[b].h) * 0.5
+        ? rows[a].x - rows[b].x
+        : rows[a].y - rows[b].y,
+    );
+    return { ...around(sorted.map((one) => rows[one])), rows: sorted };
+  });
+}
+
+/**
+ * The order in a comic: a whole row of panels, then the next one down. The widest gap that runs through all the
+ * bubbles cuts them in two, and each half is cut again, because the space between panels is wider than between
+ * two bubbles of one panel.
+ */
+export function comicOrder(areas: Area[], comic: Comic, all = areas.map((_, at) => at)): number[] {
+  if (all.length < 2) return all;
+  const cutOf = (from: (box: Box) => number, to: (box: Box) => number) => {
+    const sorted = [...all].sort((a, b) => from(areas[a]) - from(areas[b]));
+    let [end, best, at] = [to(areas[sorted[0]]), -Infinity, 0];
+    for (let next = 1; next < sorted.length; next++) {
+      const gap = from(areas[sorted[next]]) - end;
+      if (gap > best) [best, at] = [gap, next];
+      end = Math.max(end, to(areas[sorted[next]]));
+    }
+    return { gap: best, first: sorted.slice(0, at), rest: sorted.slice(at) };
+  };
+  const down = cutOf((box) => box.y, bottom);
+  const across = cutOf((box) => box.x, right);
+  if (down.gap <= 0 && across.gap <= 0) {
+    // They are like steps. The upper one comes first, unless another stands clearly before it.
+    const side = (box: Box) => (comic === 'left' ? box.x : -right(box));
+    return [...all].sort((a, b) => areas[a].y - areas[b].y || side(areas[a]) - side(areas[b]));
+  }
+  const isDown = down.gap >= across.gap;
+  const { first, rest } = isDown ? down : across;
+  const halves = !isDown && comic === 'right' ? [rest, first] : [first, rest];
+  return halves.flatMap((half) => comicOrder(areas, comic, half));
+}
+
+export function readingOf(page: Page, comic?: Comic): Reading {
+  if (comic) {
+    const areas = bubblesOf(page.rows);
+    return { areas, order: comicOrder(areas, comic), comic };
+  }
   const areas = areasOf(page.rows);
   return { areas, order: guessOrder(areas, page) };
 }
@@ -183,10 +248,20 @@ export function isPlain({ areas, order }: Reading): boolean {
 /** `id` is the place of a word in the file: its row and its number there. Another order changes nothing about it. */
 type PieceWord = { at: number; spot: Spot; id: string };
 /** `usual` is the language of the page. */
-type Piece = { text: string; words: PieceWord[]; isHead: boolean; usual?: Language };
+type Piece = {
+  text: string;
+  words: PieceWord[];
+  isHead: boolean;
+  usual?: Language;
+  isBubble?: true;
+  isNote?: true;
+};
+
+const textIn = (row: Row) => row.words.map(({ text }) => text).join(' ');
 
 /** The paragraphs of a page in the order that was picked. */
-function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[] {
+function piecesOf(page: Page, { areas, order, comic }: Reading, number: number): Piece[] {
+  if (comic) return order.map((area) => bubblePiece(page, areas[area], number));
   const usual = middle(page.rows.map((row) => row.h));
   const pieces: Piece[] = [];
   for (const area of order) {
@@ -196,6 +271,10 @@ function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[
       const before = pieces.at(-1);
       const lastText = before?.text ?? '';
       const isHead = row.h > usual * 1.25;
+      const isNote =
+        row.h < usual * 0.9 &&
+        row.y > page.height * 0.55 &&
+        (pieces.at(-1)?.isNote || /^(?:\d{1,3}|[*†‡§])[.)]?(?:\s|\p{L}|$)/u.test(textIn(row)));
       const width = areas[area].w;
       // A new paragraph starts after a gap, after a short row, with an indent, or in another size.
       const starts: boolean =
@@ -205,17 +284,45 @@ function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[
         Math.min(row.h, last.h) / Math.max(row.h, last.h) < 0.75 ||
         (/[.!?:"”’)]$/.test(lastText) && last.w < width * 0.85);
       // A sentence that isn't over goes on in the next column.
-      const goesOver = !last && !!before && !before.isHead && !isHead && !/[.!?:"”’)]$/.test(lastText);
+      const goesOver =
+        !last &&
+        !!before &&
+        !before.isHead &&
+        !before.isNote &&
+        !isHead &&
+        !isNote &&
+        !/[.!?:"”’)]$/.test(lastText);
       if (before && (!starts || goesOver)) add(before, row, at, number);
-      else pieces.push(add({ text: '', words: [], isHead }, row, at, number));
+      else pieces.push(add({ text: '', words: [], isHead, ...(isNote && { isNote }) }, row, at, number));
       last = row;
     }
   }
   return pieces;
 }
 
-function add(piece: Piece, row: Row, number: number, page: number): Piece {
-  const text = row.words.map((word) => word.text).join(' ');
+/** A bubble is said by itself. What it says is in usual letters, and each word still knows its place. */
+function bubblePiece(page: Page, { rows }: Area, number: number): Piece {
+  const all = rows.map((at) => page.rows[at].words.map(({ text }) => text).join(' ')).join(' ');
+  const piece: Piece = { text: '', words: [], isHead: false, isBubble: true };
+  for (const at of rows) add(piece, page.rows[at], at, number, isLoud(all) ? quiet : undefined);
+  if (isLoud(all)) piece.text = sentenceCase(piece.text);
+  return piece;
+}
+
+/** A bubble as one text for the translator, and where each of its words stands. */
+export const bubbleOn = (page: Page, area: Area): { text: string; words: { at: number; spot: Spot }[] } =>
+  bubblePiece(page, area, 0);
+
+/** True when most of the words are in capitals, as in the bubbles of a comic. */
+export const looksLikeComic = (page: Page): boolean =>
+  isLoud(page.rows.map(({ words }) => words.map(({ text }) => text).join(' ')).join(' '));
+
+/** The same place after pages were moved. `order` has the old number of each page. */
+export const movedId = (id: string, order: number[]): string =>
+  id.replace(/^p(\d+)/, (_, number: string) => `p${order.indexOf(Number(number) - 1) + 1}`);
+
+function add(piece: Piece, row: Row, number: number, page: number, change = (text: string) => text): Piece {
+  const text = change(row.words.map((word) => word.text).join(' '));
   piece.text = piece.text ? join(piece.text, text) : text;
   let at = piece.text.length - text.length;
   row.words.forEach((word, place) => {
@@ -226,7 +333,8 @@ function add(piece: Piece, row: Row, number: number, page: number): Piece {
   return piece;
 }
 
-const isOpenEnd = ({ text, isHead }: Piece) => !isHead && !/[.!?:"”’)]$/.test(text);
+const isOpenEnd = ({ text, isHead, isBubble, isNote }: Piece) =>
+  !isHead && !isBubble && !isNote && !/[.!?:"”’)]$/.test(text);
 
 /**
  * The lines of pages that come in one after the other. A paragraph that goes on overleaf is read as one, so a
@@ -246,7 +354,7 @@ export class PageLiner {
     for (const piece of found) piece.usual = usual;
     const [first] = found;
     const before = this.pieces.at(-1);
-    if (first && before && !first.isHead && isOpenEnd(before)) {
+    if (first && before && !first.isHead && !first.isBubble && isOpenEnd(before)) {
       const text = join(before.text, first.text);
       const shift = text.length - first.text.length;
       before.words.push(...first.words.map((word) => ({ ...word, at: word.at + shift })));
@@ -275,7 +383,7 @@ export function pageLines(pages: Page[], readings: (Reading | undefined)[]): Pag
 /** Stands in for a page that couldn't be opened, so the pages after it keep their numbers. */
 export const missingPage: Page = { width: 612, height: 792, image: '', rows: [] };
 
-function linesOfPiece({ text, words, isHead, usual }: Piece): PageLine[] {
+function linesOfPiece({ text, words, isHead, isNote, usual }: Piece): PageLine[] {
   const sentences = sentencesOf(text);
   let start = 0;
   return sentences.map((sentence, at) => {
@@ -297,6 +405,7 @@ function linesOfPiece({ text, words, isHead, usual }: Piece): PageLine[] {
       words: shown,
       language,
       isHead,
+      ...(isNote && { isNote }),
       rest: at < sentences.length - 1 ? 0 : isHead ? 0.45 : 0.3,
       spots: shown.map((word) => sourceOf(from + word.from).spot),
     };

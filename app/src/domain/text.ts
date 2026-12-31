@@ -15,6 +15,10 @@ export type Line = {
   isHead: boolean;
   /** Seconds of quiet after it. */
   rest: number;
+  /** Small print at the bottom of a page. */
+  isNote?: boolean;
+  /** It is never read, and dimmed. */
+  isSkipped?: boolean;
 };
 export type Paragraph = { text: string; isHead: boolean };
 

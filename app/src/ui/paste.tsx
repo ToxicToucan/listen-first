@@ -3,7 +3,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, View } from 'react-native';
 
-import { addTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
+import type { PasteMode } from '@/domain/doc';
+import { addTarget, pictureTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
 
 import { Key, Words } from './parts';
 import { useDesk } from './use-desk';
@@ -53,12 +54,20 @@ async function pastePicture(data: string) {
   await takeFile(writePicture(data), 'Pasted picture.jpg', 'image/jpeg');
 }
 
-/** Starts new, or adds a section. It stands beside Paste, because it changes what that does. */
+const choices: { mode: PasteMode; label: string; says: string }[] = [
+  { mode: 'new', label: 'Starts new', says: 'Starts new' },
+  { mode: 'add', label: 'Adds', says: 'Adds a section' },
+  { mode: 'next', label: 'Waits', says: 'Waits until this is over' },
+];
+
+/** Starts new, adds a section, or waits. It stands beside Paste, because it changes what that does. */
 export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
   const theme = useTheme();
   const desk = useDesk();
   const { pasteMode } = desk;
-  const target = addTarget(desk);
+  const comic = pictureTarget(desk);
+  // Pictures go to the comic, and text to the last text.
+  const target = comic ?? addTarget(desk);
   return (
     <View style={styles.choice}>
       {!isShort && (
@@ -67,18 +76,16 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
         </Words>
       )}
       <View style={styles.keys}>
-        <Key
-          label="Starts new"
-          isOn={pasteMode === 'new'}
-          onPress={() => setPasteMode('new')}
-          style={styles.half}
-        />
-        <Key
-          label="Adds a section"
-          isOn={pasteMode === 'add'}
-          onPress={() => setPasteMode('add')}
-          style={styles.wide}
-        />
+        {choices.map(({ mode, label, says }) => (
+          <Key
+            key={mode}
+            label={label}
+            says={says}
+            isOn={pasteMode === mode}
+            onPress={() => setPasteMode(mode)}
+            style={styles.part}
+          />
+        ))}
       </View>
       {!isShort && (
         <Words
@@ -88,9 +95,11 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
           style={{ fontFamily: fonts.body }}>
           {pasteMode === 'new'
             ? 'What you had open waits in Recent.'
-            : target
-              ? `It goes at the end of “${target.title}”.`
-              : 'The first one starts a new text.'}
+            : pasteMode === 'next'
+              ? 'While something is read, it waits until that is over.'
+              : target
+                ? `${comic ? 'A picture' : 'It'} goes at the end of “${target.title}”.`
+                : 'The first one starts a new text.'}
         </Words>
       )}
     </View>
@@ -102,6 +111,5 @@ const styles = StyleSheet.create({
   small: { height: 42, width: 104 },
   choice: { gap: 8 },
   keys: { flexDirection: 'row', gap: 8 },
-  half: { flexGrow: 2, flexBasis: 0, paddingHorizontal: 4 },
-  wide: { flexGrow: 3, flexBasis: 0, paddingHorizontal: 4 },
+  part: { flexGrow: 1, paddingHorizontal: 4 },
 });

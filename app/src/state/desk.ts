@@ -9,6 +9,7 @@ import { randomUUID } from 'expo-crypto';
 import {
   addressIn,
   findPlace,
+  pasteModes,
   placeAt,
   sectionLines,
   type Doc,
@@ -16,28 +17,45 @@ import {
   type Section,
 } from '@/domain/doc';
 import { Listeners } from '@/domain/listeners';
+import { withSayings } from '@/domain/sayings';
+import {
+  Headers,
+  pickedFor,
+  readingLike,
+  sameText,
+  withBox,
+  withLess,
+  withoutHeaders,
+} from '@/domain/page-rules';
 import { articleIn, bookIn, wordFileIn } from '@/domain/markup';
 import {
+  type Box,
   isPlain,
+  looksLikeComic,
   missingPage,
+  movedId,
   PageLiner,
   readingOf,
+  type Comic,
   type Page,
   type PageLine,
   type Reading,
 } from '@/domain/pages';
+import { NotAVoice, readOwnVoice, type OwnVoice } from '@/domain/own-voice';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
+import { dropFetched, fetchFile } from '@/files/fetched';
 import { keepFile, keepText, keptFile } from '@/files/keep';
 import { pageReader } from '@/files/page-reader';
 import type { OpenedPages } from '@/files/page-reader.types';
-import { dropFolder, folderOf } from '@/files/pictures';
+import { dropFolder, dropPictures, folderOf } from '@/files/pictures';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
 import { lockScreen } from '@/voice/lock-screen';
 import { Narrator, skipLengths, type Choice } from '@/voice/narrator';
 import { kokoro } from '@/voice/on-phone/kokoro';
-import { getPack, packState, removePack } from '@/voice/on-phone/packs';
+import { keepVoice, openVoiceFile } from '@/voice/on-phone/own';
+import { dropOwnVoice, getPack, packState, placeOwnVoices, removePack } from '@/voice/on-phone/packs';
 import { phonon } from '@/voice/on-phone/phonon';
 import { pokka } from '@/voice/on-phone/pokka';
 import {
@@ -45,6 +63,8 @@ import {
   firstFrench,
   firstSpeaker,
   isFrench,
+  ownSpeaker,
+  setOwnVoices,
   speakerOf,
   speakers,
   type PackId,
@@ -54,6 +74,10 @@ import { nobody } from '@/voice/source';
 import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
+import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
+
+/** Some words that were held. `text` is what stands there. */
+export type Selected = { line: number; from: number; to: number; text: string };
 export type OpenPage = { page: Page; reading: Reading };
 export type Desk = {
   /** False until the settings and the list are read. */
@@ -65,14 +89,22 @@ export type Desk = {
   lines: Line[] | PageLine[];
   /** The page whose columns are being picked, or null. */
   picking: number | null;
+  /** The order that is picked now also counts for the pages after it. */
+  isForAll: boolean;
+  /** What is selected, or null. The keys for it show meanwhile. */
+  selected: Selected | null;
   /** What is being fetched or opened, in words. */
   busy: string | null;
   /** Something to tell, with Undo when that is possible. */
-  note: { text: string; undo?: () => void } | null;
+  note: { text: string; undo?: () => void; label?: string } | null;
   pasteMode: PasteMode;
+  /** What is read after this, by its ID. */
+  next: string[];
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
   french: string;
+  /** Voices from files of the player's own. */
+  ownVoices: OwnVoice[];
   /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
   favorites: string[];
   textSize: number;
@@ -98,11 +130,15 @@ let desk: Desk = {
   pages: [],
   lines: [],
   picking: null,
+  isForAll: true,
+  selected: null,
   busy: null,
   note: null,
   pasteMode: 'new',
+  next: [],
   voice: { from: 'phone', id: '' },
   french: firstFrench.id,
+  ownVoices: [],
   favorites: firstFavorites,
   textSize: 1,
   skip: skipLengths[0],
@@ -134,9 +170,10 @@ function show(page: '/read' | '/voices') {
 }
 
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
-export function tell(text: string | null, undo?: () => void) {
+/** `label` is what the key says, when it does something else than Undo. */
+export function tell(text: string | null, undo?: () => void, label?: string) {
   clearTimeout(noteTimer);
-  set({ note: text === null ? null : { text, undo } });
+  set({ note: text === null ? null : { text, undo, label } });
   if (text) noteTimer = setTimeout(() => set({ note: null }), undo ? 7000 : 4500);
 }
 
@@ -152,15 +189,25 @@ export const start = () => (starting ??= begin());
 
 async function begin() {
   const [saved, recent] = await Promise.all([library.settings(), library.recent()]);
+  readExtras(saved.extras);
+  for (const [name, value] of Object.entries(saved))
+    if (name.startsWith(neverKey('')))
+      never.set(name.slice(neverKey('').length), read<string[]>(value) ?? []);
+  narrator.setPractice(practiceNow());
   const link = read<PcLink>(saved.pc);
   const pc = link ? new Pc(link) : null;
   source = pc;
+  const ownVoices = read<OwnVoice[]>(saved.ownVoices) ?? [];
+  setOwnVoices(ownVoices);
+  await placeOwnVoices(ownVoices).catch(() => undefined);
   set({
     isReady: true,
     recent,
-    pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
-    voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
-    french: saved.french ?? firstFrench.id,
+    pasteMode: pasteModes.find((one) => one === saved.pasteMode) ?? 'new',
+    next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
+    voice: known(read<Desk['voice']>(saved.voice) ?? desk.voice),
+    french: speakerOf(saved.french ?? '') ? saved.french : firstFrench.id,
+    ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
@@ -176,7 +223,14 @@ async function begin() {
     .catch(() => undefined);
   void lookForPc();
   library.sweep().then(
-    (old) => old.forEach(dropFolder),
+    (old) => {
+      old.forEach(dropFolder);
+      old.forEach((id) => void library.dropSetting(neverKey(id)).catch(() => undefined));
+      // Pages of a PDF are drawn again when they are looked at, so their pictures need no room meanwhile.
+      desk.recent
+        .filter(({ id, source }) => source && id !== desk.doc?.id)
+        .forEach(({ id }) => dropPictures(id));
+    },
     () => undefined,
   );
 }
@@ -227,13 +281,70 @@ function applyVoice() {
 /** Picks a voice on the iPhone. The first time it fetches it, and what reads now goes on until it is there. */
 export async function pickSpeaker({ from, id }: Speaker = firstSpeaker): Promise<void> {
   waiting = id;
-  if (packState(from).kind !== 'ready' && !(await getPack(from))) return;
+  if (packState(from).kind !== 'ready') {
+    if (!(await getPack(from))) return;
+    await placeOwnVoices(desk.ownVoices);
+  }
   // Someone may have picked another one meanwhile.
   if (waiting !== id) applyVoice();
   else if (isFrench(speakerOf(id)!)) pickFrench(id);
   else pickVoice({ from, id });
 }
 let waiting: string | null = null;
+
+function setOwn(ownVoices: OwnVoice[]) {
+  setOwnVoices(ownVoices);
+  set({ ownVoices });
+  void library.setSetting('ownVoices', JSON.stringify(ownVoices));
+}
+
+/** Adds a voice from a file, made for Pokka, and says something with it. */
+export async function takeVoice(file: string, name: string): Promise<void> {
+  if (packState('pokka').kind === 'none') return tell('Voices from a file need an iPhone with iOS 18.');
+  try {
+    const bytes = await openVoiceFile(file);
+    const voice = { ...readOwnVoice(bytes, name), id: `own-${randomUUID().slice(0, 8).toLowerCase()}` };
+    // The same name again is a newer file of the same voice.
+    const before = desk.ownVoices.find((one) => one.name === voice.name);
+    keepVoice(voice.id, bytes);
+    setOwn([...desk.ownVoices.filter((one) => one !== before), voice]);
+    if (before) {
+      if (desk.favorites.includes(`pokka/${before.id}`)) {
+        turnFavorite(`pokka/${before.id}`);
+        turnFavorite(`pokka/${voice.id}`);
+      }
+      await dropOwnVoice(before);
+    }
+    await placeOwnVoices(desk.ownVoices);
+    if (packState('pokka').kind !== 'ready')
+      return tell(`${voice.name} is added. Tap it under Voices to get Pokka, which speaks with it.`);
+    tell(before ? `${voice.name} is replaced.` : `${voice.name} is one of your voices now.`);
+    await pickSpeaker(ownSpeaker(voice));
+  } catch (error) {
+    tell(error instanceof NotAVoice ? error.message : 'That voice file didn’t open.');
+  }
+}
+
+export function renameVoice(id: string, name: string): void {
+  if (!name.trim()) return;
+  setOwn(desk.ownVoices.map((one) => (one.id === id ? { ...one, name: name.trim() } : one)));
+}
+
+export async function removeVoice(voice: OwnVoice): Promise<void> {
+  const isUsed = desk.voice.id === voice.id;
+  setOwn(desk.ownVoices.filter(({ id }) => id !== voice.id));
+  if (isUsed) pickAnother();
+  const bytes = await dropOwnVoice(voice);
+  tell(`${voice.name} is deleted`, () => {
+    tell(null);
+    if (!bytes) return;
+    keepVoice(voice.id, bytes);
+    setOwn([...desk.ownVoices, voice]);
+    void placeOwnVoices(desk.ownVoices).then(() => {
+      if (isUsed) pickVoice({ from: 'pokka', id: voice.id }, false);
+    });
+  });
+}
 
 /** Gives a voice a star, or takes it away. */
 export function turnFavorite(name: string) {
@@ -254,9 +365,19 @@ function pickFrench(french: string) {
 export function dropPack(pack: PackId) {
   removePack(pack);
   if (desk.voice.from !== pack) return applyVoice();
-  const other = speakers.find((one) => !isFrench(one) && packState(one.from).kind === 'ready');
-  pickVoice(other ? { from: other.from, id: other.id } : { from: 'phone', id: '' }, false);
+  pickAnother();
 }
+
+/** When the voice that was used is gone. */
+const pickAnother = () => pickVoice(another(), false);
+function another(): Desk['voice'] {
+  const isThere = (one: Speaker) => !isFrench(one) && packState(one.from).kind === 'ready';
+  const other = [firstSpeaker, ...speakers].find(isThere);
+  return other ? { from: other.from, id: other.id } : { from: 'phone', id: '' };
+}
+/** A voice that was picked can be missing from a newer app. */
+const known = (voice: Desk['voice']) =>
+  voice.from === 'pc' || voice.from === 'phone' || speakerOf(voice.id) ? voice : another();
 
 export async function lookForPc(): Promise<void> {
   const mine = source;
@@ -272,6 +393,52 @@ export async function lookForPc(): Promise<void> {
   set({ pc: { ...desk.pc, ...found } });
   // What is being read isn't torn away from the voice it has.
   if (narrator.now.status !== 'playing') applyVoice();
+  if (found.state === 'here' && found.answer?.waiting) await takeSent(mine);
+}
+
+/** True while files from the PC come in. They never cut off what is being read. */
+let isSending = false;
+/** Set once one of them has opened, so the others wait behind it. */
+let hasOpened = false;
+
+/** What was sent from the page on the PC. Pictures that were sent together are one document. */
+async function takeSent(pc: Pc): Promise<void> {
+  if (isSending) return;
+  isSending = true;
+  hasOpened = false;
+  try {
+    const sent = await pc.waiting();
+    type Sent = { id: string; file: string; name: string };
+    let pictures: Sent[] = [];
+    const open = async (files: Sent[]) => {
+      if (files.length === 0) return;
+      const isText = files.length === 1 && endingOf(files[0].name) === 'txt';
+      const text = isText ? new TextDecoder().decode(await bytesOf(files[0].file)) : '';
+      // A link that was sent is the page behind it.
+      if (addressIn(text)) await takeAddress(text.trim());
+      else await takeFiles(files);
+      hasOpened = true;
+      // Only now, so a file that comes in while the app is closed isn't lost.
+      for (const { id, file } of files) {
+        await pc.drop(id);
+        dropFetched(file);
+      }
+    };
+    for (const { id, name, url, headers } of sent) {
+      const file = await fetchFile(url, headers, `${id}.${endingOf(name) || 'txt'}`);
+      if (pictureEnding.test(endingOf(name))) pictures.push({ id, file, name });
+      else {
+        await open(pictures);
+        pictures = [];
+        await open([{ id, file, name }]);
+      }
+    }
+    await open(pictures);
+  } catch {
+    tell('What you sent from the PC didn’t come through. It is still there.');
+  } finally {
+    isSending = false;
+  }
 }
 
 /** From the code on the PC's screen. */
@@ -370,12 +537,97 @@ export function jumpTo(line: number, word = 0) {
   const { line: was, word: from, status } = narrator.now;
   // After several taps in a row, the place before the first one is still the one that counts.
   if (status === 'playing' || status === 'paused') setBefore(desk.before ?? { line: was, word: from });
+  set({ selected: null });
   narrator.playFrom(line, word);
 }
 export function jumpBack() {
   const { before } = desk;
   setBefore(null);
   if (before) narrator.playFrom(before.line, before.word);
+}
+
+// ---- Holding a word
+
+let wasPlaying = false;
+/** Selects a word that was held. The voice waits until that is over. */
+export function select(selected: Selected) {
+  if (!desk.selected) wasPlaying = narrator.now.status === 'playing';
+  narrator.pause();
+  set({ selected });
+}
+/** The handles were moved. */
+export function reselect(change: Partial<Selected>) {
+  if (desk.selected) set({ selected: { ...desk.selected, ...change } });
+}
+/** Goes on reading, unless something else happens with it now. */
+export function unselect(isGoingOn = true) {
+  if (!desk.selected) return;
+  set({ selected: null });
+  if (isGoingOn && wasPlaying && narrator.now.status === 'paused') narrator.play();
+  wasPlaying = false;
+}
+
+/** The page with the translation opens for this line, and the voice waits. */
+let isWaitingFor = false;
+let shown = -1;
+export function translateBegin(): number {
+  const { line } = desk.selected ?? narrator.now;
+  isWaitingFor = desk.selected ? wasPlaying : narrator.now.status === 'playing';
+  unselect(false);
+  narrator.pause();
+  return line;
+}
+/** Another sentence is shown there, or -1 for one that was written. */
+export const translateShows = (line: number) => void (shown = line);
+/** It is closed. The voice goes on from the start of the sentence that was shown, if it was reading before. */
+export function translateDone() {
+  if (shown >= 0 && isWaitingFor && narrator.now.status !== 'playing') narrator.playFrom(shown);
+  isWaitingFor = false;
+}
+
+// ---- Extras
+
+/** What is never read, by document. */
+const never = new Map<string, string[]>();
+const neverKey = (doc: string) => `never ${doc}`;
+
+/** Lines with what the voice says for them: words said your way, and nothing for what is left out. */
+const asSaid = <T extends Line>(lines: T[], doc = desk.doc?.id): T[] =>
+  withLess(withSayings(lines, saysNow()), extras.get().leave, never.get(doc ?? '') ?? []);
+
+/** New lines in the same places. The voice goes on from its word. */
+function resay() {
+  const lines = linesNow(desk);
+  if (lines.length === 0) return;
+  set({ lines });
+  narrator.replace(lines);
+  if (readingIn === desk.doc?.id) narrator.extend(lines, true);
+}
+
+/** A sentence is skipped from now on, wherever it stands in this text. */
+export function setNever(text: string, isNever: boolean) {
+  const { doc } = desk;
+  if (!doc) return;
+  const same = sameText(text);
+  const others = (never.get(doc.id) ?? []).filter((one) => one !== same);
+  const all = isNever ? [...others, same] : others;
+  never.set(doc.id, all);
+  void library.setSetting(neverKey(doc.id), JSON.stringify(all));
+  resay();
+}
+
+/** The lines of what is open, said the way they were asked for. */
+const linesNow = ({ doc, sections, pages }: Desk) =>
+  doc?.kind === 'pages'
+    ? asSaid(linesOfPages(pages), doc.id)
+    : asSaid(sections.flatMap(sectionLines), doc?.id);
+
+export function changeExtras(change: Partial<Extras>) {
+  const voiceNow = () => JSON.stringify([saysNow(), extras.get().leave]);
+  const before = voiceNow();
+  setExtras(change);
+  narrator.setPractice(practiceNow());
+  if (voiceNow() !== before) resay();
 }
 
 // ---- Coming in
@@ -417,7 +669,7 @@ async function takeParagraphs(
   const target = desk.pasteMode === 'add' && !isOwn ? addTarget(desk) : null;
   const isFull = target ? await addTo(target, sections) : false;
   if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
-  turn += 1;
+  if (!isLater()) turn += 1;
   const letters = sections.flatMap((one) => one.paragraphs).reduce((sum, { text }) => sum + text.length, 0);
   const doc: Doc = {
     id: randomUUID(),
@@ -430,9 +682,15 @@ async function takeParagraphs(
     total: 0,
     source: null,
   };
-  const lines = sections.flatMap(sectionLines);
+  if (isLater()) {
+    await library.addDoc(doc);
+    for (const section of sections) await library.addSection(doc.id, section);
+    keepOrigin(doc.id, sections[0].id, origin);
+    return addNext(doc);
+  }
+  const lines = asSaid(sections.flatMap(sectionLines), doc.id);
   // It is read before it is saved, so nothing waits for the storage.
-  set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null });
+  set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
   narrator.play();
   show('/read');
@@ -452,13 +710,13 @@ async function addTo(target: Doc, added: Section[]): Promise<boolean> {
   if (desk.doc?.id !== target.id && !(await openDoc(target.id, false))) return false;
   const first = desk.lines.length;
   const sections = [...desk.sections, ...added];
-  const lines = sections.flatMap(sectionLines);
-  const wasPlaying = narrator.now.status === 'playing';
+  const lines = asSaid(sections.flatMap(sectionLines));
+  const isPlaying = narrator.now.status === 'playing';
   const minutes = minutesOf(lines.reduce((sum, { text }) => sum + text.length, 0));
   set({ sections, lines, doc: { ...desk.doc!, minutes } });
   narrator.extend(lines);
   // What is being heard goes on, and the new section waits for its turn.
-  if (!wasPlaying) narrator.playFrom(first);
+  if (!isPlaying) narrator.playFrom(first);
   show('/read');
   const undo = () => added.forEach(({ id }) => void removeSection(id));
   tell(`Added as section ${sections.length}`, undo);
@@ -473,8 +731,8 @@ export async function removeSection(id: string): Promise<void> {
   const { doc } = desk;
   const sections = desk.sections.filter((section) => section.id !== id);
   if (!doc || sections.length === 0 || sections.length === desk.sections.length) return;
-  const lines = sections.flatMap(sectionLines);
-  set({ sections, lines, before: null });
+  const lines = asSaid(sections.flatMap(sectionLines));
+  set({ sections, lines, before: null, selected: null });
   narrator.replace(lines);
   await library.removeSection(doc.id, id);
 }
@@ -514,6 +772,7 @@ export async function takeAddress(address: string): Promise<void> {
   }
 }
 
+const pictureEnding = /^(jpe?g|png|heic|heif|webp|gif|tiff?)$/;
 const endingOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
 const nameOnly = (name: string) =>
   decodeURIComponent(name)
@@ -521,16 +780,18 @@ const nameOnly = (name: string) =>
     .replace(/[_]+/g, ' ')
     .trim();
 
-/** A file or a photo. It always gets a place of its own in Recent. */
+const voiceEnding = 'safetensors';
+/** A file or a photo. It always gets a place of its own in Recent. A voice goes to the others. */
 export async function takeFile(file: string, name: string, type = ''): Promise<void> {
   await start();
-  const mine = ++turn;
   const ending = endingOf(name) || endingOf(file.split('?')[0]);
+  if (ending === voiceEnding) return takeVoice(file, name);
+  const mine = ++turn;
   set({ busy: 'Opening it…' });
   try {
-    if (ending === 'pdf' || /pdf/.test(type)) return await takePages(file, name, true, mine);
-    if (/^image\//.test(type) || /^(jpe?g|png|heic|heif|webp|gif|tiff?)$/.test(ending)) {
-      return await takePages(file, name, false, mine);
+    if (ending === 'pdf' || /pdf/.test(type)) return await takePages(file, name, mine);
+    if (/^image\//.test(type) || pictureEnding.test(ending)) {
+      return await takePictures([file], name, mine);
     }
     if (ending === 'doc' || ending === 'pages' || ending === 'rtf') {
       return tell('This kind of file can’t be read yet. Save it as PDF or DOCX first.');
@@ -581,30 +842,66 @@ function linesOfPages(pages: OpenPage[]): PageLine[] {
 let readingIn: string | null = null;
 let reads = 0;
 
-async function takePages(file: string, name: string, isPdf: boolean, mine: number): Promise<void> {
+async function takePages(file: string, name: string, mine: number): Promise<void> {
   const id = randomUUID();
   const folder = folderOf(id);
-  const kept = keepFile(file, folder, isPdf ? 'source.pdf' : `source.${endingOf(name) || 'jpg'}`);
-  const opened = await (isPdf ? pageReader.openPdf(kept, folder) : pageReader.openPhoto(kept, folder));
+  const kept = keepFile(file, folder, 'source.pdf');
+  const opened = await pageReader.openPdf(kept, folder);
   const page = await opened.read(0);
   if (mine !== turn) return;
-  const reading = readingOf(page);
-  const isClear = isPlain(reading);
-  const pages = [{ page, reading: isClear ? reading : { ...reading, order: [] } }];
-  const lines = linesOfPages(pages);
+  await showPages(id, nameOnly(name) || 'A PDF', opened, page, readingOf(page), 'source.pdf');
+}
+
+type Opened = OpenedPages & { readingOf?: (page: Page) => Reading };
+
+/** Shows the first page, reads it when there is nothing to ask, and gets the others. */
+async function showPages(
+  id: string,
+  title: string,
+  opened: Opened,
+  page: Page,
+  reading: Reading,
+  source: string | null,
+): Promise<void> {
+  const isComic = !!reading.comic;
+  // What waits can't ask, so its order is guessed.
+  const isWaiting = isLater();
+  const isClear = !isComic && (isWaiting || isPlain(reading));
+  const pages = [{ page, reading: isClear || isComic ? reading : { ...reading, order: [] } }];
   const doc: Doc = {
     id,
     kind: 'pages',
-    title: nameOnly(name) || (isPdf ? 'A PDF' : 'A photo'),
+    title,
     at: Date.now(),
     place: null,
     done: 0,
     minutes: 1,
     total: opened.count,
-    source: isPdf ? 'source.pdf' : null,
+    source,
   };
+  if (isWaiting) {
+    await library.addDoc(doc);
+    await library.addPage(id, 0, page, reading);
+    // A PDF reads the others in when its turn comes. Pictures have to be read now.
+    for (let number = 1; !source && number < opened.count; number++) {
+      const other = await opened.read(number).catch(() => missingPage);
+      await library.addPage(id, number, other, opened.readingOf?.(other) ?? readingOf(other));
+    }
+    return addNext(doc);
+  }
+  const lines = asSaid(linesOfPages(pages), id);
   // With one column there is nothing to ask, so it reads at once.
-  set({ doc, sections: [], pages, lines, picking: isClear ? null : 0, busy: null, before: null });
+  set({
+    doc,
+    sections: [],
+    pages,
+    lines,
+    picking: isClear ? null : 0,
+    isForAll: true,
+    busy: null,
+    before: null,
+    selected: null,
+  });
   narrator.open(lines, doc.title);
   if (isClear && lines.length > 0) narrator.play();
   show('/read');
@@ -615,11 +912,13 @@ async function takePages(file: string, name: string, isPdf: boolean, mine: numbe
 }
 
 /** Reads the other pages in while the first one is heard. */
-async function readOn(id: string, opened: OpenedPages, from: number, isWaiting = false): Promise<void> {
+async function readOn(id: string, opened: Opened, from: number, isWaiting = false): Promise<void> {
   // Closed and opened again, a new round has taken over.
   const round = ++reads;
   const isOpen = () => desk.doc?.id === id && round === reads;
-  let fresh: OpenPage[] = [];
+  let fresh: { page: Page; isBroken: boolean }[] = [];
+  const headers = new Headers();
+  desk.pages.forEach(({ page }) => headers.add(page));
   if (from < opened.count) {
     readingIn = id;
     narrator.extend(desk.lines, true);
@@ -627,10 +926,17 @@ async function readOn(id: string, opened: OpenedPages, from: number, isWaiting =
   const give = (isLast = false) => {
     if (!isOpen()) return;
     if (isLast) readingIn = null;
-    const pages = [...desk.pages, ...fresh];
-    fresh.forEach(({ page, reading }) => liner.add(page, reading));
+    const pages = [...desk.pages];
+    for (const { page, isBroken } of fresh) {
+      const number = pages.length;
+      const reading = opened.readingOf?.(page) ?? guessFor(page, headers, pickedFor(pages, number));
+      pages.push({ page, reading });
+      liner.add(page, reading);
+      // A page that doesn't open isn't kept, and the ones after it keep their numbers.
+      if (!isBroken) void library.addPage(id, number, page, reading).catch(() => undefined);
+    }
     fresh = [];
-    const { lines } = liner;
+    const lines = asSaid(liner.lines);
     set({ pages, lines });
     narrator.extend(lines, !isLast);
     if (isWaiting && lines.length > 0) {
@@ -641,12 +947,11 @@ async function readOn(id: string, opened: OpenedPages, from: number, isWaiting =
   };
   for (let number = from; number < opened.count && isOpen(); number++) {
     const page = await opened.read(number).catch(() => null);
-    const reading = readingOf(page ?? missingPage);
-    // A page that doesn't open isn't kept, and the ones after it keep their numbers.
-    if (page) await library.addPage(id, number, page, reading);
-    fresh.push({ page: page ?? missingPage, reading });
-    // One by one at first, and later in bunches, which is less work for a long book.
-    if (number < 6 || fresh.length >= 12) give();
+    fresh.push({ page: page ?? missingPage, isBroken: !page });
+    headers.add(page ?? missingPage);
+    // The second page waits for the third, because a header only shows as one when it comes back. After that
+    // they come one by one, and later in bunches, which is less work for a long book.
+    if ((number > 1 && number < 6) || fresh.length >= 12) give();
   }
   give(true);
   if (!isOpen()) return;
@@ -655,6 +960,185 @@ async function readOn(id: string, opened: OpenedPages, from: number, isWaiting =
   await library.setMinutes(id, minutes);
   if (desk.lines.length === 0 && desk.picking === null) tell('No words were found on these pages.');
   await refresh();
+}
+
+/** How a page is read that nobody picked an order for. */
+function guessFor(page: Page, headers: Headers, picked?: OpenPage): Reading {
+  const guess = withoutHeaders(page, readingOf(page), headers.on(page));
+  return picked ? readingLike(page, picked, guess) : guess;
+}
+
+/** The order that was picked goes for the pages after it too, until one that was picked by itself. */
+function pickForRest(pages: OpenPage[], picked: number): OpenPage[] {
+  const headers = new Headers();
+  pages.forEach(({ page }) => headers.add(page));
+  let isOver = false;
+  return pages.map((one, number) => {
+    if (number <= picked || isOver) return one;
+    if (one.reading.picked === 'after') isOver = true;
+    if (one.reading.picked || one.reading.comic) return one;
+    const reading = guessFor(one.page, headers, pages[picked]);
+    return JSON.stringify(reading) === JSON.stringify(one.reading) ? one : { ...one, reading };
+  });
+}
+
+/** Something on a page that isn't read, and was tapped. */
+export function askToRead(number: number, x: number, y: number) {
+  const { page, reading } = desk.pages[number];
+  const area = reading.areas.findIndex(
+    (one, at) =>
+      !reading.order.includes(at) &&
+      x >= one.x - 4 &&
+      x <= one.x + one.w + 4 &&
+      y >= one.y - 4 &&
+      y <= one.y + one.h + 4,
+  );
+  if (area < 0) return;
+  const read = () => {
+    // It comes before the first one that stands lower.
+    const lower = reading.order.findIndex((one) => reading.areas[one].y > reading.areas[area].y);
+    const order = reading.order.toSpliced(lower < 0 ? reading.order.length : lower, 0, area);
+    setReading(number, { ...reading, order, picked: reading.picked ?? 'page' });
+    keep(desk.doc!.id, number, desk.pages[number]);
+    resay();
+  };
+  if (page.rows.length > 0) tell('This part isn’t read.', read, 'Read it');
+}
+
+// ---- Pictures: one, or the pages of a comic
+
+/** The comic or the photo that a picture is added to: what is open, or else what was read last. */
+export const pictureTarget = ({ doc, recent, pasteMode }: Desk): Doc | null => {
+  const last = doc ?? recent[0];
+  return pasteMode === 'add' && last?.kind === 'pages' && !last.source ? last : null;
+};
+
+/** What a new page of pictures is read as. Pages of one comic all go the same way. */
+const pictureReading = (page: Page, comic: Comic | undefined): Reading =>
+  readingOf(page, extras.get().comics ? (comic ?? (looksLikeComic(page) ? 'left' : undefined)) : undefined);
+
+/** Files that came together. Pictures become one comic when that is switched on. */
+export async function takeFiles(files: { file: string; name: string; type?: string }[]): Promise<void> {
+  await start();
+  const isPicture = ({ name, type = '' }: { name: string; type?: string }) =>
+    /^image\//.test(type) || pictureEnding.test(endingOf(name));
+  if (files.length > 1 && files.every(isPicture)) {
+    const mine = ++turn;
+    set({ busy: 'Opening the pages…' });
+    try {
+      const all = files.map(({ file }) => file);
+      return await takePictures(all, nameOnly(files[0].name) || 'Photos', mine);
+    } catch {
+      return tell('Those pictures didn’t open.');
+    } finally {
+      set({ busy: null });
+    }
+  }
+  for (const { file, name, type } of files) await takeFile(file, name, type);
+}
+
+async function takePictures(files: string[], name: string, mine: number): Promise<void> {
+  const target = pictureTarget(desk);
+  if (target) return addPictures(target, files);
+  const id = randomUUID();
+  const first = await readPicture(id, files[0]);
+  if (mine !== turn) return;
+  const reading = pictureReading(first, undefined);
+  const opened: Opened = {
+    count: files.length,
+    read: (number) => readPicture(id, files[number]),
+    readingOf: (page) => pictureReading(page, reading.comic),
+  };
+  const title =
+    reading.comic && /^(photo|pasted picture)?$/i.test(nameOnly(name)) ? 'A comic' : nameOnly(name);
+  await showPages(id, title || 'A photo', opened, first, reading, null);
+}
+
+async function readPicture(id: string, file: string): Promise<Page> {
+  const [folder, name] = [folderOf(id), newId()];
+  const kept = keepFile(file, folder, `source-${name}.${endingOf(file.split('?')[0]) || 'jpg'}`);
+  return (await pageReader.openPhoto(kept, folder, name)).read(0);
+}
+
+async function addPictures(target: Doc, files: string[]): Promise<void> {
+  if (desk.doc?.id !== target.id && !(await openDoc(target.id, false))) return;
+  const { comic } = desk.pages[0]?.reading ?? {};
+  const added: OpenPage[] = [];
+  for (const file of files) {
+    const page = await readPicture(target.id, file);
+    added.push({ page, reading: pictureReading(page, comic) });
+  }
+  // Something else may have been opened meanwhile.
+  if (desk.doc?.id !== target.id) return;
+  const first = desk.pages.length;
+  const isQuiet = narrator.now.status !== 'playing' && desk.picking === null;
+  await putPages([...desk.pages, ...added]);
+  // The order of a new page is a guess, so it is shown first, unless something is being heard.
+  if (isQuiet) set({ picking: first });
+  show('/read');
+  const said = added.length === 1 ? `Added as page ${first + 1}` : `Added ${added.length} pages`;
+  tell(said, () => void putPages(desk.pages.filter((one) => !added.some(({ page }) => page === one.page))));
+}
+
+/** Another list of pages, such as after one was added, moved or taken out. The voice stays at its word. */
+async function putPages(pages: OpenPage[]): Promise<void> {
+  const { doc } = desk;
+  if (!doc || pages.length === 0) return;
+  if (readingIn === doc.id) return tell('The pages are still being opened. Try that in a moment.');
+  const order = pages.map(({ page }) => desk.pages.findIndex((one) => one.page === page));
+  const { line, word, status } = narrator.now;
+  const old = desk.lines[line];
+  const lines = asSaid(linesOfPages(pages));
+  const place = old ? placeAt(old, word) : null;
+  const next = findPlace(
+    lines,
+    place && { ...place, line: movedId(place.line, order) },
+    line / Math.max(1, desk.lines.length),
+  );
+  const minutes = minutesOf(lines.reduce((sum, { text }) => sum + text.length, 0));
+  const isAtEnd =
+    pages.length > desk.pages.length && order.slice(0, desk.pages.length).every((one, at) => one === at);
+  const picking =
+    desk.picking === null ? null : pages.findIndex(({ page }) => page === desk.pages[desk.picking!].page);
+  set({
+    pages,
+    lines,
+    doc: { ...doc, minutes, total: pages.length },
+    before: null,
+    selected: null,
+    picking: picking === -1 ? Math.min(desk.picking!, pages.length - 1) : picking,
+  });
+  if (isAtEnd) narrator.extend(lines);
+  else {
+    narrator.open(lines, doc.title, next.line, next.word);
+    if (status === 'playing') narrator.play();
+  }
+  await library.setPages(doc.id, pages);
+  await library.setMinutes(doc.id, minutes);
+  await refresh();
+}
+
+/** The page whose order is being picked goes one place earlier or later. */
+export function movePage(by: -1 | 1) {
+  const { picking } = desk;
+  if (picking === null || !desk.pages[picking + by]) return;
+  const pages = [...desk.pages];
+  [pages[picking], pages[picking + by]] = [pages[picking + by], pages[picking]];
+  void putPages(pages);
+}
+export function removePage() {
+  const { picking, pages, doc } = desk;
+  if (picking === null || pages.length < 2) return;
+  void putPages(pages.filter((_, at) => at !== picking));
+  tell(`Page ${picking + 1} is gone`, () => {
+    if (desk.doc?.id === doc?.id) void putPages(desk.pages.toSpliced(picking, 0, pages[picking]));
+  });
+}
+/** Another page to pick the order of. What was picked on this one is kept. */
+export function pickPage(number: number) {
+  if (!desk.pages[number]) return;
+  keepPicks();
+  set({ picking: number });
 }
 
 export function pickArea(area: number) {
@@ -667,7 +1151,25 @@ export function pickArea(area: number) {
   setReading(picking, { ...reading, order });
 }
 export function guessPicks() {
-  if (desk.picking !== null) setReading(desk.picking, readingOf(desk.pages[desk.picking].page));
+  if (desk.picking === null) return;
+  const { page, reading } = desk.pages[desk.picking];
+  const headers = new Headers();
+  desk.pages.forEach((one) => headers.add(one.page));
+  setReading(desk.picking, withoutHeaders(page, readingOf(page, reading.comic), headers.on(page)));
+}
+/** Only what is in a box that was drawn, or that as well. */
+export function drawBox(box: Box) {
+  if (desk.picking === null) return;
+  const { page, reading } = desk.pages[desk.picking];
+  setReading(desk.picking, withBox(page, reading, box));
+  // A box is about this page, unless someone says otherwise.
+  setForAll(false);
+}
+export const setForAll = (isForAll: boolean) => set({ isForAll });
+
+/** Reads the page as a comic, from the left or the right, or as a page with columns. */
+export function setComic(comic: Comic | undefined) {
+  if (desk.picking !== null) setReading(desk.picking, readingOf(desk.pages[desk.picking].page, comic));
 }
 export function clearPicks() {
   if (desk.picking !== null) setReading(desk.picking, { ...desk.pages[desk.picking].reading, order: [] });
@@ -678,20 +1180,76 @@ function setReading(number: number, reading: Reading) {
 
 export function startPicking(number: number) {
   narrator.pause();
-  set({ picking: number });
+  set({ picking: number, isForAll: desk.pages[number]?.reading.picked !== 'page' });
 }
 /** Reads the page in the order that was picked. */
 export function finishPicking() {
-  const { picking, doc, pages } = desk;
+  const { picking, doc } = desk;
   if (picking === null || !doc) return;
-  const lines = linesOfPages(pages);
-  set({ picking: null, lines, before: null });
+  keepPicks();
+  const { pages } = desk;
+  const lines = asSaid(linesOfPages(pages));
+  set({ picking: null, lines, before: null, selected: null });
   narrator.open(lines, doc.title);
   if (readingIn === doc.id) narrator.extend(lines, true);
   const first = (lines as PageLine[]).findIndex(({ spots }) => spots[0]?.page === picking);
   if (first >= 0) narrator.playFrom(first);
-  library.setReading(doc.id, picking, pages[picking].reading).catch(() => undefined);
 }
+const keep = (id: string, number: number, { reading }: OpenPage) =>
+  void library.setReading(id, number, reading).catch(() => undefined);
+/** Keeps the order that was picked, also for the pages after it when that is on. */
+function keepPicks() {
+  const { doc, picking, pages: old, isForAll } = desk;
+  if (!doc || picking === null) return;
+  const { reading } = old[picking];
+  const headers = new Headers();
+  old.forEach(({ page }) => headers.add(page));
+  // An order that would have been guessed says nothing new about the other pages.
+  const isGuess = String(guessFor(old[picking].page, headers).order) === String(reading.order);
+  const isShared = isForAll && !reading.comic && !isGuess;
+  setReading(picking, { ...reading, picked: isShared ? 'after' : 'page' });
+  const pages = isShared ? pickForRest(desk.pages, picking) : desk.pages;
+  set({ pages });
+  pages.forEach((one, number) => one !== old[number] && keep(doc.id, number, one));
+}
+
+// ---- Up next
+
+/** True when what comes in now has to wait for what is being read. */
+const isLater = () =>
+  !!desk.doc &&
+  ((isSending && hasOpened) ||
+    ((isSending || desk.pasteMode === 'next') && narrator.now.status === 'playing'));
+
+function setNext(next: string[]) {
+  set({ next });
+  void library.setSetting('next', JSON.stringify(next));
+}
+async function addNext(doc: Doc) {
+  set({ busy: null });
+  setNext([...desk.next, doc.id]);
+  await refresh();
+  tell(`“${doc.title}” is up next${desk.next.length > 1 ? `, as number ${desk.next.length}` : ''}`, () =>
+    setNext(desk.next.filter((id) => id !== doc.id)),
+  );
+}
+/** Puts something from Recent at the end of what is up next, or takes it out. */
+export const toggleNext = (id: string) =>
+  setNext(desk.next.includes(id) ? desk.next.filter((one) => one !== id) : [...desk.next, id]);
+
+/** The next one that is still there begins by itself. */
+narrator.onEnd = () => {
+  const next = desk.next.filter((id) => desk.recent.some((doc) => doc.id === id) && id !== desk.doc?.id);
+  if (next.length === 0) return null;
+  const [first, ...rest] = next;
+  setNext(rest);
+  return openDoc(first, false).then((isOpen) => {
+    // One whose columns weren't tapped yet has to wait for that.
+    if (!isOpen || desk.picking !== null) return false;
+    narrator.play();
+    return true;
+  });
+};
 
 // ---- Recent
 
@@ -708,16 +1266,20 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
     library.pages(id),
   ]);
   if (!doc) return false;
-  const lines = doc.kind === 'pages' ? linesOfPages(pages) : sections.flatMap(sectionLines);
+  if (desk.next.includes(id)) setNext(desk.next.filter((one) => one !== id));
+  const lines = linesNow({ ...desk, doc, sections, pages });
   const isUnpicked =
     doc.kind === 'pages' && pages[0]?.reading.order.length === 0 && pages[0].reading.areas.length > 0;
-  set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null, before: null });
+  set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null, before: null, selected: null });
   const place = findPlace(lines, doc.place, doc.done);
   narrator.open(lines, doc.title, place.line, place.word);
+  // It isn't over after the pages there are, when more have to be read in.
+  const isMore = !!doc.source && pages.length < doc.total;
+  if (isMore) narrator.extend(lines, true);
   if (isShown) show('/read');
   await library.touch(id);
   await refresh();
-  if (doc.source && pages.length < doc.total) void finishReading(doc, pages.length);
+  if (isMore) void finishReading(doc, pages.length);
   return true;
 }
 
@@ -725,9 +1287,9 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
 async function finishReading({ id, source: name }: Doc, from: number) {
   const folder = folderOf(id);
   const file = keptFile(folder, name!);
-  if (!file) return;
-  const opened = await pageReader.openPdf(file, folder).catch(() => null);
+  const opened = file ? await pageReader.openPdf(file, folder).catch(() => null) : null;
   if (opened) await readOn(id, opened, from);
+  else if (desk.doc?.id === id) narrator.extend(desk.lines);
 }
 
 export async function renameDoc(id: string, name: string): Promise<void> {
@@ -754,7 +1316,7 @@ export async function removeDoc(doc: Doc): Promise<void> {
 function closeDoc() {
   turn += 1;
   narrator.close();
-  set({ doc: null, sections: [], pages: [], lines: [], picking: null, before: null });
+  set({ doc: null, sections: [], pages: [], lines: [], picking: null, before: null, selected: null });
 }
 
 // ---- From Shortcuts and the Action button
@@ -786,7 +1348,7 @@ lockScreen?.addListener('onWanted', () => void lookForWanted());
 export async function lookForShared(): Promise<void> {
   const all = await takeShared().catch(() => []);
   for (const { files, url, text, title } of all) {
-    if (files.length > 0) for (const { file, name } of files) await takeFile(file, name);
+    if (files.length > 0) await takeFiles(files);
     else if (text && !(url && text.length < 300)) await takeText(text, title ?? undefined);
     else if (url) await takeAddress(url);
   }

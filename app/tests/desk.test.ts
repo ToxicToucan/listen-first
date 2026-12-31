@@ -1,8 +1,33 @@
 /** Opening things and reading them in, with a pretend library and a pretend PDF. */
 import type { Page } from '@/domain/pages';
-import { getDesk, goOn, jumpBack, jumpTo, narrator, takeFile, takeText, turnFavorite } from '@/state/desk';
+import {
+  changeExtras,
+  finishPicking,
+  getDesk,
+  goOn,
+  openDoc,
+  jumpBack,
+  jumpTo,
+  movePage,
+  narrator,
+  pickPage,
+  removePage,
+  setComic,
+  setNever,
+  setPasteMode,
+  takeFile,
+  takeFiles,
+  takeText,
+  toggleNext,
+  translateBegin,
+  turnFavorite,
+  translateDone,
+  translateShows,
+} from '@/state/desk';
 
 const mockKept: string[] = [];
+/** Answers of the library for one test. */
+const mockLibrary: Record<string, unknown> = {};
 const mockOpen = { count: 5, broken: 2 };
 const mockPage = (number: number): Page => ({
   width: 600,
@@ -11,12 +36,12 @@ const mockPage = (number: number): Page => ({
   rows: [
     {
       x: 40,
-      y: 100,
+      y: 300,
       w: 120,
       h: 12,
       words: [
-        { text: 'Page', x: 40, y: 100, w: 30, h: 12 },
-        { text: `${number}.`, x: 76, y: 100, w: 10, h: 12 },
+        { text: 'Page', x: 40, y: 300, w: 30, h: 12 },
+        { text: `${number}.`, x: 76, y: 300, w: 10, h: 12 },
       ],
     },
   ],
@@ -27,12 +52,14 @@ jest.mock('@/storage/library', () => {
   return {
     library: new Proxy(
       { settings: () => Promise.resolve({}), recent: none, sweep: none, sections: none, pages: none },
-      { get: (all: Record<string, unknown>, name: string) => all[name] ?? nothing },
+      { get: (all: Record<string, unknown>, name: string) => mockLibrary[name] ?? all[name] ?? nothing },
     ),
   };
 });
 jest.mock('@/files/page-reader', () => ({
   pageReader: {
+    openPhoto: (file: string) =>
+      Promise.resolve({ count: 1, read: () => Promise.resolve(mockPage(Number(/\d/.exec(file)))) }),
     openPdf: () =>
       Promise.resolve({
         count: mockOpen.count,
@@ -58,6 +85,8 @@ jest.mock('@/voice/on-phone/packs', () => ({
   getPack: () => Promise.resolve(false),
   packState: () => ({ kind: 'none' }),
   removePack: () => undefined,
+  placeOwnVoices: () => Promise.resolve(),
+  dropOwnVoice: () => Promise.resolve(null),
 }));
 jest.mock('@/voice/phone', () => ({ hushPhone: () => Promise.resolve(), sayOnPhone: () => undefined }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: () => Promise.resolve('') }));
@@ -91,6 +120,109 @@ test('going on starts what is open', async () => {
   await goOn();
   expect(narrator.now.status).toBe('playing');
   narrator.pause();
+});
+
+const texts = () => getDesk().lines.map(({ text }) => text);
+
+test('pictures become one comic, and its pages can be moved, added and taken out', async () => {
+  changeExtras({ comics: true });
+  await takeFiles([1, 2, 3].map((one) => ({ file: `file:///${one}.jpg`, name: 'Photo.jpg' })));
+  expect(getDesk().pages).toHaveLength(3);
+  finishPicking();
+  narrator.pause();
+  expect(texts()).toEqual(['Page 1.', 'Page 2.', 'Page 3.']);
+  narrator.seek(2);
+
+  pickPage(2);
+  setComic('left');
+  movePage(-1);
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.']);
+  // The voice is still at the same words.
+  expect(narrator.now.line).toBe(1);
+  expect(getDesk().picking).toBe(1);
+
+  setPasteMode('add');
+  await takeFile('file:///4.jpg', 'Pasted picture.jpg');
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
+  removePage();
+  expect(texts()).toEqual(['Page 1.', 'Page 2.', 'Page 4.']);
+  getDesk().note?.undo?.();
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
+  setPasteMode('new');
+  changeExtras({ comics: false });
+});
+
+test('a word is said as asked, at once, and the voice stays where it is', async () => {
+  await takeText('Orla waits. Siobhan is here.');
+  jumpTo(1);
+  changeExtras({ sayings: true, says: [{ word: 'Siobhan', say: 'Shivawn' }] });
+  expect(getDesk().lines[1].words[0].say).toBe('Shivawn');
+  expect(narrator.now).toMatchObject({ status: 'playing', line: 1 });
+  changeExtras({ sayings: false });
+  expect(getDesk().lines[1].words[0].say).toBe('Siobhan');
+});
+
+test('the voice waits for the translation, and goes on from the sentence that was shown', async () => {
+  await takeText('Le petit chat est là. Il dort dans la maison.');
+  translateShows(translateBegin());
+  expect(narrator.now.status).toBe('paused');
+  translateShows(1);
+  translateDone();
+  expect(narrator.now).toMatchObject({ status: 'playing', line: 1, word: 0 });
+  narrator.pause();
+  translateShows(translateBegin());
+  translateDone();
+  expect(narrator.now.status).toBe('paused');
+});
+
+test('a sentence is never read again, until it is brought back', async () => {
+  await takeText('Read it in the app. The lamp went out. Read it in the app.');
+  setNever('Read it in the app.', true);
+  expect(getDesk().lines.map(({ isSkipped }) => !!isSkipped)).toEqual([true, false, true]);
+  expect(texts()).toHaveLength(3);
+  setNever('Read it in the app.', false);
+  expect(getDesk().lines.some(({ isSkipped }) => isSkipped)).toBe(false);
+  narrator.pause();
+});
+
+test('what waits doesn’t cut off what is read, and begins by itself when that is over', async () => {
+  setPasteMode('new');
+  await takeText('The first text is being read now.');
+  const first = getDesk().doc!;
+  expect(narrator.now.status).toBe('playing');
+  setPasteMode('next');
+  await takeText('The second text waits.');
+  await takeText('And so does the third.');
+  // A PDF waits too, with its order guessed.
+  await takeFile('later.pdf', 'Later.pdf');
+  setPasteMode('new');
+  expect(getDesk().next).toHaveLength(3);
+  expect(getDesk().busy).toBeNull();
+  toggleNext(getDesk().next[2]);
+  expect(getDesk().doc!.id).toBe(first.id);
+  expect(narrator.now.status).toBe('playing');
+  const [second, third] = getDesk().next;
+  expect(third).toBeDefined();
+
+  toggleNext(second);
+  expect(getDesk().next).toEqual([third]);
+  toggleNext(second);
+  expect(getDesk().next).toEqual([third, second]);
+
+  const doc = { ...first, id: third, title: 'Third' };
+  mockLibrary.doc = (id: string) => Promise.resolve({ ...doc, id });
+  mockLibrary.sections = () =>
+    Promise.resolve([{ id: 's', title: 'Third', paragraphs: [{ text: 'And so does the third.' }] }]);
+  mockLibrary.recent = () => Promise.resolve([doc, { ...doc, id: second }]);
+  await openDoc(second, false);
+  expect(getDesk().next).toEqual([third]);
+  narrator.play();
+  narrator.setSleep({ until: Date.now() + 60_000 });
+  await narrator.onEnd!();
+  expect(getDesk().doc!.id).toBe(third);
+  expect(getDesk().next).toEqual([]);
+  expect(narrator.now.status).toBe('playing');
+  expect(narrator.onEnd!()).toBeNull();
 });
 
 test('a star makes a voice a favorite, and a second tap takes it away', () => {

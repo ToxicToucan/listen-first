@@ -8,7 +8,15 @@ import type { SourceVoice, VoiceSource } from './source';
 
 /** What the code on the PC's screen says. */
 export type PcLink = { at: string[]; port: number; key: string };
-export type PcAnswer = { voices: SourceVoice[]; voice: string | null; name: string; state: string };
+export type PcAnswer = {
+  voices: SourceVoice[];
+  voice: string | null;
+  name: string;
+  state: string;
+  waiting?: number;
+};
+/** A file that was sent from the PC's page. */
+export type PcFile = { id: string; name: string };
 
 /** Reads the link in the code: altervox://pc?at=192.168.1.20,desktop.local&port=8765&key=… */
 export function pcLinkIn(link: string): PcLink | null {
@@ -72,6 +80,27 @@ export class Pc implements VoiceSource {
       body: JSON.stringify({ voice }),
     });
     if (!ok) throw new PcGone();
+  }
+
+  /** The files that wait for this phone, with where each can be fetched. */
+  async waiting(): Promise<(PcFile & { url: string; headers: Record<string, string> })[]> {
+    if (!this.home) await this.hello();
+    const answer = await fetch(this.url(this.home!, '/waiting'), { headers: this.headers() });
+    if (!answer.ok) throw new PcGone();
+    const { files } = (await answer.json()) as { files: PcFile[] };
+    return files
+      .filter(({ id }) => /^[0-9a-f]{16}$/.test(id))
+      .map(({ id, name }) => ({
+        id,
+        name,
+        url: this.url(this.home!, `/waiting/${id}`),
+        headers: this.headers(),
+      }));
+  }
+  /** The PC doesn't keep what the phone has. */
+  async drop(id: string): Promise<void> {
+    if (!this.home) await this.hello();
+    await fetch(this.url(this.home!, `/waiting/${id}`), { method: 'DELETE', headers: this.headers() });
   }
 
   say = inTurn((text, voice, signal) => this.ask(text, voice, signal));

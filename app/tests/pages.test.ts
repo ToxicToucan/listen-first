@@ -70,7 +70,7 @@ test('one column is plain, and a sentence goes on overleaf', () => {
   const second = page(
     ['bell rang twice.', 'Then they all ran.'].map((text, n) => row(text, 60, 80 + n * 14)),
   );
-  const readings = [first, second].map(readingOf);
+  const readings = [first, second].map((page) => readingOf(page));
   expect(readings.every(isPlain)).toBe(true);
   const lines = pageLines([first, second], readings);
   expect(lines[0].text).toBe(

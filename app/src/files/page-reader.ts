@@ -5,12 +5,15 @@ import { Directory, File } from 'expo-file-system';
 
 import { mendRows, splitRows, type Page, type Row } from '@/domain/pages';
 
+import { pictureOf } from './pictures';
 import type { PageReader } from './page-reader.types';
 
 type Found = { width: number; height: number; rows: Row['words'][] };
 declare class DocPages extends NativeModule {
   count(file: string): Promise<number>;
-  page(file: string, number: number, picture: string): Promise<Found>;
+  /** Finds the words. */
+  page(file: string, number: number): Promise<Found>;
+  draw(file: string, number: number, picture: string): Promise<void>;
   photo(file: string, picture: string): Promise<Found>;
 }
 const native = requireOptionalNativeModule<DocPages>('DocPages');
@@ -25,10 +28,10 @@ const toPage = ({ width, height, rows }: Found, picture: File): Page => ({
   ),
 });
 
-const pictureIn = (folder: string, number: number) => {
+const pictureIn = (folder: string, name: string) => {
   const place = new Directory(folder);
   if (!place.exists) place.create({ intermediates: true });
-  return new File(place, `${number + 1}.jpg`);
+  return new File(place, `${name}.jpg`);
 };
 
 export const pageReader: PageReader = {
@@ -38,14 +41,20 @@ export const pageReader: PageReader = {
     return {
       count,
       read: async (number) => {
-        const picture = pictureIn(folder, number);
-        return toPage(await native.page(file, number, picture.uri), picture);
+        const picture = pictureIn(folder, String(number + 1));
+        return toPage(await native.page(file, number), picture);
       },
     };
   },
-  async openPhoto(file, folder) {
+  async draw(image) {
+    const picture = new File(pictureOf(image));
+    const number = Number(/(\d+)\.jpg$/.exec(image)?.[1]) - 1;
+    if (!native || picture.exists || !(number >= 0)) return;
+    await native.draw(new File(picture.parentDirectory, 'source.pdf').uri, number, picture.uri);
+  },
+  async openPhoto(file, folder, name) {
     if (!native) throw new Error('no reader');
-    const picture = pictureIn(folder, 0);
+    const picture = pictureIn(folder, name);
     return { count: 1, read: async () => toPage(await native.photo(file, picture.uri), picture) };
   },
 };

@@ -20,6 +20,8 @@ export type Theme = Palette & {
   onLit: string;
   word: string;
   onWord: string;
+  /** Words that belong together in two languages, on a surface. */
+  phrases: string[];
 };
 export type ThemeChoice = ThemeId | 'auto';
 export const themeIds = Object.keys(palettes) as ThemeId[];
@@ -46,6 +48,18 @@ const mix = (one: string, other: string, share: number) => {
   return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 };
 
+/** Orange, blue, green, pink and violet, in an order where neighbors look different. */
+const hues = ['#d2620a', '#1f78c8', '#2f8f3a', '#c93a7c', '#7d55d0'];
+/** They are made darker or lighter until they can be read on this background. */
+export const phrasesOn = (surface: string): string[] => {
+  const end = contrast('#000000', surface) > contrast('#ffffff', surface) ? '#000000' : '#ffffff';
+  return hues.map((hue) => {
+    let share = 0;
+    while (contrast(mix(hue, end, share), surface) < 4.6 && share < 0.9) share += 0.04;
+    return mix(hue, end, share);
+  });
+};
+
 /** The sentence gets a breath of the accent. The word gets all of it, or a stronger color where that is too faint. */
 function finish(palette: Palette): Theme {
   const { surface, background, title, text, accent, onAccent, selected, onSelected, bar } = palette;
@@ -63,6 +77,7 @@ function finish(palette: Palette): Theme {
     onLit: text,
     word: isClear ? accent : selected,
     onWord: isClear ? onAccent : onSelected,
+    phrases: phrasesOn(surface),
   };
 }
 export const themes = Object.fromEntries(themeIds.map((id) => [id, finish(palettes[id])])) as Record<

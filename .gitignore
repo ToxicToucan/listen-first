@@ -8,6 +8,7 @@ expo-env.d.ts
 .venv/
 __pycache__/
 /pc/settings.json
+/pc/waiting/
 /pc/my-voices/
 .env*
 *.p8
@@ -17,3 +18,4 @@ __pycache__/
 .DS_Store
 /app/modules/pokka/ios/Pokka.xcframework/
 /pokka/target/
+test-voice.safetensors

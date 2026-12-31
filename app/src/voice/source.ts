@@ -14,7 +14,10 @@ export type VoiceSource = {
   prepare(voice: string): Promise<void>;
 };
 
+/** The heading of voices from files of the player's own. */
+export const ownGroup = 'Your own voices';
 export const groups = [
+  ownGroup,
   'British men',
   'British women',
   'American men',
@@ -26,7 +29,7 @@ export type Group = (typeof groups)[number];
 export type SourceVoice = { id: string; name: string; accent: string; family: string; group?: Group };
 
 /** The one person of a group, such as "British woman". */
-export const oneOf = (group: Group) => group.replace(/men$/, 'man');
+export const oneOf = (group: Group) => (group === ownGroup ? 'your own' : group.replace(/men$/, 'man'));
 
 /** Those that read French. The others read everything else. */
 export const isFrenchGroup = (group?: Group) => !!group?.startsWith('French');
