@@ -1,12 +1,13 @@
 /** Speed, the sleep timer and the rest of what changes how it is heard. It opens from the bar that plays. */
 
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { narrator, setAwake, setSkip, setSpeed } from '@/state/desk';
+import { changeExtras, narrator, setAwake, setSkip, setSpeed } from '@/state/desk';
 import { skipLengths, speeds, type Sleep } from '@/voice/narrator';
 
 import { Key, Words } from './parts';
 import { gap, useTheme } from './theme';
+import { useExtras } from './use-store';
 import { useDesk, useNarrationPart } from './use-desk';
 
 /** What the timer will do, or null without one. */
@@ -24,10 +25,12 @@ export function Listening() {
   const speed = useNarrationPart((now) => now.speed);
   const isTimed = useNarrationPart((now) => now.sleep !== null);
   const isPart = useNarrationPart((now) => now.sleep === 'part');
+  const { height } = useWindowDimensions();
+  const { french, practice, isHiding } = useExtras();
   const part =
     doc?.kind === 'pages' && pages.length > 1 ? 'Page end' : sections.length > 1 ? 'Section end' : null;
   return (
-    <View style={styles.all}>
+    <ScrollView style={{ maxHeight: height * 0.5 }} contentContainerStyle={styles.all}>
       <Choices name="Speed">
         {speeds.map((one) => (
           <Key
@@ -40,6 +43,34 @@ export function Listening() {
           />
         ))}
       </Choices>
+      {french && (
+        <Choices name="Each French sentence">
+          {[1, 2, 3].map((times) => (
+            <Key
+              key={times}
+              label={`${times}×`}
+              says={`Say each French sentence ${times} times`}
+              isOn={practice.times === times}
+              onPress={() => changeExtras({ practice: { ...practice, times } })}
+              style={styles.key}
+            />
+          ))}
+          <Key
+            label="Gap"
+            says="Leave time to say it yourself"
+            isOn={practice.hasGap}
+            onPress={() => changeExtras({ practice: { ...practice, hasGap: !practice.hasGap } })}
+            style={styles.key}
+          />
+          <Key
+            label="Hide"
+            says="Hide the French until it is heard"
+            isOn={isHiding}
+            onPress={() => changeExtras({ isHiding: !isHiding })}
+            style={styles.key}
+          />
+        </Choices>
+      )}
       <Choices name={isTimed ? 'Sleep timer is on' : 'Sleep timer, in minutes'}>
         <Key label="Off" isOn={!isTimed} onPress={() => narrator.setSleep(null)} style={styles.key} />
         {timers.map((minutes) => (
@@ -71,7 +102,7 @@ export function Listening() {
         <Key label="Turns off" isOn={!isAwake} onPress={() => setAwake(false)} style={styles.key} />
         <Key label="Stays on" isOn={isAwake} onPress={() => setAwake(true)} style={styles.key} />
       </Choices>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -88,7 +119,7 @@ function Choices({ name, children }: { name: string; children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
-  all: { gap: gap.md, paddingBottom: gap.sm },
+  all: { gap: gap.md, paddingBottom: gap.sm, paddingRight: 3 },
   group: { gap: 6 },
   keys: { flexDirection: 'row', gap: 4 },
   key: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 0, width: undefined },

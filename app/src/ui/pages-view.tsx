@@ -1,21 +1,42 @@
 /** The pages of a PDF or a photo, with the light on the page itself. Also where its columns are picked. */
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  Image,
+  type GestureResponderEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { lightOf, touched, type PageLine, type Spot } from '@/domain/pages';
 import { pictureOf } from '@/files/pictures';
-import { jumpTo, pickArea, type OpenPage } from '@/state/desk';
+import { jumpTo, narrator, pickArea, select, unselect, type OpenPage } from '@/state/desk';
 
 import { BackKeys } from './back-keys';
+import { Bubbles } from './bubbles';
 import { Words } from './parts';
 import { useDesk, useNarrationPart } from './use-desk';
+import { useExtras } from './use-store';
 
 const edge = 8;
 const tagSize = 22;
+const none: string[] = [];
 
-export function PagesView({ zoom }: { zoom: number }) {
-  const { pages, lines } = useDesk();
+export function PagesView({ zoom, isTurned }: { zoom: number; isTurned: boolean }) {
+  const { pages, lines, selected } = useDesk();
+  const { french } = useExtras();
+  // Bubbles that were tapped, so they are in the other language than the page. A new page setting clears them.
+  const [turned, setTurned] = useState({ isTurned, others: [] as string[] });
+  const others = turned.isTurned === isTurned ? turned.others : none;
+  const onTurn = (id: string) =>
+    setTurned({
+      isTurned,
+      others: others.includes(id) ? others.filter((one) => one !== id) : [...others, id],
+    });
+  useEffect(() => () => unselect(false), []);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const line = useNarrationPart((now) => now.line);
   const spots = (lines as PageLine[])[line]?.spots;
@@ -49,6 +70,7 @@ export function PagesView({ zoom }: { zoom: number }) {
           <FlatList
             ref={list}
             data={pages}
+            extraData={[light, isTurned, others, french, selected]}
             keyExtractor={(_, number) => String(number)}
             getItemLayout={(_, index) => ({
               index,
@@ -64,6 +86,15 @@ export function PagesView({ zoom }: { zoom: number }) {
                 open={item}
                 number={index}
                 width={width}
+                bubbles={french && item.reading.comic ? { isTurned, others, onTurn } : null}
+                onHold={(x, y) => {
+                  const found = touched(lines as PageLine[], index, x, y);
+                  if (!found) return;
+                  // On a picture of a page the whole sentence is taken.
+                  const { text } = lines[found.line];
+                  narrator.seek(found.line);
+                  select({ line: found.line, from: 0, to: text.length, text });
+                }}
                 light={light.some(({ page }) => page === index) ? light : null}
                 onTouch={(x, y) => {
                   const found = touched(lines as PageLine[], index, x, y);
@@ -87,19 +118,33 @@ type OnePageProps = {
   width: number;
   light: Spot[] | null;
   onTouch: (x: number, y: number) => void;
+  onHold: (x: number, y: number) => void;
+  /** For a comic in two languages. */
+  bubbles: { isTurned: boolean; others: string[]; onTurn: (bubble: string) => void } | null;
 };
 
+/** Where a finger is on the page. */
+function placeIn({ nativeEvent }: GestureResponderEvent): [number, number] {
+  // A browser has another name for it.
+  const { offsetX, offsetY } = nativeEvent as unknown as { offsetX?: number; offsetY?: number };
+  const { locationX = offsetX ?? 0, locationY = offsetY ?? 0 } = nativeEvent;
+  return [locationX, locationY];
+}
+
 const OnePage = memo(
-  function OnePage({ open: { page }, number, width, light, onTouch }: OnePageProps) {
+  function OnePage({ open, number, width, light, onTouch, onHold, bubbles }: OnePageProps) {
+    const { page } = open;
     const scale = width / page.width;
     return (
       <Pressable
         accessibilityLabel={`Page ${number + 1}`}
-        onPress={({ nativeEvent }) => {
-          // A browser has another name for it.
-          const { offsetX, offsetY } = nativeEvent as unknown as { offsetX?: number; offsetY?: number };
-          const { locationX = offsetX ?? 0, locationY = offsetY ?? 0 } = nativeEvent;
-          onTouch(locationX / scale, locationY / scale);
+        onPress={(event) => {
+          const [x, y] = placeIn(event);
+          onTouch(x / scale, y / scale);
+        }}
+        onLongPress={(event) => {
+          const [x, y] = placeIn(event);
+          onHold(x / scale, y / scale);
         }}
         style={[styles.page, { width, height: page.height * scale }]}>
         {page.image ? (
@@ -114,10 +159,16 @@ const OnePage = memo(
           )}
           {light && <LitWord page={number} scale={scale} />}
         </View>
+        {bubbles && <Bubbles open={open} number={number} scale={scale} {...bubbles} />}
       </Pressable>
     );
   },
-  (a, b) => a.open === b.open && a.width === b.width && a.light === b.light && a.onTouch === b.onTouch,
+  (a, b) =>
+    a.open === b.open &&
+    a.width === b.width &&
+    a.light === b.light &&
+    a.onTouch === b.onTouch &&
+    a.bubbles === b.bubbles,
 );
 
 const placeOf = (

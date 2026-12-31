@@ -16,15 +16,19 @@ import {
   setTextSize,
   startPicking,
   textSizes,
+  translateBegin,
 } from '@/state/desk';
 import { Dock } from '@/ui/dock';
 import { Note } from '@/ui/note';
 import { PagesView, PickView } from '@/ui/pages-view';
 import { Key, Words } from '@/ui/parts';
+import { ComicKeys } from '@/ui/comic-keys';
+import { SelectedKeys } from '@/ui/selected-keys';
 import { PasteChoice, PasteKey } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
 import { fonts, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
+import { useExtras } from '@/ui/use-store';
 
 const zooms = [1, 1.4, 1.9, 2.6];
 
@@ -32,7 +36,10 @@ export default function Read() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { doc, picking, pages, lines, textSize, isAwake } = useDesk();
+  const { doc, picking, pages, lines, textSize, isAwake, selected } = useDesk();
+  const { french, comics } = useExtras();
+  // A comic can be shown in English.
+  const [isTurned, setTurned] = useState(false);
   const [isNaming, setNaming] = useState(false);
   useAwake(isAwake);
   // The choices for listening need the room of Paste where both are in one column.
@@ -78,9 +85,10 @@ export default function Read() {
     <View style={styles.tools}>
       <Words kind="small" color={theme.onBackgroundMuted} style={styles.hint}>
         {pages[picking].reading.order.length === 0
-          ? 'Tap the columns in the order you want to hear them.'
+          ? `Tap the ${pages[picking].reading.comic ? 'bubbles' : 'columns'} in the order you want to hear them.`
           : 'What has no number is skipped.'}
       </Words>
+      {comics && !doc?.source && <ComicKeys />}
       <View style={styles.keys}>
         <Key label="Guess for me" onPress={guessPicks} style={styles.grow} />
         <Key label="Clear" onPress={clearPicks} isDisabled={pages[picking].reading.order.length === 0} />
@@ -93,10 +101,26 @@ export default function Read() {
         isDisabled={pages[picking].reading.order.length === 0}
       />
     </View>
+  ) : selected ? (
+    <SelectedKeys />
   ) : (
     <View style={styles.keys}>
       <Key label="A−" says="Smaller" onPress={() => resize(-1)} />
       <Key label="A+" says="Larger" onPress={() => resize(1)} />
+      {french && lines.length > 0 && (
+        <Key
+          label="Translate"
+          says="Translate this sentence"
+          onPress={() => router.push({ pathname: '/translate', params: { line: translateBegin() } })}
+        />
+      )}
+      {french && isPages && !isText && pages.some(({ reading }) => reading.comic) && (
+        <Key
+          label={isTurned ? 'Français' : 'English'}
+          says={isTurned ? 'Show the page in French' : 'Show the page in English'}
+          onPress={() => setTurned(!isTurned)}
+        />
+      )}
       {isPages && <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} />}
       {isPages && !isText && <Key label="Order" says="Pick the order of the columns" onPress={order} />}
       {doc && <Key icon="pen" says="Change the name" isOn={isNaming} onPress={() => setNaming(!isNaming)} />}
@@ -105,7 +129,7 @@ export default function Read() {
   const page = isPicking ? (
     <PickView key={picking} number={picking} />
   ) : isPages && !isText ? (
-    <PagesView zoom={zooms[zoom]} />
+    <PagesView zoom={zooms[zoom]} isTurned={isTurned && french} />
   ) : (
     <TextView key={doc?.id} />
   );

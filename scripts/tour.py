@@ -110,6 +110,11 @@ def get_voice(name, engine, group):
     shot(f"voices-with-{name}")
 
 
+def hold(x, y):
+    ui("tap", int(x), int(y), "--duration", "1.2")
+    time.sleep(1.5)
+
+
 def shot(name):
     done = subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", str(out / f"{name}.png")], capture_output=True, text=True)
     # iPhone Duo has two screens, and simctl wants to be told which one.
@@ -161,13 +166,13 @@ def paste(text):
         tap("Allow Paste")
 
 
-def share(file, name):
-    """Leaves a file where the share sheet puts it, and comes back to the app."""
+def share(file, name, times=1):
+    """Leaves a file where the share sheet puts it, once or as several pages, and comes back to the app."""
     home = Path(simctl("get_app_container", bundle, "data").strip())
     parcel = home / "Library/Caches/shared" / f"tour-{int(time.time())}"
     parcel.mkdir(parents=True)
     shutil.copy(file, parcel / file.name)
-    (parcel / "item.json").write_text(json.dumps({"files": [{"file": file.name, "name": name}], "at": time.time()}))
+    (parcel / "item.json").write_text(json.dumps({"files": [{"file": file.name, "name": name}] * times, "at": time.time()}))
     simctl("terminate", bundle)
     simctl("launch", bundle)
 
@@ -328,6 +333,58 @@ def _():
     paste(lesson)
     said = listen(10, "french")
     assert any("Marcel" in one for one in said), "another voice stood in"
+
+
+@check("Selects a word the iPhone's way")
+def _():
+    paste(story)
+    listen(1, "before-hold")
+    tap("Pause")
+    frame = expect("Nobody at Gull Point calls")
+    hold(frame["x"] + 30, frame["y"] + 12)
+    shot("held")
+    expect("Let go")
+    expect("“Nobody”")
+    # Apple's own menu, or the page only has ours.
+    print("menu:", [label for label, _ in elements() if label in ("Copy", "Look Up", "Translate", "Select All", "Share…")], flush=True)
+    tap("Let go")
+
+
+@check("Switches the extras on")
+def _():
+    tap("Extras:")
+    for name in ("French", "Comics", "Say it like this", "Send to other apps"):
+        scroll_to(f"{name} on")
+        tap(f"{name} on")
+    shot("extras")
+    tap("Back")
+
+
+@check("Opens a sentence to translate")
+def _():
+    paste(lesson)
+    listen(1, "before-translate")
+    tap("Translate this sentence")
+    # A simulator has no translator, so the page has to say so, and still show the sentence.
+    expect("Send to Google Translate")
+    print("translator:", [label[:90] for label, _ in elements()], flush=True)
+    shot("translate")
+    tap("Back")
+    expect("Pause")
+    tap("Pause")
+
+
+@check("Reads a comic in the order of its panels")
+def _():
+    share(samples / "comic.png", "Photo.png", times=2)
+    expect("Column, read as number 4", 60)
+    shot("comic-order")
+    tap("Listen")
+    listen(4, "comic")
+    tap("Text")
+    print("comic:", [label for label, _ in elements() if "robot" in label.lower() or "maison" in label.lower()], flush=True)
+    shot("comic-text")
+    tap("Pause")
 
 
 @check("Changes the colors")

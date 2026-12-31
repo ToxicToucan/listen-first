@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFile, tell, type Desk } from '@/state/desk';
+import { openDoc, removeDoc, takeFiles, tell, type Desk } from '@/state/desk';
+import { extras } from '@/state/extras';
 import { Dock, voiceName } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
@@ -16,11 +17,13 @@ import { PasteChoice, PasteKey } from '@/ui/paste';
 import { Swatch } from '@/ui/swatch';
 import { choiceName, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
+import { useExtras } from '@/ui/use-store';
 
 async function pickFile() {
-  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
-  const file = assets?.[0];
-  if (file) await takeFile(file.uri, file.name, file.mimeType);
+  const multiple = extras.get().comics;
+  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple });
+  if (assets?.length)
+    await takeFiles(assets.map(({ uri, name, mimeType }) => ({ file: uri, name, type: mimeType })));
 }
 
 async function takePhoto(from: 'camera' | 'library') {
@@ -29,9 +32,15 @@ async function takePhoto(from: 'camera' | 'library') {
   }
   const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync()
-    : ImagePicker.launchImageLibraryAsync());
-  const photo = assets?.[0];
-  if (photo) await takeFile(photo.uri, 'Photo.jpg', photo.mimeType ?? 'image/jpeg');
+    : ImagePicker.launchImageLibraryAsync({
+        // The pages of a comic come in the order they are tapped.
+        allowsMultipleSelection: extras.get().comics,
+        orderedSelection: true,
+      }));
+  if (assets?.length)
+    await takeFiles(
+      assets.map(({ uri, mimeType }) => ({ file: uri, name: 'Photo.jpg', type: mimeType ?? 'image/jpeg' })),
+    );
 }
 
 export default function Home() {
@@ -78,6 +87,7 @@ export default function Home() {
           />
         </View>
         <Choices desk={desk} />
+        <French />
         <VoiceOffer />
         {desk.recent.length > 0 ? (
           <Box title="Recent" isMain>
@@ -111,7 +121,7 @@ function Choices({ desk }: { desk: Desk }) {
           ? 'On your PC'
           : 'On this iPhone';
   return (
-    <Box title="Voice and colors">
+    <Box title="Voice, colors and extras">
       <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
         <Icon name="speaker" color={theme.accent} />
         <View style={styles.grow}>
@@ -125,7 +135,28 @@ function Choices({ desk }: { desk: Desk }) {
         <Swatch theme={theme} />
         <Words style={styles.grow}>{choiceName(desk.theme)}</Words>
       </Row>
+      <Row onPress={() => router.push('/extras')} says="Extras: French, comics and more">
+        <Icon name="manage" color={theme.accent} />
+        <View style={styles.grow}>
+          <Words>Extras</Words>
+          <Words kind="small" color={theme.muted}>
+            French, comics and more
+          </Words>
+        </View>
+      </Row>
     </Box>
+  );
+}
+
+/** Only there while the French extra is on. */
+function French() {
+  const { french } = useExtras();
+  if (!french) return null;
+  return (
+    <View style={styles.keys}>
+      <Key label="Translate" icon="turn" onPress={() => router.push('/translate')} style={styles.way} />
+      <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
+    </View>
   );
 }
 

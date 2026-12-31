@@ -3,6 +3,7 @@ import { meaningsOf, partsOf } from '@/domain/gloss';
 import { phrasesOf } from '@/domain/phrases';
 import { withSayings } from '@/domain/sayings';
 import { answered, cardsOf, dueNow } from '@/domain/study';
+import { placesToMark, sizeFor, translationOf } from '@/domain/translation';
 import { linesOf } from '@/domain/text';
 
 /** Marks from pieces of the translation: its words, then the first and last word they came from. */
@@ -114,4 +115,49 @@ test('a word that was known comes back later, and one that was not at once', () 
   expect(answered(once, false, 5)).toMatchObject({ known: 0, due: 5 });
   expect(dueNow([once, word], 10)).toEqual([word]);
   expect(cardsOf([word]).split('\n').at(-1)).toBe('lampe\tlamp\tLa &lt;b> lampe.\t');
+});
+
+test('both sides of a translation get the same colors, whichever was written', () => {
+  const french = "J'habite à Lyon.";
+  const english = 'I live in Lyon.';
+  const single = new Map([
+    ['habite', 'live'],
+    ['lyon', 'lyon'],
+  ]);
+  const found = translationOf(
+    french,
+    'fr',
+    {
+      text: english,
+      marks: marks(english, [
+        ['I', 0, 0],
+        ['live', 1, 1],
+        ['in', 2, 2],
+        ['Lyon', 3, 3],
+      ]),
+    },
+    single,
+  );
+  expect(found.words.map(({ meanings }) => meanings[0])).toEqual(['I', 'live', 'to', 'Lyon']);
+  const shown = (text: string, pieces: { from: number; to: number; phrase: number }[]) =>
+    pieces.map(({ from, to, phrase }) => `${phrase} ${text.slice(from, to)}`);
+  expect(shown(french, found.frenchPieces)).toEqual(["0 J'", '1 habite', '2 à', '3 Lyon']);
+  expect(shown(english, found.englishPieces)).toEqual(['0 I', '1 live', '2 in', '3 Lyon']);
+
+  expect(placesToMark(english, 'en')).toHaveLength(4);
+  const back = translationOf(
+    english,
+    'en',
+    { text: french, marks: marks(french, [["J'habite", 0, 1]]) },
+    single,
+  );
+  expect(shown(back.english, back.englishPieces)).toEqual(['0 I live']);
+  expect(back.words.map(({ phrase }) => phrase)).toEqual([0, 0, -1, -1]);
+});
+
+test('English is made to fit its bubble', () => {
+  expect(sizeFor('Hi', 200, 100, 1.25)).toBe(20);
+  const size = sizeFor('The little robot is lost!', 70, 48, 1.25);
+  expect(size).toBeGreaterThan(8);
+  expect(size).toBeLessThan(13);
 });

@@ -23,3 +23,30 @@ test('a word goes to its exact time once the voice knows it', async () => {
     });
   });
 });
+
+test('a French line can be said twice, with time to say it yourself', async () => {
+  const [line] = linesOf(paragraphsOf('un deux'), 'a');
+  const source: VoiceSource = {
+    async *say() {
+      yield {
+        words: [
+          [0, 2, 0, 0.4],
+          [3, 7, 0.5, 0.9],
+        ],
+      };
+      yield { sound: new Uint8Array(48_000) };
+    },
+    prepare: () => Promise.resolve(),
+  };
+  const take = await new Promise<Take>((resolve) => {
+    const one: Take = new Take(source, '', line, () => one.isDone && resolve(one), {
+      times: 2,
+      hasGap: true,
+    });
+  });
+  expect(take.spoken).toBeCloseTo(1);
+  // Said, a short wait, said again, time to say it, and the rest after a paragraph.
+  expect(take.seconds).toBeCloseTo(1 + 0.6 + 1 + 1.85 + 0.3, 1);
+  expect([0.6, 1.7, 2.3].map(take.wordAt)).toEqual([1, 0, 1]);
+  expect(take.startOf(1)).toBeCloseTo(0.46);
+});

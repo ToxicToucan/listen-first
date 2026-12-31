@@ -30,6 +30,8 @@ export const icons = {
   clock:
     'M2 0h7v1h-7zM1 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM5 5h4v1h-4zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM9 8h1v1h-1zM2 9h7v1h-7z',
   pen: 'M8 0h1v1h1v1h1v1h-1v1h-1V3H8V2H7V1h1zM6 2h1v1h1v1h1v1H8v1H7v1H6v1H5v1H4v1H1V7h1V6h1V5h1V4h1V3h1zM2 8v1h1V8z',
+  send: 'M5 0h1v1h1v1h1v1h1v1H7v3H4V4H2V3h1V2h1V1h1zM0 6h2v2h7V6h2v4H0z',
+  copy: 'M0 0h7v2h4v8H4V8H0zM1 1v6h3V2h2V1zM5 3v6h5V3z',
   photo: 'M0 1h11v8H0zM1 2v5h1V6h1V5h1V4h1v1h1v1h1V5h1v1h1v1h1V2zM7 3h2v1H7z',
   file: 'M2 0h5v1h1v1h1v8H2zM3 1v8h5V3H6V1z',
 } as const;

@@ -287,8 +287,17 @@ function bubblePiece(page: Page, { rows }: Area, number: number): Piece {
   return piece;
 }
 
-/** The words of a bubble as one text, for the translator. */
-export const bubbleText = (page: Page, area: Area) => bubblePiece(page, area, 0).text;
+/** A bubble as one text for the translator, and where each of its words stands. */
+export const bubbleOn = (page: Page, area: Area): { text: string; words: { at: number; spot: Spot }[] } =>
+  bubblePiece(page, area, 0);
+
+/** True when most of the words are in capitals, as in the bubbles of a comic. */
+export const looksLikeComic = (page: Page): boolean =>
+  isLoud(page.rows.map(({ words }) => words.map(({ text }) => text).join(' ')).join(' '));
+
+/** The same place after pages were moved. `order` has the old number of each page. */
+export const movedId = (id: string, order: number[]): string =>
+  id.replace(/^p(\d+)/, (_, number: string) => `p${order.indexOf(Number(number) - 1) + 1}`);
 
 function add(piece: Piece, row: Row, number: number, page: number, change = (text: string) => text): Piece {
   const text = change(row.words.map((word) => word.text).join(' '));

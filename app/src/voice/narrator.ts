@@ -11,7 +11,7 @@ import { lockScreen } from './lock-screen';
 import { hushPhone, sayOnPhone } from './phone';
 import { player } from './player';
 import { CantSay, nobody, type VoiceSource } from './source';
-import { Take } from './take';
+import { betweenTimes, gapFor, noPractice, Take, type Practice } from './take';
 
 export type Status = 'idle' | 'playing' | 'paused' | 'finished';
 export type Narration = {
@@ -95,6 +95,10 @@ export class Narrator {
   /** Goes up with each start and stop, so a late answer of an old one doesn't count. */
   private run = 0;
   private phoneSpoke = false;
+  /** For the French lines. */
+  private practice = noPractice;
+  /** How often the iPhone's voice said this line already, and when it began. */
+  private round = { said: 0, began: 0 };
   private quietTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -258,9 +262,25 @@ export class Narrator {
     this.begin();
   }
 
+  /** Says each French line more than once, or leaves time to say it. What was made without that is made again. */
+  setPractice(practice: Practice) {
+    if (practice.times === this.practice.times && practice.hasGap === this.practice.hasGap) return;
+    this.practice = practice;
+    const isFrench = (line: number) => this.lines[line]?.language === 'fr';
+    if (this.state.status === 'playing' && isFrench(this.state.line)) {
+      this.dropTakes((line) => !isFrench(line));
+      return this.playFrom(this.state.line, this.state.word);
+    }
+    const { line: heard } = this.state;
+    this.dropTakes((line) => !isFrench(line) || line === heard || line < this.next.line);
+  }
+
   /** Starts at the line and word it is at, with the voice whose turn it is. */
   private begin() {
+    this.round = { said: 0, began: 0 };
     if (this.isOnPhone) return this.sayLine();
+    // A slower example may have been heard.
+    player.setSpeed(this.state.speed);
     this.next = { line: this.state.line, piece: 0, skip: this.state.word };
     this.timer = setInterval(() => this.look(), looks);
     this.pump();
@@ -291,6 +311,12 @@ export class Narrator {
     this.set({ ...change, status: 'paused', isWaiting: false });
     const { done, all } = this.times();
     void lockScreen?.paused(this.title, done, all).catch(() => undefined);
+  }
+
+  /** Goes to a line without a sound. */
+  seek(line: number) {
+    this.pause();
+    if (this.lines[line]) this.set({ line, word: 0 });
   }
 
   setSleep(sleep: Sleep | null) {
@@ -330,8 +356,8 @@ export class Narrator {
     void lockScreen?.stopped().catch(() => undefined);
   }
 
-  /** Says one line to show how a voice sounds. Nothing else moves. */
-  preview(line: Line) {
+  /** Says one line by itself, to show how a voice sounds or to hear it again. Nothing else moves. */
+  preview(line: Line, speed = this.state.speed) {
     this.pause();
     this.quiet();
     this.dropTakes();
@@ -344,7 +370,7 @@ export class Narrator {
       sayOnPhone(
         line.text,
         phoneVoice,
-        this.state.speed,
+        speed,
         {
           onStart: nothing,
           onWord: nothing,
@@ -356,6 +382,7 @@ export class Narrator {
     };
     const first = this.voiceFor(line, voices[0]);
     if (!first) return onPhone();
+    player.setSpeed(speed);
     let given = 0;
     const take: Take = new Take(first.source, first.voice, line, () => {
       if (mine !== this.run) return take.drop();
@@ -464,10 +491,13 @@ export class Narrator {
     const old = this.takes.get(line);
     if (old) return old;
     const { length } = this.lines[line].text;
-    const take = new Take(using.source, using.voice, this.lines[line], () => {
-      if (take.isDone) this.learn(length, take.seconds);
+    const { language } = this.lines[line];
+    const tell = () => {
+      if (take.isDone) this.learn(length, take.spoken);
       if (this.takes.get(line) === take && this.state.status === 'playing' && !this.isOnPhone) this.pump();
-    });
+    };
+    const practice = language === 'fr' ? this.practice : noPractice;
+    const take: Take = new Take(using.source, using.voice, this.lines[line], tell, practice);
     this.takes.set(line, take);
     return take;
   }
@@ -569,6 +599,23 @@ export class Narrator {
     const mine = this.run;
     const { line, word, speed } = this.state;
     const { text, wordAt } = speechOf(this.lines[line].words, word);
+    const { times, hasGap } = this.lines[line].language === 'fr' ? this.practice : noPractice;
+    this.round.began = Date.now();
+    const later = (seconds: number, what: () => void) =>
+      void setTimeout(() => mine === this.run && what(), seconds * 1000);
+    const onDone = () => {
+      if (mine !== this.run) return;
+      const took = (Date.now() - this.round.began) / 1000;
+      if (++this.round.said < times) {
+        return later(betweenTimes, () => {
+          this.set({ word: 0 });
+          this.sayLine();
+        });
+      }
+      this.round.said = 0;
+      if (hasGap) later(gapFor(took), goOn);
+      else goOn();
+    };
     const goOn = () => {
       if (mine !== this.run) return;
       if (line >= this.lines.length - 1) {
@@ -605,7 +652,7 @@ export class Narrator {
         onWord: (place) => {
           if (mine === this.run) this.set({ word: wordAt(place), isWaiting: false });
         },
-        onDone: goOn,
+        onDone,
         onError,
       },
       this.lines[line].language,

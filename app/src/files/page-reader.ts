@@ -25,10 +25,10 @@ const toPage = ({ width, height, rows }: Found, picture: File): Page => ({
   ),
 });
 
-const pictureIn = (folder: string, number: number) => {
+const pictureIn = (folder: string, name: string) => {
   const place = new Directory(folder);
   if (!place.exists) place.create({ intermediates: true });
-  return new File(place, `${number + 1}.jpg`);
+  return new File(place, `${name}.jpg`);
 };
 
 export const pageReader: PageReader = {
@@ -38,14 +38,14 @@ export const pageReader: PageReader = {
     return {
       count,
       read: async (number) => {
-        const picture = pictureIn(folder, number);
+        const picture = pictureIn(folder, String(number + 1));
         return toPage(await native.page(file, number, picture.uri), picture);
       },
     };
   },
-  async openPhoto(file, folder) {
+  async openPhoto(file, folder, name) {
     if (!native) throw new Error('no reader');
-    const picture = pictureIn(folder, 0);
+    const picture = pictureIn(folder, name);
     return { count: 1, read: async () => toPage(await native.photo(file, picture.uri), picture) };
   },
 };

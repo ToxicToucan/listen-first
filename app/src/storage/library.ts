@@ -4,6 +4,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import type { Doc, Place, Section } from '@/domain/doc';
 import { missingPage, type Page, type Reading } from '@/domain/pages';
+import type { StudyWord } from '@/domain/study';
 
 /** Never change one that was in a build. Add the next one. */
 const steps = [
@@ -17,6 +18,8 @@ const steps = [
   // Where a place is by its letter and a few of its words.
   `ALTER TABLE docs ADD COLUMN letter INTEGER;
    ALTER TABLE docs ADD COLUMN near TEXT;`,
+  // Words that are kept for learning.
+  `CREATE TABLE study (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);`,
 ];
 
 let opening: Promise<SQLiteDatabase> | null = null;
@@ -159,6 +162,41 @@ export const library = {
       doc,
       number,
     );
+  },
+
+  /** Puts all pages of a comic in a new order. The ones that aren't in it are gone. */
+  async setPages(doc: string, pages: { page: Page; reading: Reading }[]): Promise<void> {
+    const db = await database();
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM pages WHERE doc = ?', doc);
+      for (const [number, { page, reading }] of pages.entries())
+        await db.runAsync(
+          'INSERT INTO pages (doc, number, data, reading) VALUES (?, ?, ?, ?)',
+          doc,
+          number,
+          JSON.stringify(page),
+          JSON.stringify(reading),
+        );
+      await db.runAsync('UPDATE docs SET total = ? WHERE id = ?', pages.length, doc);
+    });
+  },
+
+  async studyWords(): Promise<StudyWord[]> {
+    const db = await database();
+    const rows = await db.getAllAsync<{ data: string }>('SELECT data FROM study ORDER BY at DESC');
+    return rows.map(({ data }) => JSON.parse(data) as StudyWord);
+  },
+  async setStudyWord(word: StudyWord): Promise<void> {
+    const db = await database();
+    await db.runAsync(
+      'INSERT OR REPLACE INTO study (id, at, data) VALUES (?, ?, ?)',
+      word.id,
+      word.at,
+      JSON.stringify(word),
+    );
+  },
+  async removeStudyWord(id: string): Promise<void> {
+    await (await database()).runAsync('DELETE FROM study WHERE id = ?', id);
   },
 
   async settings(): Promise<Record<string, string>> {

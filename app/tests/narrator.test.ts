@@ -107,3 +107,21 @@ describe('a text with French in it', () => {
     expect(said.at(-1)).toBe('emma');
   });
 });
+
+test('the iPhone’s voice repeats only the French', async () => {
+  mockSaid.length = 0;
+  const narrator = new Narrator();
+  narrator.setPractice({ times: 2, hasGap: false });
+  narrator.open(
+    linesOf(paragraphsOf('This is the first one. Voilà la deuxième, avec un chat.'), 'c'),
+    'Test',
+  );
+  narrator.play();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(narrator.now.status).toBe('finished');
+  expect(mockSaid).toEqual([
+    'phone: This is the first one.',
+    'phone: Voilà la deuxième, avec un chat.',
+    'phone: Voilà la deuxième, avec un chat.',
+  ]);
+});

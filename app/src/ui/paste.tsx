@@ -3,10 +3,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, View } from 'react-native';
 
-import { addTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
+import { addTarget, pictureTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
 
 import { Key, Words } from './parts';
 import { useDesk } from './use-desk';
+import { useExtras } from './use-store';
 import { fonts, keyLook, useTheme } from './theme';
 
 /** Apple's own paste key doesn't ask for permission each time, so it is used where there is one. */
@@ -58,7 +59,9 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
   const theme = useTheme();
   const desk = useDesk();
   const { pasteMode } = desk;
-  const target = addTarget(desk);
+  const comic = pictureTarget(desk, useExtras());
+  // Pictures go to the comic, and text to the last text.
+  const target = comic ?? addTarget(desk);
   return (
     <View style={styles.choice}>
       {!isShort && (
@@ -89,7 +92,7 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
           {pasteMode === 'new'
             ? 'What you had open waits in Recent.'
             : target
-              ? `It goes at the end of “${target.title}”.`
+              ? `${comic ? 'A picture' : 'It'} goes at the end of “${target.title}”.`
               : 'The first one starts a new text.'}
         </Words>
       )}

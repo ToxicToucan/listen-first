@@ -23,11 +23,13 @@ test.each(themeIds)('%s can be read, and its light is easy to see', (id) => {
     [theme.onSelected, theme.selected],
     [theme.onLit, theme.lit],
     [theme.onWord, theme.word],
+    ...theme.phrases.map((color): [string, string] => [color, theme.surface]),
   ];
   // 4.45 is 4.5 on a screen. Titles are large.
   expect(words.map(([color, on], at) => [at, contrast(color, on) >= (at === 9 ? 3 : 4.45)])).toEqual(
     words.map((_, at) => [at, true]),
   );
+  expect(new Set(theme.phrases).size).toBe(5);
   expect(contrast(theme.word, theme.lit)).toBeGreaterThan(2.4);
   expect(contrast(theme.lit, theme.surface)).toBeGreaterThan(isMono(id) ? 1.4 : 1.15);
 });

@@ -1,6 +1,25 @@
 /** Opening things and reading them in, with a pretend library and a pretend PDF. */
 import type { Page } from '@/domain/pages';
-import { getDesk, goOn, jumpBack, jumpTo, narrator, takeFile, takeText } from '@/state/desk';
+import {
+  changeExtras,
+  finishPicking,
+  getDesk,
+  goOn,
+  jumpBack,
+  jumpTo,
+  movePage,
+  narrator,
+  pickPage,
+  removePage,
+  setComic,
+  setPasteMode,
+  takeFile,
+  takeFiles,
+  takeText,
+  translateBegin,
+  translateDone,
+  translateShows,
+} from '@/state/desk';
 
 const mockKept: string[] = [];
 const mockOpen = { count: 5, broken: 2 };
@@ -33,6 +52,8 @@ jest.mock('@/storage/library', () => {
 });
 jest.mock('@/files/page-reader', () => ({
   pageReader: {
+    openPhoto: (file: string) =>
+      Promise.resolve({ count: 1, read: () => Promise.resolve(mockPage(Number(/\d/.exec(file)))) }),
     openPdf: () =>
       Promise.resolve({
         count: mockOpen.count,
@@ -91,4 +112,57 @@ test('going on starts what is open', async () => {
   await goOn();
   expect(narrator.now.status).toBe('playing');
   narrator.pause();
+});
+
+const texts = () => getDesk().lines.map(({ text }) => text);
+
+test('pictures become one comic, and its pages can be moved, added and taken out', async () => {
+  changeExtras({ comics: true });
+  await takeFiles([1, 2, 3].map((one) => ({ file: `file:///${one}.jpg`, name: 'Photo.jpg' })));
+  expect(getDesk().pages).toHaveLength(3);
+  finishPicking();
+  narrator.pause();
+  expect(texts()).toEqual(['Page 1.', 'Page 2.', 'Page 3.']);
+  narrator.seek(2);
+
+  pickPage(2);
+  setComic('left');
+  movePage(-1);
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.']);
+  // The voice is still at the same words.
+  expect(narrator.now.line).toBe(1);
+  expect(getDesk().picking).toBe(1);
+
+  setPasteMode('add');
+  await takeFile('file:///4.jpg', 'Pasted picture.jpg');
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
+  removePage();
+  expect(texts()).toEqual(['Page 1.', 'Page 2.', 'Page 4.']);
+  getDesk().note?.undo?.();
+  expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
+  setPasteMode('new');
+  changeExtras({ comics: false });
+});
+
+test('a word is said as asked, at once, and the voice stays where it is', async () => {
+  await takeText('Orla waits. Siobhan is here.');
+  jumpTo(1);
+  changeExtras({ sayings: true, says: [{ word: 'Siobhan', say: 'Shivawn' }] });
+  expect(getDesk().lines[1].words[0].say).toBe('Shivawn');
+  expect(narrator.now).toMatchObject({ status: 'playing', line: 1 });
+  changeExtras({ sayings: false });
+  expect(getDesk().lines[1].words[0].say).toBe('Siobhan');
+});
+
+test('the voice waits for the translation, and goes on from the sentence that was shown', async () => {
+  await takeText('Le petit chat est là. Il dort dans la maison.');
+  translateShows(translateBegin());
+  expect(narrator.now.status).toBe('paused');
+  translateShows(1);
+  translateDone();
+  expect(narrator.now).toMatchObject({ status: 'playing', line: 1, word: 0 });
+  narrator.pause();
+  translateShows(translateBegin());
+  translateDone();
+  expect(narrator.now.status).toBe('paused');
 });
