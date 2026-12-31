@@ -14,8 +14,16 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
 - No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
 - No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.
+- The voices on the iPhone are in `app/src/voice/on-phone`: Kokoro and Phonon, each one download. Every list of voices has the same four groups (`groups` in `source.ts`), across engines.
+- Phonon doesn't tell when it says a word. `word-light.ts` works it out from the sound: half of the words within 0.04 s and 97 of 100 within 0.16 s, over 64 recordings. Kokoro is exact.
 - Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
 - A paste starts new, or adds a section when that is picked. What was open waits in Recent.
 - React Compiler is on: a function that reads `desk` while a page is drawn has to get it as an argument, or its first answer is kept.
-- Looks: the colors in `ui/theme.ts`, square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.
+- Written text and spoken text are two things. `domain/spoken.ts` says short forms for every voice, and `sounds/same-spelling.ts` picks the sound of "read" or "wind" for Kokoro. Add a line to `tests/spoken.test.ts` for each mistake that is found.
+- A place is named by where its line starts in the file (`placeAt` and `findPlace` in `domain/doc.ts`), never by its number, so another order or another way to cut sentences loses nothing.
+- The last line can grow when the next page comes. Pages go through `PageLiner`, and `narrator.extend(lines, true)` says that more is coming.
+- What a text was taken from is kept beside its pages, named after its first section.
+- What reads the clock or the narrator while a page is drawn goes through `useNarrationPart`, or React Compiler keeps the first answer.
+- Extras are off until they are switched on. A microphone that always listens is out.
+- Looks: Press Pause's nineteen themes, in `ui/palettes.ts`. Take colors and edges only from `useTheme`, `keyLook` and `boxLook`, and keys, boxes and rows from `ui/parts.tsx`, so every theme works. On the background use `onBackground`, not `text`. One box on a page is `isMain`. The light of a text is worked out in `ui/theme.ts` and `tests/themes.test.ts` checks that it is seen in each theme. On a PDF it keeps its own colors, because the page is white. Square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.

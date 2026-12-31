@@ -10,12 +10,17 @@ on:
         type: choice
         options: [simulator, build-ipa]
         default: simulator
+      runner:
+        description: Which Mac. GitHub can be out of the newer ones for hours.
+        type: choice
+        options: [xcode-27, macos-26, macos-26-intel]
+        default: xcode-27
   pull_request:
     types: [labeled]
 permissions:
   contents: read
 concurrency:
-  group: iphone-${{ github.ref }}-${{ inputs.task || github.event.label.name }}
+  group: iphone-${{ github.ref }}-${{ inputs.task || github.event.label.name }}-${{ inputs.runner }}
   cancel-in-progress: true
 env:
   EXPO_NO_TELEMETRY: '1'
@@ -26,7 +31,7 @@ defaults:
 jobs:
   build:
     if: contains(fromJSON('["simulator", "build-ipa"]'), inputs.task || github.event.label.name)
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 75
     env:
       TASK: ${{ inputs.task || github.event.label.name }}
@@ -39,6 +44,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - run: ls -d /Applications/Xcode*.app; xcodebuild -version; uname -m
+        working-directory: .
       - run: npm ci --include=dev --no-audit --no-fund
       # The same app isn't built twice, so fixing the tour itself is quick.
       - id: built

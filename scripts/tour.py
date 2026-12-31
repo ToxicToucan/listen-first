@@ -1,6 +1,6 @@
 """Taps through the built app on a simulator: python3 scripts/tour.py "Alter Vox.app"
 
-It pastes, listens with the iPhone's voice, gets Kokoro, listens with that, and opens a PDF and a photo.
+It pastes, listens with the iPhone's voice, gets Kokoro and Phonon, listens with those, and opens PDFs and a photo.
 Screens go to `screens`. It needs idb, which .github/workflows/iphone.yml installs.
 """
 
@@ -80,6 +80,33 @@ def tap(label, seconds=15):
     time.sleep(1)
 
 
+def scroll_to(label):
+    """Brings a row of a long page into view."""
+    for _ in range(8):
+        height = max((f["height"] for _, f in elements()), default=800)
+        frame = find(label)
+        if frame and frame["y"] + frame["height"] < height - 20:
+            return
+        ui("swipe", 120, int(height * 0.7), 120, int(height * 0.4), "--duration", "0.4")
+        time.sleep(1)
+
+
+def get_voice(name, engine):
+    """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
+    tap("Voice:")
+    expect("Hear George")
+    scroll_to(f"{name}, {engine}")
+    shot(f"voices-before-{name}")
+    tap(f"Hear {name}")
+    tap(f"{name}, {engine}")
+    began = time.time()
+    while f"{name}, {engine}" not in [label for label, _ in elements()]:
+        assert time.time() - began < 420, f"still: {[label[:80] for label, _ in elements()][:20]}"
+        time.sleep(3)
+    print(f"{engine} was there after {time.time() - began:.0f} s", flush=True)
+    shot(f"voices-with-{name}")
+
+
 def shot(name):
     done = subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", str(out / f"{name}.png")], capture_output=True, text=True)
     # iPhone Duo has two screens, and simctl wants to be told which one.
@@ -91,6 +118,10 @@ def check(name):
     def wrap(go):
         began = time.time()
         try:
+            for _ in range(3):  # Each starts on Home, so one that fails doesn't stop the next.
+                if name.startswith("Goes back") or not find("Back"):
+                    break
+                tap("Back")
             go()
             print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
         except Exception as error:
@@ -105,7 +136,8 @@ def check(name):
 def listen(seconds, name):
     """Waits for the first word, then watches the light and keeps a few screens."""
     began = time.time()
-    expect("Back 5 seconds", 40)
+    # However long the arrows skip, so one check that stops halfway doesn't fail all after it.
+    expect(" seconds", 40)
     while find("Getting the voice"):
         assert time.time() - began < 60, "the voice never came"
         time.sleep(0.1)
@@ -141,7 +173,8 @@ story = (
     "The last lamp on Gull Point\n\nNobody at Gull Point calls it a lighthouse. It is the lamp, and Orla Finch has "
     "wound its clockwork every evening for 31 years.\n\nThe crank takes two hundred turns. She counts them out loud, "
     "because the year she stopped counting was the year she forgot."
-)
+) + "\n\nThe wind turned in the night, and the lamp went round. Nobody saw a ship, and nobody slept." * 25
+# Long, because a slow Mac needs half a minute for a few taps, and what has ended can't be paused.
 
 # A Mac that just started can take minutes for this.
 simctl("bootstatus", "-b", timeout=400)
@@ -167,22 +200,13 @@ def _():
 @check("Pastes and reads with the iPhone's voice")
 def _():
     paste(story)
-    listen(3, "iphone-voice")
-    tap("Pause")
-    tap("Back")
+    said = listen(3, "iphone-voice")
+    assert not any("No voice" in one for one in said), "it stayed quiet"
 
 
 @check("Gets Kokoro")
 def _():
-    tap("Voice:")
-    tap("Download")
-    began = time.time()
-    while not find("Remove ("):
-        assert time.time() - began < 420, f"still: {[name[:80] for name, _ in elements()][:20]}"
-        time.sleep(3)
-    print(f"Kokoro was there after {time.time() - began:.0f} s", flush=True)
-    shot("kokoro-there")
-    tap("Back")
+    get_voice("Emma", "Kokoro")
 
 
 @check("Reads with Kokoro")
@@ -203,12 +227,37 @@ def _():
     tap("Pause")
 
 
+@check("Opens speed, timer and skips")
+def _():
+    paste(story)
+    listen(1, "before-choices")
+    tap("Speed 1, sleep timer")
+    tap("Stop after 15 minutes")
+    tap("Skip 15 seconds")
+    expect("Forward 15 seconds")
+    assert any("stops in 15 min" in label for label, _ in elements()), "the bar doesn't tell of the timer"
+    shot("choices")
+    tap("Skip 5 seconds")
+    tap("Off")
+    tap("Speed 1, sleep timer")
+    tap("Pause")
+
+
+@check("Goes on when Shortcuts ask for it")
+def _():
+    simctl("openurl", "altervox://go-on")
+    time.sleep(2)
+    if find("Open"):
+        tap("Open")
+    listen(1, "go-on")
+    tap("Pause")
+
+
 @check("Adds a section")
 def _():
-    tap("Back")
     tap("Adds a section")
     paste("A second paste comes here. It waits for its turn.")
-    expect("Added as section 2")
+    expect("Delete section 2")
     shot("section")
     tap("Back")
     tap("Starts new")
@@ -226,6 +275,8 @@ def _():
     expect("Column, not read", 30)
     tap("Guess for me")
     shot("columns")
+    boxes = [name for name, _ in elements() if name.startswith("Column")]
+    assert len(boxes) == 3, f"a heading and two columns came out as {boxes}"
     tap("Listen")
     listen(3, "columns-read")
 
@@ -236,6 +287,28 @@ def _():
     run("sips", "-s", "format", "png", "-Z", 2000, samples / "plain.pdf", "--out", photo)
     share(photo, "Photo.png")
     listen(3, "photo")
+
+
+@check("Gets Phonon")
+def _():
+    get_voice("Hugh", "Phonon")
+
+
+@check("Reads with Phonon")
+def _():
+    paste(story)
+    said = listen(14, "phonon")
+    assert any("Hugh" in one for one in said), "another voice stood in"
+
+
+@check("Changes the colors")
+def _():
+    for name in ("Poster", "Beige"):
+        tap("Colors:")
+        tap(name)
+        shot(f"colors-{name}")
+        tap("Back")
+        shot(f"home-{name}")
 
 
 crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))

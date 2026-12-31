@@ -7,13 +7,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFile, type Desk } from '@/state/desk';
+import { openDoc, removeDoc, takeFile, tell, type Desk } from '@/state/desk';
 import { Dock, voiceName } from '@/ui/dock';
-import { KokoroBox } from '@/ui/kokoro-box';
+import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteChoice, PasteKey } from '@/ui/paste';
-import { gap, useTheme } from '@/ui/theme';
+import { Swatch } from '@/ui/swatch';
+import { choiceName, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 
 async function pickFile() {
@@ -22,10 +23,11 @@ async function pickFile() {
   if (file) await takeFile(file.uri, file.name, file.mimeType);
 }
 
-async function takePhoto() {
-  const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-  // Without the camera, a photo that was taken before still works.
-  const { assets } = await (granted
+async function takePhoto(from: 'camera' | 'library') {
+  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    return tell('Alter Vox may not use the camera. You can change that in Settings, or pick a photo.');
+  }
+  const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync()
     : ImagePicker.launchImageLibraryAsync());
   const photo = assets?.[0];
@@ -58,20 +60,33 @@ export default function Home() {
             says="Open a file"
             icon="file"
             onPress={() => void pickFile()}
-            style={styles.grow}
+            style={styles.way}
           />
-          <Key label="Photo" icon="camera" onPress={() => void takePhoto()} style={styles.grow} />
+          <Key
+            label="Photo"
+            says="Pick a photo to read"
+            icon="photo"
+            onPress={() => void takePhoto('library')}
+            style={styles.way}
+          />
+          <Key
+            label="Camera"
+            says="Take a photo of a page"
+            icon="camera"
+            onPress={() => void takePhoto('camera')}
+            style={styles.way}
+          />
         </View>
-        <Voice desk={desk} />
-        <KokoroBox desk={desk} isOffer />
+        <Choices desk={desk} />
+        <VoiceOffer />
         {desk.recent.length > 0 ? (
-          <Box title="Recent">
+          <Box title="Recent" isMain>
             {desk.recent.map((doc) => (
               <RecentRow key={doc.id} doc={doc} />
             ))}
           </Box>
         ) : (
-          <Words color={theme.muted}>
+          <Words color={theme.onBackgroundMuted}>
             Copy some text or a link anywhere, come back and tap Paste. It starts reading at once. You can
             also share a page or a document to this app.
           </Words>
@@ -83,7 +98,8 @@ export default function Home() {
   );
 }
 
-function Voice({ desk }: { desk: Desk }) {
+/** The voice and the colors, each with a page of its own. */
+function Choices({ desk }: { desk: Desk }) {
   const theme = useTheme();
   const isGone = desk.voice.from === 'pc' && (desk.pc?.state === 'gone' || desk.pc?.state === 'key');
   const where =
@@ -95,7 +111,7 @@ function Voice({ desk }: { desk: Desk }) {
           ? 'On your PC'
           : 'On this iPhone';
   return (
-    <Box title="Voice">
+    <Box title="Voice and colors">
       <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
         <Icon name="speaker" color={theme.accent} />
         <View style={styles.grow}>
@@ -104,6 +120,10 @@ function Voice({ desk }: { desk: Desk }) {
             {where}
           </Words>
         </View>
+      </Row>
+      <Row onPress={() => router.push('/colors')} says={`Colors: ${choiceName(desk.theme)}`}>
+        <Swatch theme={theme} />
+        <Words style={styles.grow}>{choiceName(desk.theme)}</Words>
       </Row>
     </Box>
   );
@@ -136,6 +156,7 @@ function RecentRow({ doc }: { doc: Doc }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
+  way: { flex: 1, paddingHorizontal: 2 },
   side: { paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   keys: { flexDirection: 'row', gap: gap.sm },

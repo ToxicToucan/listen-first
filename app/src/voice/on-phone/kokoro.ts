@@ -6,8 +6,8 @@ import { wordTimes } from '@/domain/sounds/voice-sounds';
 import { inTurn } from '../in-turn';
 import { bytesPerSecond } from '../player.types';
 import { CantSay, type VoiceSource, type WordTime } from '../source';
-import { engine } from './engine';
-import { kokoroFolder } from './files';
+import { engines } from './engine';
+import { packFolder } from './packs';
 import { openWords, toPieces } from './words';
 
 /** The answer of the module: a count, that many numbers, and the sound. */
@@ -20,7 +20,8 @@ function unpack(answer: Uint8Array): { steps: number[]; sound: Uint8Array } {
 
 export const kokoro: VoiceSource = {
   say: inTurn(async function* (text, voice, signal) {
-    const folder = kokoroFolder();
+    const folder = packFolder('kokoro');
+    const engine = engines.kokoro;
     if (!engine || !folder) throw new Error('Kokoro isn’t on this iPhone.');
     if (!isMostlyEnglish(text)) throw new CantSay();
     const words = [...text.matchAll(/\S+/g)].map(({ index, 0: word }) => ({
@@ -47,7 +48,7 @@ export const kokoro: VoiceSource = {
     }
   }),
   async prepare() {
-    const folder = kokoroFolder();
-    if (folder) await Promise.all([openWords(), engine?.warm(folder)]);
+    const folder = packFolder('kokoro');
+    if (folder) await Promise.all([openWords(), engines.kokoro?.warm(folder)]);
   },
 };

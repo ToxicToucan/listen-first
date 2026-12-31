@@ -21,7 +21,11 @@ export type Doc = {
   /** The PDF, by its name in the folder of the pages, so reading it in can go on later. */
   source: string | null;
 };
-export type Place = { line: string; word: number };
+/**
+ * A place in a text. The line is named by where it stands in the file, the letter says where in it, and a few
+ * words find it again when neither helps. `letter` and `near` are missing in places from the first builds.
+ */
+export type Place = { line: string; word: number; letter: number | null; near: string | null };
 
 /** What a paste does. A new one is the usual, and what was open waits in Recent. */
 export type PasteMode = 'new' | 'add';
@@ -35,11 +39,32 @@ export function addressIn(pasted: string): string | null {
   return text;
 }
 
-/** Keeps a place that fell out of the text, such as after a new reading order, from being lost. */
-export function indexOfPlace(lines: Line[], place: Place | null): number {
-  if (!place) return 0;
-  return Math.max(
-    0,
-    lines.findIndex(({ id }) => id === place.line),
-  );
+const nearLetters = 40;
+
+export const placeAt = (line: Line, word: number): Place => {
+  const letter = line.words[word]?.from ?? 0;
+  return { line: line.id, word, letter, near: line.text.slice(letter, letter + nearLetters) };
+};
+
+/** Finds a place again. `done` is how far it was, from 0 to 1, and only helps when nothing else does. */
+export function findPlace(lines: Line[], place: Place | null, done: number): { line: number; word: number } {
+  const start = { line: 0, word: 0 };
+  if (!place || lines.length === 0) return start;
+  const wordAt = (line: number, letter: number) =>
+    Math.max(
+      0,
+      lines[line].words.findLastIndex(({ from }) => from <= letter),
+    );
+  const same = lines.findIndex(({ id }) => id === place.line);
+  if (same >= 0) return { line: same, word: place.letter === null ? place.word : wordAt(same, place.letter) };
+  const about = done >= 1 ? 0 : Math.min(lines.length - 1, Math.round(done * lines.length));
+  if (place.near) {
+    const near = place.near;
+    const found = lines
+      .map(({ text }, line) => ({ line, at: text.indexOf(near) }))
+      .filter(({ at }) => at >= 0)
+      .sort((a, b) => Math.abs(a.line - about) - Math.abs(b.line - about))[0];
+    if (found) return { line: found.line, word: wordAt(found.line, found.at) };
+  }
+  return { line: about, word: 0 };
 }

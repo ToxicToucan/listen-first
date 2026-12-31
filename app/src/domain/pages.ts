@@ -179,7 +179,9 @@ export function isPlain({ areas, order }: Reading): boolean {
   );
 }
 
-type Piece = { text: string; words: { at: number; spot: Spot }[]; isHead: boolean; page: number };
+/** `id` is the place of a word in the file: its row and its number there. Another order changes nothing about it. */
+type PieceWord = { at: number; spot: Spot; id: string };
+type Piece = { text: string; words: PieceWord[]; isHead: boolean };
 
 /** The paragraphs of a page in the order that was picked. */
 function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[] {
@@ -187,7 +189,8 @@ function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[
   const pieces: Piece[] = [];
   for (const area of order) {
     let last: Row | null = null;
-    for (const row of areas[area].rows.map((one) => page.rows[one])) {
+    for (const at of areas[area].rows) {
+      const row = page.rows[at];
       const before = pieces.at(-1);
       const lastText = before?.text ?? '';
       const isHead = row.h > usual * 1.25;
@@ -201,51 +204,74 @@ function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[
         (/[.!?:"”’)]$/.test(lastText) && last.w < width * 0.85);
       // A sentence that isn't over goes on in the next column.
       const goesOver = !last && !!before && !before.isHead && !isHead && !/[.!?:"”’)]$/.test(lastText);
-      if (before && (!starts || goesOver)) add(before, row, number);
-      else pieces.push(add({ text: '', words: [], isHead, page: number }, row, number));
+      if (before && (!starts || goesOver)) add(before, row, at, number);
+      else pieces.push(add({ text: '', words: [], isHead }, row, at, number));
       last = row;
     }
   }
   return pieces;
 }
 
-function add(piece: Piece, row: Row, page: number): Piece {
+function add(piece: Piece, row: Row, number: number, page: number): Piece {
   const text = row.words.map((word) => word.text).join(' ');
   piece.text = piece.text ? join(piece.text, text) : text;
   let at = piece.text.length - text.length;
-  for (const word of row.words) {
-    piece.words.push({ at, spot: { page, x: word.x, y: word.y, w: word.w, h: word.h } });
+  row.words.forEach((word, place) => {
+    const spot = { page, x: word.x, y: word.y, w: word.w, h: word.h };
+    piece.words.push({ at, spot, id: `p${page + 1}:${number}.${place}` });
     at += word.text.length + 1;
-  }
+  });
   return piece;
 }
 
-/** All lines of some pages. A paragraph that goes on overleaf is read as one. `readings` says how to read each. */
-export function pageLines(pages: Page[], readings: (Reading | undefined)[], from = 0): PageLine[] {
-  const pieces: Piece[] = [];
-  pages.forEach((page, number) => {
-    const reading = readings[number];
-    if (!reading || number < from) return;
+const isOpenEnd = ({ text, isHead }: Piece) => !isHead && !/[.!?:"”’)]$/.test(text);
+
+/**
+ * The lines of pages that come in one after the other. A paragraph that goes on overleaf is read as one, so a
+ * new page can still change the last line, and nothing before that.
+ */
+export class PageLiner {
+  private readonly pieces: Piece[] = [];
+  private readonly made: PageLine[][] = [];
+  private count = 0;
+
+  /** The next page. Without a reading it is left out, and still counts. */
+  add(page: Page, reading: Reading | undefined) {
+    const number = this.count++;
+    if (!reading) return;
     const found = piecesOf(page, reading, number);
     const [first] = found;
-    const before = pieces.at(-1);
-    if (first && before && !before.isHead && !first.isHead && !/[.!?:"”’)]$/.test(before.text)) {
+    const before = this.pieces.at(-1);
+    if (first && before && !first.isHead && isOpenEnd(before)) {
       const text = join(before.text, first.text);
       const shift = text.length - first.text.length;
-      before.words.push(...first.words.map(({ at, spot }) => ({ at: at + shift, spot })));
+      before.words.push(...first.words.map((word) => ({ ...word, at: word.at + shift })));
       before.text = text;
+      this.made[this.made.length - 1] = linesOfPiece(before);
       found.shift();
     }
-    pieces.push(...found);
-  });
-  const seen: Record<number, number> = {};
-  return pieces.flatMap((piece) => {
-    const number = (seen[piece.page] = (seen[piece.page] ?? -1) + 1);
-    return linesOfPiece(piece, `p${piece.page + 1}.${number}`);
-  });
+    for (const piece of found) {
+      this.pieces.push(piece);
+      this.made.push(linesOfPiece(piece));
+    }
+  }
+
+  get lines(): PageLine[] {
+    return this.made.flat();
+  }
 }
 
-function linesOfPiece({ text, words, isHead }: Piece, para: string): PageLine[] {
+/** All lines of some pages. `readings` says how to read each. */
+export function pageLines(pages: Page[], readings: (Reading | undefined)[]): PageLine[] {
+  const liner = new PageLiner();
+  pages.forEach((page, number) => liner.add(page, readings[number]));
+  return liner.lines;
+}
+
+/** Stands in for a page that couldn't be opened, so the pages after it keep their numbers. */
+export const missingPage: Page = { width: 612, height: 792, image: '', rows: [] };
+
+function linesOfPiece({ text, words, isHead }: Piece): PageLine[] {
   const sentences = sentencesOf(text);
   let start = 0;
   return sentences.map((sentence, at) => {
@@ -253,23 +279,20 @@ function linesOfPiece({ text, words, isHead }: Piece, para: string): PageLine[] 
     const from = start;
     start += sentence.length;
     const shown = wordsOf(sentence);
+    // The last one that starts before the end of the word. A word that was cut stands in two rows, and gets the first.
+    const sourceOf = (place: number) =>
+      words.find((one, next) => one.at >= place || (words[next + 1]?.at ?? Infinity) > place) ?? words[0];
+    const first = sourceOf(from);
+    // Two sentences can start in one word, where a language has no spaces.
+    const into = from > first.at ? `+${from - first.at}` : '';
     return {
-      id: `${para}.${at}`,
-      para,
+      id: first.id + into,
+      para: words[0].id,
       text: sentence,
       words: shown,
       isHead,
       rest: at < sentences.length - 1 ? 0 : isHead ? 0.45 : 0.3,
-      // The last one that starts before the end of the word. A word that was cut stands in two rows, and gets the first.
-      spots: shown.map(
-        (word) =>
-          (
-            words.find(
-              (one, next) =>
-                one.at >= from + word.from || (words[next + 1]?.at ?? Infinity) > from + word.from,
-            ) ?? words[0]
-          ).spot,
-      ),
+      spots: shown.map((word) => sourceOf(from + word.from).spot),
     };
   });
 }

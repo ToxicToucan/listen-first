@@ -76,42 +76,40 @@ public final class DocPagesModule: Module {
     return answer(size, rows.isEmpty ? try look(at: image, size: size) : rows)
   }
 
-  /// The words of a PDF, row by row.
+  /// The words of a PDF, row by row. Each word is asked for its place as a selection. `characterBounds` counts
+  /// letters another way than the text of the page does, so it would be a few more letters off with every row.
   private static func words(on page: PDFPage, box: CGRect, size: CGSize) -> [[[String: Any]]] {
-    guard let all = page.selection(for: box) else { return [] }
+    guard let text = page.string as NSString?, text.length > 0 else { return [] }
     let turn = page.transform(for: .cropBox)
-    func place(_ rect: CGRect) -> CGRect {
-      let turned = rect.applying(turn)
-      return CGRect(x: turned.minX, y: size.height - turned.maxY, width: turned.width, height: turned.height)
-    }
     let whole = CGRect(origin: .zero, size: size)
-    return all.selectionsByLine().compactMap { line -> [[String: Any]]? in
-      guard let text = line.string as NSString?, text.length > 0 else { return nil }
-      // Where the row starts in the text of the page, so each letter can be asked for its place.
-      let start = line.range(at: 0, on: page).location
-      guard start != NSNotFound else { return nil }
-      var found: [[String: Any]] = []
-      var from = 0
-      while from < text.length {
-        let rest = NSRange(location: from, length: text.length - from)
-        let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, options: [], range: rest)
-        guard first.location != NSNotFound else { break }
-        let after = NSRange(location: first.location, length: text.length - first.location)
-        let space = text.rangeOfCharacter(from: .whitespacesAndNewlines, options: [], range: after)
-        let end = space.location == NSNotFound ? text.length : space.location
-        var rect = CGRect.null
-        for index in first.location..<end {
-          let letter = page.characterBounds(at: start + index)
-          if letter.width > 0, letter.height > 0 { rect = rect.union(letter) }
-        }
-        let shown = rect.isNull ? .null : place(rect).intersection(whole)
-        if !shown.isNull, !shown.isEmpty {
-          found.append(word(text.substring(with: NSRange(location: first.location, length: end - first.location)), shown))
-        }
-        from = end
+    var rows: [[[String: Any]]] = []
+    var last = CGRect.null
+    var from = 0
+    while from < text.length {
+      let rest = NSRange(location: from, length: text.length - from)
+      let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted, options: [], range: rest)
+      guard first.location != NSNotFound else { break }
+      let after = NSRange(location: first.location, length: text.length - first.location)
+      let space = text.rangeOfCharacter(from: .whitespacesAndNewlines, options: [], range: after)
+      let end = space.location == NSNotFound ? text.length : space.location
+      from = end
+      let range = NSRange(location: first.location, length: end - first.location)
+      guard let bounds = page.selection(for: range)?.bounds(for: page), !bounds.isEmpty else { continue }
+      let turned = bounds.applying(turn)
+      let place = CGRect(x: turned.minX, y: size.height - turned.maxY, width: turned.width, height: turned.height)
+        .intersection(whole)
+      guard !place.isNull, !place.isEmpty else { continue }
+      // The same row goes on while the next word stands beside the last one.
+      let beside = min(last.maxY, place.maxY) - max(last.minY, place.minY)
+      let isSameRow = !last.isNull && beside > min(last.height, place.height) / 2 && place.minX >= last.maxX - 2
+      if isSameRow {
+        rows[rows.count - 1].append(word(text.substring(with: range), place))
+      } else {
+        rows.append([word(text.substring(with: range), place)])
       }
-      return found.isEmpty ? nil : found
+      last = place
     }
+    return rows
   }
 
   private static func word(_ text: String, _ box: CGRect) -> [String: Any] {

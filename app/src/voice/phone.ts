@@ -10,13 +10,19 @@ export type PhoneVoice = { id: string; name: string; language: string; isBetter:
  */
 const rates: Record<number, number> = { 0.75: 0.65, 1: 1, 1.25: 1.09, 1.5: 1.17, 1.75: 1.24, 2: 1.31 };
 
-type Events = { onWord: (place: number) => void; onDone: () => void; onError: () => void };
+type Events = {
+  onStart: () => void;
+  onWord: (place: number) => void;
+  onDone: () => void;
+  onError: () => void;
+};
 
 export function sayOnPhone(text: string, voice: string | null, speed: number, events: Events): void {
   Speech.speak(text, {
     language: 'en-US',
     voice: voice ?? undefined,
     rate: process.env.EXPO_OS === 'ios' ? (rates[speed] ?? 1) : speed,
+    onStart: events.onStart,
     onBoundary: ({ charIndex }: { charIndex: number }) => events.onWord(charIndex),
     onDone: events.onDone,
     onError: events.onError,

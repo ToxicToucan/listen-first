@@ -9,6 +9,8 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **PDF.js**, by Mozilla. Apache License 2.0. `app/public/pdf.worker.min.mjs` is a copy from the package, for the browser preview.
 - **expo-speech**, copyright 650 Industries. MIT License. `app/patches` has our change.
 - **kokoro-coreml**, by Matt Mireles. Apache License 2.0. `app/pods/KokoroVoice.podspec` says which parts are used.
+- **PhononCore** 0.10.2, by Gradium, from [xn-ptts](https://github.com/gradium-ai/xn-ptts). MIT License or Apache License 2.0. It runs the Phonon voice. What it is made of is in [licenses/phonon-core.json](licenses/phonon-core.json), with every license.
+- **Short samples** made with Kokoro-82M and Phonon 31M, in `app/assets/voices/samples`.
 - **CMU Pronouncing Dictionary**, copyright 1993-2015 Carnegie Mellon University. Its license is in [app/assets/voices/CMUDICT-LICENSE.txt](app/assets/voices/CMUDICT-LICENSE.txt). The first way to say each word is kept, in `words.txt`.
 - **g2p_en**, by Kyubyong Park and Jongseok Park. Apache License 2.0. Its small network guesses how names sound. Its numbers are stored in fewer bits, in `letters.bin`.
 - **The styles of six speakers of Kokoro-82M**, by hexgrad. Apache License 2.0. Stored in fewer bits.
@@ -16,6 +18,7 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 ## Downloaded by the app when asked
 
 - **Kokoro-82M** 1.0, by hexgrad, converted to Core ML by Matt Mireles. Apache License 2.0.
+- **Phonon 31M** for English, by Gradium, with eight of its speakers. Apache License 2.0. Its larger sizes are not for commercial use, so they are not used.
 
 ## Downloaded on the PC by `pc/start.cmd`
 
@@ -30,3 +33,26 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **Recordings of four British speakers**, from the CSTR VCTK Corpus of the University of Edinburgh, cleaned by Kyutai. CC BY 4.0. Drama 3 copies their voices.
 
 The Apache License 2.0 is in [app/assets/voices/APACHE-2.0.txt](app/assets/voices/APACHE-2.0.txt).
+
+## Theme colors
+
+Ten themes use colors from these projects, some of them adjusted. The projects did not make or approve this app. All use the MIT License below.
+
+- One Dark Pro: Copyright (c) 2013-2022 Binaryify
+- Dracula: Copyright (c) 2023 Dracula Theme
+- SynthWave ’84: Copyright (c) 2019 Robb Owen
+- Catppuccin: Copyright (c) 2021 Catppuccin
+- Tokyo Night: Copyright (c) 2018-present Enkia
+- Gruvbox: by morhetz. Its [readme](https://github.com/morhetz/gruvbox) says MIT/X11 and has no copyright line
+- Nord: Copyright (c) 2016-present Sven Greb
+- Monokai, from Visual Studio Code: Copyright (c) 2015 - present Microsoft Corporation
+- Rosé Pine: Copyright (c) 2023 Rosé Pine
+- Solarized: Copyright (c) 2011 Ethan Schoonover
+
+### MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

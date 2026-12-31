@@ -62,9 +62,9 @@ class Studio:
 
     def list(self):
         return [
-            {"id": f"{family}/{one}", "name": name, "accent": accent, "family": kind.name}
+            {"id": f"{family}/{one}", "name": name, "accent": accent, "group": group, "family": kind.name}
             for family, kind in self.families.items()
-            for one, (name, accent) in kind.speakers.items()
+            for one, (name, accent, group) in kind.speakers.items()
         ]
 
     def knows(self, voice):

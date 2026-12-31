@@ -13,7 +13,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 
 import { icons, type IconName } from './icons';
-import { fonts, gap, useTheme } from './theme';
+import { boxLook, fonts, gap, keyLook, useTheme } from './theme';
 
 type Kind = 'body' | 'head' | 'title' | 'small';
 const sizes: Record<Kind, { fontFamily: string; fontSize: number; lineHeight: number }> = {
@@ -28,7 +28,7 @@ export function Words({ kind = 'body', color, style, ...rest }: TextProps & { ki
   return (
     <Text
       {...rest}
-      style={[sizes[kind], { color: color ?? (kind === 'title' ? theme.title : theme.text) }, style]}
+      style={[sizes[kind], { color: color ?? (kind === 'title' ? theme.pageTitle : theme.text) }, style]}
     />
   );
 }
@@ -61,7 +61,7 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
     ? [theme.accent, theme.onAccent]
     : isOn
       ? [theme.selected, theme.onSelected]
-      : [theme.key, theme.text];
+      : [theme.key, theme.onKey];
   return (
     <Pressable
       accessibilityRole="button"
@@ -71,10 +71,10 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
       onPress={onPress}
       style={({ pressed }) => [
         styles.key,
-        { backgroundColor: back, borderColor: theme.edge, boxShadow: `2px 2px 0 ${theme.keyShadow}` },
+        { backgroundColor: back },
+        keyLook(theme, pressed),
         isTall && styles.tall,
         !label && styles.square,
-        pressed && styles.down,
         isDisabled && styles.off,
         style,
       ]}>
@@ -88,15 +88,44 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
   );
 }
 
+type BoxProps = {
+  title: string;
+  right?: ReactNode;
+  /** The one box a page is for. Its bar is striped or filled. */
+  isMain?: boolean;
+  children: ReactNode;
+};
+
 /** A box with a bar on top that says what is in it. */
-export function Box({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+export function Box({ title, right, isMain = false, children }: BoxProps) {
   const theme = useTheme();
+  const isFilled = isMain && theme.isSolid;
+  const color = isMain ? theme.barTitle : theme.onHeader;
   return (
-    <View style={[styles.box, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-      <View style={[styles.boxBar, { backgroundColor: theme.header, borderColor: theme.line }]}>
-        <Words kind="head" accessibilityRole="header" style={styles.grow}>
+    <View style={boxLook(theme, isMain)}>
+      <View
+        style={[
+          styles.boxBar,
+          {
+            backgroundColor: isFilled ? theme.stripe : theme.header,
+            borderColor: isMain ? theme.mainLine : theme.line,
+          },
+        ]}>
+        <Words
+          kind="head"
+          color={color}
+          accessibilityRole="header"
+          style={isMain ? styles.shrink : styles.grow}>
           {title}
         </Words>
+        {isMain && !isFilled && (
+          <View style={styles.stripes}>
+            {[0, 1, 2].map((one) => (
+              <View key={one} style={[styles.stripe, { backgroundColor: theme.stripe }]} />
+            ))}
+          </View>
+        )}
+        {isFilled && <View style={styles.grow} />}
         {right}
       </View>
       {children}
@@ -130,21 +159,13 @@ export function Row({ onPress, children, says, isOn, side }: RowProps) {
   );
 }
 
+type VoiceRowProps = { name: string; says: string; isOn: boolean; onPress: () => void; side?: ReactNode };
+
 /** A voice to pick. */
-export function VoiceRow({
-  name,
-  says,
-  isOn,
-  onPress,
-}: {
-  name: string;
-  says: string;
-  isOn: boolean;
-  onPress: () => void;
-}) {
+export function VoiceRow({ name, says, isOn, onPress, side }: VoiceRowProps) {
   const theme = useTheme();
   return (
-    <Row onPress={onPress} isOn={isOn} says={`${name}, ${says}`}>
+    <Row onPress={onPress} isOn={isOn} says={`${name}, ${says}`} side={side}>
       <View style={styles.grow}>
         <Words>{name}</Words>
         <Words kind="small" color={theme.muted}>
@@ -160,7 +181,6 @@ const styles = StyleSheet.create({
   key: {
     minHeight: 44,
     paddingHorizontal: 12,
-    borderWidth: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -168,10 +188,8 @@ const styles = StyleSheet.create({
   },
   tall: { minHeight: 64 },
   square: { width: 46, paddingHorizontal: 0 },
-  down: { transform: [{ translateX: 2 }, { translateY: 2 }], boxShadow: 'none' },
   off: { opacity: 0.45 },
   label: { flexShrink: 1 },
-  box: { borderWidth: 2 },
   boxBar: {
     minHeight: 42,
     paddingHorizontal: gap.md,
@@ -192,4 +210,7 @@ const styles = StyleSheet.create({
     gap: gap.md,
   },
   grow: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  stripes: { flex: 1, gap: 4 },
+  stripe: { height: 2 },
 });
