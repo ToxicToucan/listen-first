@@ -20,6 +20,7 @@ import time
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
@@ -144,8 +145,24 @@ class Studio:
             yield from speaking.say(text, speaker, is_over)
 
 
+def is_far(address):
+    """Addresses that Tailscale gives. They lead here from anywhere, but only for the owner's own devices."""
+    return ip_address(address) in ip_network("100.64.0.0/10")
+
+
+def tailscale():
+    """This PC's address in Tailscale. Asking the system which way it would go there needs no Tailscale program."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("100.100.100.100", 9))  # Tailscale's own address. Nothing is sent.
+            mine = probe.getsockname()[0]
+            return [mine] if is_far(mine) else []
+    except OSError:
+        return []
+
+
 def addresses():
-    """Where the phone can find this PC. The one that leads to the router comes first."""
+    """Where the phone can find this PC. The one that leads to the router comes first, and Tailscale's last."""
     found = []
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -159,7 +176,9 @@ def addresses():
         pass
     # The name still works after the router gives the PC another number.
     found = [one for one in dict.fromkeys(found) if not one.startswith(("127.", "169.254."))]
-    return found[:4] + [f"{socket.gethostname().lower()}.local"]
+    near = [one for one in found if not is_far(one)]
+    far = tailscale() or [one for one in found if is_far(one)][:1]
+    return near[:4] + [f"{socket.gethostname().lower()}.local"] + far
 
 
 def as_bytes(kind, value):
@@ -267,13 +286,19 @@ def handler(studio, settings, waiting, port):
                 return self.answer(403, {"problem": "Open this page on the PC itself."})
             import segno
 
+            at = addresses()
             link = f"{APP_LINK}://pc?" + urlencode(
-                {"at": ",".join(addresses()), "port": port, "key": settings.saved["key"]}, quote_via=quote
+                {"at": ",".join(at), "port": port, "key": settings.saved["key"]}, quote_via=quote
             )
             code = segno.make(link, error="m").svg_inline(omitsize=True, border=3, dark="#15151c", light="#ffffff")
             page = (here / "page.html").read_text("utf-8")
+            where = (
+                "Turn Tailscale on in the iPhone. Then this works at home and away."
+                if any(is_far(one) for one in at if one[0].isdigit())
+                else "Put the iPhone on the same Wi-Fi as this PC."
+            )
             state = studio.state.replace("&", "&amp;").replace("<", "&lt;")
-            text = page.replace("{{code}}", code).replace("{{link}}", link.replace("&", "&amp;")).replace("{{state}}", state).replace("{{key}}", settings.saved["key"]).replace("{{largest}}", str(LARGEST))
+            text = page.replace("{{code}}", code).replace("{{link}}", link.replace("&", "&amp;")).replace("{{state}}", state).replace("{{where}}", where).replace("{{key}}", settings.saved["key"]).replace("{{largest}}", str(LARGEST))
             self.answer(200, text.encode(), "text/html; charset=utf-8")
 
         def do_POST(self):

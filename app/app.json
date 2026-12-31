@@ -15,10 +15,13 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Finds your PC on the Wi-Fi at home, so its voices can read to you.",
+        "NSLocalNetworkUsageDescription": "Finds your PC, so its voices can read to you.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
-          "NSAllowsLocalNetworking": true
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "100.64.0.0/10": { "NSExceptionAllowsInsecureHTTPLoads": true }
+          }
         },
         "UIBackgroundModes": ["audio"],
         "LSSupportsOpeningDocumentsInPlace": false,
