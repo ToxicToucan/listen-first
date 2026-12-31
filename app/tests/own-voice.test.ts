@@ -1,6 +1,7 @@
 /** Voices from files of the player's own: what is taken, and what it asks for. The sound itself is tested in pokka/src/finish.rs. */
 jest.mock('expo-file-system', () => ({}));
 jest.mock('@/voice/on-phone/packs', () => ({}));
+import { readFileSync } from 'fs';
 import { presetOf, readOwnVoice } from '@/domain/own-voice';
 import { finishOf } from '@/voice/on-phone/pokka';
 
@@ -50,4 +51,12 @@ test('what isn’t a voice for Pokka is refused', () => {
   expect(read(fileWith({ weights: voice_latents }))).toThrow('no voice for Pokka');
   expect(read(fileWith({ voice_latents }, 100))).toThrow('broken');
   expect(read(new Uint8Array(2_000_000))).toThrow('too large');
+});
+
+test('the voices that come with the app say what they need in their files', () => {
+  const inApp = (name: string) =>
+    readOwnVoice(new Uint8Array(readFileSync(`${__dirname}/../assets/voices/pokka/${name}.bin`)), name);
+  expect(finishOf(inApp('reaper-dramatic'))).toHaveLength(8);
+  for (const name of ['narrator', 'reaper', 'fr-m1', 'fr-m2', 'fr-m3'])
+    expect(finishOf(inApp(name))).toEqual([]);
 });

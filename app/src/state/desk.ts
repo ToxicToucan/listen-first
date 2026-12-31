@@ -205,8 +205,8 @@ async function begin() {
     recent,
     pasteMode: pasteModes.find((one) => one === saved.pasteMode) ?? 'new',
     next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
-    voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
-    french: saved.french ?? firstFrench.id,
+    voice: known(read<Desk['voice']>(saved.voice) ?? desk.voice),
+    french: speakerOf(saved.french ?? '') ? saved.french : firstFrench.id,
     ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
@@ -369,10 +369,15 @@ export function dropPack(pack: PackId) {
 }
 
 /** When the voice that was used is gone. */
-function pickAnother() {
-  const other = speakers.find((one) => !isFrench(one) && packState(one.from).kind === 'ready');
-  pickVoice(other ? { from: other.from, id: other.id } : { from: 'phone', id: '' }, false);
+const pickAnother = () => pickVoice(another(), false);
+function another(): Desk['voice'] {
+  const isThere = (one: Speaker) => !isFrench(one) && packState(one.from).kind === 'ready';
+  const other = [firstSpeaker, ...speakers].find(isThere);
+  return other ? { from: other.from, id: other.id } : { from: 'phone', id: '' };
 }
+/** A voice that was picked can be missing from a newer app. */
+const known = (voice: Desk['voice']) =>
+  voice.from === 'pc' || voice.from === 'phone' || speakerOf(voice.id) ? voice : another();
 
 export async function lookForPc(): Promise<void> {
   const mine = source;
