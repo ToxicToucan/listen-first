@@ -365,6 +365,19 @@ def _():
     assert any("Marcel" in one for one in said), "another voice stood in"
 
 
+@check("Reads with Reaper Dramatic, a Pokka voice with pauses of its own")
+def _():
+    get_voice("Reaper Dramatic", "Pokka", "British men")
+    for _ in range(6):
+        if expect("Back")["y"] > 0:
+            break
+        ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
+    tap("Back")
+    paste(story)
+    said = listen(8, "reaper")
+    assert any("Reaper Dramatic" in one for one in said), "another voice stood in"
+
+
 def voice_file():
     """A voice file as a player could have one: a French man of Pokka's who has to speak English, with calm pauses."""
     source = (Path(__file__).parent.parent / "app/assets/voices/pokka/fr-m1.bin").read_bytes()
