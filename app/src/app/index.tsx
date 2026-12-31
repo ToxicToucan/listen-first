@@ -11,7 +11,7 @@ import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
-import { askForPhoto, pickFile } from '@/ui/pick';
+import { pickFile, takePhoto } from '@/ui/pick';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
@@ -43,26 +43,27 @@ export default function Home() {
         <PasteKey isLarge />
         <View style={styles.keys}>
           <Key
-            label="Photo"
-            says="Take or pick photos to read"
+            says="Pick photos to read"
             icon="photo"
-            onPress={() => askForPhoto({ kind: 'page' })}
+            isTall
+            onPress={() => void takePhoto('library', { kind: 'page' })}
             style={styles.way}
           />
           <Key
-            label="Comic"
-            says="Take or pick the pages of a comic"
-            icon="covers"
-            onPress={() => askForPhoto({ kind: 'comic' })}
+            says="Take a photo of a page"
+            icon="camera"
+            isTall
+            onPress={() => void takePhoto('camera')}
             style={styles.way}
           />
           <Key
-            label="File"
-            says="Open a file"
-            icon="file"
-            onPress={() => void pickFile()}
+            says="Pick the pages of a comic"
+            icon="comic"
+            isTall
+            onPress={() => void takePhoto('library', { kind: 'comic' })}
             style={styles.way}
           />
+          <Key says="Open a file" icon="file" isTall onPress={() => void pickFile()} style={styles.way} />
         </View>
         <French />
         <VoiceOffer />

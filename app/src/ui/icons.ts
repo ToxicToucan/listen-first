@@ -42,6 +42,9 @@ export const icons = {
   next: 'M0 1h7v1H0zM0 4h7v1H0zM0 7h4v1H0zM7 5h1v1h1v1h1v1H9v1H8v1H7z',
   send: 'M5 0h1v1h1v1h1v1h1v1H7v3H4V4H2V3h1V2h1V1h1zM0 6h2v2h7V6h2v4H0z',
   copy: 'M0 0h7v2h4v8H4V8H0zM1 1v6h3V2h2V1zM5 3v6h5V3z',
+  /** A page in panels, with someone speaking. Its dots are half as large, so the bubble can be seen. */
+  comic:
+    'M0 0h11v0.5h-11zM0 0.5h11v0.5h-11zM0 1h1v0.5h-1zM10 1h1v0.5h-1zM0 1.5h1v0.5h-1zM2.5 1.5h6.5v0.5h-6.5zM10 1.5h1v0.5h-1zM0 2h1v0.5h-1zM2 2h7.5v0.5h-7.5zM10 2h1v0.5h-1zM0 2.5h1v0.5h-1zM2 2.5h2v0.5h-2zM4.5 2.5h1v0.5h-1zM6 2.5h1v0.5h-1zM7.5 2.5h2v0.5h-2zM10 2.5h1v0.5h-1zM0 3h1v0.5h-1zM2 3h7.5v0.5h-7.5zM10 3h1v0.5h-1zM0 3.5h1v0.5h-1zM2.5 3.5h6.5v0.5h-6.5zM10 3.5h1v0.5h-1zM0 4h1v0.5h-1zM3.5 4h1.5v0.5h-1.5zM10 4h1v0.5h-1zM0 4.5h1v0.5h-1zM3.5 4.5h0.5v0.5h-0.5zM10 4.5h1v0.5h-1zM0 5h1v0.5h-1zM10 5h1v0.5h-1zM0 5.5h11v0.5h-11zM0 6h11v0.5h-11zM0 6.5h1v0.5h-1zM4 6.5h1v0.5h-1zM10 6.5h1v0.5h-1zM0 7h1v0.5h-1zM4 7h1v0.5h-1zM10 7h1v0.5h-1zM0 7.5h1v0.5h-1zM4 7.5h1v0.5h-1zM10 7.5h1v0.5h-1zM0 8h1v0.5h-1zM4 8h1v0.5h-1zM10 8h1v0.5h-1zM0 8.5h1v0.5h-1zM4 8.5h1v0.5h-1zM10 8.5h1v0.5h-1zM0 9h11v0.5h-11zM0 9.5h11v0.5h-11z',
   photo: 'M0 1h11v8H0zM1 2v5h1V6h1V5h1V4h1v1h1v1h1V5h1v1h1v1h1V2zM7 3h2v1H7z',
   file: 'M2 0h5v1h1v1h1v8H2zM3 1v8h5V3H6V1z',
 } as const;

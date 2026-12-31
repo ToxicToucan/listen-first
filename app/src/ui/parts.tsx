@@ -78,7 +78,7 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
         isDisabled && styles.off,
         style,
       ]}>
-      {icon && <Icon name={icon} color={front} />}
+      {icon && <Icon name={icon} color={front} size={isTall && !label ? 1.5 : 1} />}
       {label && (
         <Words kind="head" color={front} numberOfLines={1} style={styles.label}>
           {label}

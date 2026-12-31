@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { readCopied, takeFile, takesPictures, takeText } from '@/state/desk';
 
 import { Key, Words } from './parts';
-import { askForPhoto } from './pick';
+import { takePhoto } from './pick';
 import { useDesk } from './use-desk';
 import { gap, keyLook, useTheme } from './theme';
 
@@ -70,13 +70,18 @@ export function AddKeys() {
       <View style={styles.keys}>
         <PasteKey isAdding />
         {isPictures && (
-          <Key
-            label="Photo"
-            says="Add photos at the end"
-            icon="photo"
-            onPress={() => askForPhoto({ isAdding: true })}
-            style={styles.part}
-          />
+          <>
+            <Key
+              says="Add photos at the end"
+              icon="photo"
+              onPress={() => void takePhoto('library', { isAdding: true })}
+            />
+            <Key
+              says="Add a page with the camera"
+              icon="camera"
+              onPress={() => void takePhoto('camera', { isAdding: true })}
+            />
+          </>
         )}
       </View>
     </View>
@@ -88,5 +93,4 @@ const styles = StyleSheet.create({
   small: { height: 42, width: 104 },
   add: { gap: gap.sm },
   keys: { flexDirection: 'row', gap: gap.sm },
-  part: { flexGrow: 1, paddingHorizontal: 4 },
 });
