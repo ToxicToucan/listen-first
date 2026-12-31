@@ -10,7 +10,9 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **expo-speech**, copyright 650 Industries. MIT License. `app/patches` has our change.
 - **kokoro-coreml**, by Matt Mireles. Apache License 2.0. `app/pods/KokoroVoice.podspec` says which parts are used.
 - **PhononCore** 0.10.2, by Gradium, from [xn-ptts](https://github.com/gradium-ai/xn-ptts). MIT License or Apache License 2.0. It runs the Phonon voice. What it is made of is in [licenses/phonon-core.json](licenses/phonon-core.json), with every license.
-- **Short samples** made with Kokoro-82M and Phonon 31M, in `app/assets/voices/samples`.
+- **Pokka** 1.2.0, by bgub, from [bgub/pokka](https://github.com/bgub/pokka). Apache License 2.0. The folder `pokka` runs it. All that is built with it is in [licenses/pokka.json](licenses/pokka.json), under licenses such as MIT and Apache 2.0.
+- **Three French speakers for Pokka**, in `app/assets/voices/pokka`, made from speakers 4937, 928 and 296 of CML-TTS. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: only the features that Pokka takes of a voice are kept.
+- **Short samples** made with Kokoro-82M, Phonon 31M and Pokka Mini, in `app/assets/voices/samples`.
 - **CMU Pronouncing Dictionary**, copyright 1993-2015 Carnegie Mellon University. Its license is in [app/assets/voices/CMUDICT-LICENSE.txt](app/assets/voices/CMUDICT-LICENSE.txt). The first way to say each word is kept, in `words.txt`.
 - **g2p_en**, by Kyubyong Park and Jongseok Park. Apache License 2.0. Its small network guesses how names sound. Its numbers are stored in fewer bits, in `letters.bin`.
 - **The styles of six speakers of Kokoro-82M**, by hexgrad. Apache License 2.0. Stored in fewer bits.
@@ -19,6 +21,7 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 
 - **Kokoro-82M** 1.0, by hexgrad, converted to Core ML by Matt Mireles. Apache License 2.0.
 - **Phonon 31M** for English, by Gradium, with eight of its speakers. Apache License 2.0. Its larger sizes are not for commercial use, so they are not used.
+- **Pokka Mini**, by bgub. Apache License 2.0. Its speakers Clara, Arthur, Dean and June are from the CSTR VCTK Corpus (Christophe Veaux, Junichi Yamagishi, Kirsten MacDonald, University of Edinburgh), Oliver from Hi-Fi TTS (Evelina Bakhturina et al.), Walter from LibriSpeech (Vassil Panayotov et al., enhanced by Kyutai) and Sylvie from the SIWIS French Speech Synthesis Database (Honnet et al., Idiap), all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Stuart and Grace are CC0. The names are ours. Its French words come from ipa-dict (MIT). Its English words come from Misaki, which says Apache 2.0, but where Misaki has them from isn't clear, so look at that again before the app is sold.
 
 ## Downloaded on the PC by `pc/start.cmd`
 

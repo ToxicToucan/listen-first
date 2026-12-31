@@ -14,3 +14,5 @@ __pycache__/
 *.key
 *.mobileprovision
 .DS_Store
+/app/modules/pokka/ios/Pokka.xcframework/
+/pokka/target/

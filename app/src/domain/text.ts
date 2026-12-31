@@ -1,5 +1,6 @@
 /** Turns pasted text into paragraphs and lines, and works out how each word is said. */
 
+import { languageOf, type Language } from './language';
 import { sayWords } from './spoken';
 
 /** A word on the page. `say` is what the voice gets, which can be nothing or more than one word. */
@@ -10,6 +11,7 @@ export type Line = {
   para: string;
   text: string;
   words: Word[];
+  language: Language;
   isHead: boolean;
   /** Seconds of quiet after it. */
   rest: number;
@@ -89,7 +91,7 @@ export function sentencesOf(text: string): string[] {
     start = end;
   };
   for (const { index, 0: end } of text.matchAll(
-    /[.!?…]+["”’')\]]*(?:\[\d+\])*\s+(?=["“‘'([]*[\p{Lu}\p{N}])|[。！？]/gu,
+    /[.!?…]+(?:["”’')\]]|\s?»)*(?:\[\d+\])*\s+(?=(?:["“‘'([]|«\s?)*[\p{Lu}\p{N}])|[。！？]/gu,
   )) {
     const to = index + end.length;
     if (!short.test(text.slice(start, to).trimEnd())) push(to);
@@ -114,16 +116,21 @@ function shorter(sentence: string): string[] {
 /** Where words stand in a line. The only place that splits it, so a language without spaces can come later. */
 const placesOf = (text: string) => [...text.matchAll(/\S+/g)].map(({ index, 0: word }) => ({ index, word }));
 
-/** The words of a line. */
-export function wordsOf(text: string): Word[] {
+/** The words of a line. A French voice knows its own numbers and signs, so it gets them as they are written. */
+export function wordsOf(text: string, language: Language = 'en'): Word[] {
   const places = placesOf(text.replace(sources, (found) => ' '.repeat(found.length)));
-  const said = sayWords(places.map(({ word }) => spoken(word)));
-  // A dot that stood behind a source belongs to the word before it.
+  const signs = language === 'fr' ? frenchSign : englishSign;
+  const own = places.map(({ word }) => (signs.test(word) ? word : spoken(word)));
+  const said = language === 'fr' ? own : sayWords(own);
+  // A dot that stood behind a source belongs to the word before it. So does a mark that French puts a space before.
   places.forEach(({ word }, at) => {
-    if (at > 0 && /^[.!?]$/.test(word) && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += word;
+    if (at > 0 && /^[.!?;:…]+$/.test(word) && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += word;
   });
   return places.map(({ index, word }, at) => ({ from: index, to: index + word.length, say: said[at] }));
 }
+// These stand by themselves and are said.
+const englishSign = /^[=≈+&]$/;
+const frenchSign = /^[%€$£&+=°][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
 
@@ -163,19 +170,24 @@ const paragraphRest = 0.3;
 
 /** All lines of some paragraphs. `prefix` keeps the IDs of two sections apart. */
 export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
+  const usual = languageOf(paragraphs.map(({ text }) => text).join(' '));
   return paragraphs.flatMap(({ text, isHead }, number) => {
     const para = `${prefix}.${number}`;
     const sentences = sentencesOf(text);
     let end = 0;
-    return sentences.map((sentence, at) => ({
-      // The letter where it starts, and not its number, so another way to cut sentences moves nothing.
-      id: `${para}:${(end = text.indexOf(sentence, end) + sentence.length) - sentence.length}`,
-      para,
-      text: sentence,
-      words: wordsOf(sentence),
-      isHead,
-      rest: at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,
-    }));
+    return sentences.map((sentence, at) => {
+      const language = languageOf(sentence, usual);
+      return {
+        // The letter where it starts, and not its number, so another way to cut sentences moves nothing.
+        id: `${para}:${(end = text.indexOf(sentence, end) + sentence.length) - sentence.length}`,
+        para,
+        text: sentence,
+        words: wordsOf(sentence, language),
+        language,
+        isHead,
+        rest: at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,
+      };
+    });
   });
 }
 

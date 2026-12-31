@@ -7,23 +7,25 @@ import { StyleSheet, View } from 'react-native';
 import { dropPack, narrator, pickSpeaker, type Desk } from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
-import { firstSpeaker, speakers, type PackId } from '@/voice/on-phone/speakers';
+import { firstSpeaker, isFrench, speakers, type PackId } from '@/voice/on-phone/speakers';
 import { playSample, stopSample } from '@/voice/sample';
-import { groups, type SourceVoice } from '@/voice/source';
+import { groups, isFrenchGroup, type SourceVoice } from '@/voice/source';
 
 import { Box, Key, VoiceRow, Words } from './parts';
 import { gap, useTheme } from './theme';
 
-const packIds: PackId[] = ['kokoro', 'phonon'];
+const packIds: PackId[] = ['kokoro', 'phonon', 'pokka'];
 const packs: Record<PackId, { name: string; about: string }> = {
   kokoro: { name: 'Kokoro', about: 'Calm. The light follows each word exactly.' },
   phonon: { name: 'Phonon', about: 'Lively and quick. The light is a good guess.' },
+  pokka: { name: 'Pokka', about: 'Quick, and also speaks French. The light follows each word.' },
 };
 
 function usePacks(): Record<PackId, PackState> {
   const kokoro = useSyncExternalStore(onPacks, () => packState('kokoro'));
   const phonon = useSyncExternalStore(onPacks, () => packState('phonon'));
-  return { kokoro, phonon };
+  const pokka = useSyncExternalStore(onPacks, () => packState('pokka'));
+  return { kokoro, phonon, pokka };
 }
 
 /** Voices under the four headings that every list of them has. */
@@ -39,7 +41,7 @@ export function ByGroup<T extends SourceVoice>({ all, row }: { all: T[]; row: (o
             <View key={group}>
               <View style={[styles.group, { backgroundColor: theme.background, borderColor: theme.line }]}>
                 <Words kind="small" color={theme.onBackground} accessibilityRole="header">
-                  {group}
+                  {isFrenchGroup(group) ? `${group}, for what is in French` : group}
                 </Words>
               </View>
               {found.map(row)}
@@ -59,7 +61,7 @@ const progressOf = (state: PackState) =>
       ? 'Getting ready. Only needed once'
       : null;
 
-export function PhoneVoices({ desk: { voice } }: { desk: Desk }) {
+export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
   const theme = useTheme();
   const states = usePacks();
   useEffect(() => stopSample, []);
@@ -82,7 +84,9 @@ export function PhoneVoices({ desk: { voice } }: { desk: Desk }) {
                   ? name
                   : `${name}. ${progressOf(state) ?? `Tap to download ${megabytesOf(one.from)} MB`}`
               }
-              isOn={voice.from === one.from && voice.id === one.id}
+              isOn={
+                isFrench(one) ? isReady && french === one.id : voice.from === one.from && voice.id === one.id
+              }
               onPress={() => {
                 stopSample();
                 void pickSpeaker(one);

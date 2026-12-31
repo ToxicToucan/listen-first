@@ -28,10 +28,7 @@ export class Take {
         for await (const piece of source.say(text, voice, this.over.signal)) {
           if (this.over.signal.aborted) return;
           if ('words' in piece) {
-            for (const [start, , from] of piece.words) {
-              const word = wordAt(start);
-              if (this.times.at(-1)?.word !== word) this.times.push({ word, from });
-            }
+            this.time(piece.words.map(([start, , from]) => ({ word: wordAt(start), from })));
           } else {
             this.push(piece.sound);
             tell();
@@ -44,6 +41,17 @@ export class Take {
       this.problem = error;
     }
     if (!this.over.signal.aborted) tell();
+  }
+
+  /** A voice can guess at first and be exact a moment later, so a word that is known already moves. */
+  private time(found: { word: number; from: number }[]) {
+    found.forEach(({ word, from }, at) => {
+      // Words like "$3.50" are said in several, and the first of them counts.
+      if (found[at - 1]?.word === word) return;
+      const known = this.times.find((one) => one.word === word);
+      if (known) known.from = from;
+      else this.times.push({ word, from });
+    });
   }
 
   private push(sound: Uint8Array) {

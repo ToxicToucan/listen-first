@@ -1,4 +1,4 @@
-/** Connects to the voices in modules/kokoro and modules/phonon. Null before iOS 18, and where the app was built without them. */
+/** Connects to the voices in modules/kokoro, modules/phonon and modules/pokka. Null before iOS 18, and where the app was built without them. */
 
 import { requireOptionalNativeModule, type NativeModule } from 'expo';
 
@@ -20,9 +20,21 @@ declare class Phonon extends NativeModule {
   stop(): void;
   rest(): Promise<void>;
 }
+declare class Pokka extends NativeModule {
+  isSupported(): boolean;
+  /** Opens the voice, which is quick. It throws when a file is missing or broken. */
+  prepare(folder: string): Promise<void>;
+  /** Starts to say a text under a number of its own. `next` gives what was made since the last time, as in pieces.ts. */
+  start(id: number, folder: string, speaker: string, text: string): void;
+  next(id: number): Promise<Uint8Array>;
+  stop(id: number): void;
+  rest(): Promise<void>;
+}
 const kokoro = requireOptionalNativeModule<KokoroEngine>('KokoroEngine');
 const phonon = requireOptionalNativeModule<Phonon>('Phonon');
+const pokka = requireOptionalNativeModule<Pokka>('Pokka');
 export const engines = {
   kokoro: kokoro?.isSupported() ? kokoro : null,
   phonon: phonon?.isSupported() ? phonon : null,
+  pokka: pokka?.isSupported() ? pokka : null,
 };

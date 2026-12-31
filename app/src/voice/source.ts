@@ -14,9 +14,26 @@ export type VoiceSource = {
   prepare(voice: string): Promise<void>;
 };
 
-export const groups = ['British men', 'British women', 'American men', 'American women'] as const;
+export const groups = [
+  'British men',
+  'British women',
+  'American men',
+  'American women',
+  'French women',
+  'French men',
+] as const;
 export type Group = (typeof groups)[number];
 export type SourceVoice = { id: string; name: string; accent: string; family: string; group?: Group };
 
+/** Those that read French. The others read everything else. */
+export const isFrenchGroup = (group?: Group) => !!group?.startsWith('French');
+
 /** A line that this voice has no sounds for, such as Japanese. Another voice says only that line. */
 export class CantSay extends Error {}
+/** Says nothing itself, so each line goes to the iPhone's own voice. */
+export const nobody: VoiceSource = {
+  async *say() {
+    throw new CantSay();
+  },
+  prepare: () => Promise.resolve(),
+};

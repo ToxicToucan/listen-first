@@ -39,7 +39,18 @@ import { Narrator, skipLengths, type Choice } from '@/voice/narrator';
 import { kokoro } from '@/voice/on-phone/kokoro';
 import { getPack, packState, removePack } from '@/voice/on-phone/packs';
 import { phonon } from '@/voice/on-phone/phonon';
-import { firstSpeaker, speakerOf, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
+import { pokka } from '@/voice/on-phone/pokka';
+import {
+  firstFrench,
+  firstSpeaker,
+  isFrench,
+  speakerOf,
+  speakers,
+  type PackId,
+  type Speaker,
+} from '@/voice/on-phone/speakers';
+import { nobody } from '@/voice/source';
+import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
 export type OpenPage = { page: Page; reading: Reading };
@@ -59,6 +70,8 @@ export type Desk = {
   note: { text: string; undo?: () => void } | null;
   pasteMode: PasteMode;
   voice: { from: PackId | 'pc' | 'phone'; id: string };
+  /** The voice for what is written in French. */
+  french: string;
   textSize: number;
   /** Seconds of the two arrows. */
   skip: number;
@@ -86,6 +99,7 @@ let desk: Desk = {
   note: null,
   pasteMode: 'new',
   voice: { from: 'phone', id: '' },
+  french: firstFrench.id,
   textSize: 1,
   skip: skipLengths[0],
   isAwake: false,
@@ -142,6 +156,7 @@ async function begin() {
     recent,
     pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
+    french: saved.french ?? firstFrench.id,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -173,7 +188,7 @@ function read<T>(saved: string | undefined): T | null {
 
 let source: Pc | null = null;
 
-const onPhone = { kokoro, phonon };
+const onPhone = { kokoro, phonon, pokka };
 const sourceOf = (from: Desk['voice']['from']) =>
   from === 'phone' ? null : from === 'pc' ? source : onPhone[from];
 
@@ -189,11 +204,19 @@ function applyVoice() {
     // Another downloaded voice steps in, of the same group if there is one.
     const group =
       from === 'pc' ? desk.pc?.answer?.voices.find((one) => one.id === id)?.group : speakerOf(id)?.group;
-    const others = speakers.filter((one) => one.from !== from && isReady(one.from));
+    const others = speakers.filter((one) => !isFrench(one) && one.from !== from && isReady(one.from));
     const other = others.find((one) => one.group === group) ?? others[0];
     if (other) voices.push({ source: onPhone[other.from], voice: other.id });
   }
-  narrator.choose({ voices, phoneVoice: from === 'phone' ? id || null : null });
+  const reader = speakerOf(desk.french);
+  const french = reader && isReady(reader.from) ? { source: onPhone[reader.from], voice: reader.id } : null;
+  // With the iPhone's own voice for English, French lines can still have the better one.
+  if (french && voices.length === 0) voices.push({ source: nobody, voice: '' });
+  narrator.choose({ voices, phoneVoice: from === 'phone' ? id || null : null, french });
+  // What isn't used gives its memory back. One that steps in opens by itself.
+  for (const pack of Object.keys(onPhone) as PackId[])
+    if (pack !== from && !(french && pack === reader?.from))
+      void engines[pack]?.rest().catch(() => undefined);
 }
 
 /** Picks a voice on the iPhone. The first time it fetches it, and what reads now goes on until it is there. */
@@ -201,15 +224,23 @@ export async function pickSpeaker({ from, id }: Speaker = firstSpeaker): Promise
   waiting = id;
   if (packState(from).kind !== 'ready' && !(await getPack(from))) return;
   // Someone may have picked another one meanwhile.
-  if (waiting === id) pickVoice({ from, id });
-  else applyVoice();
+  if (waiting !== id) applyVoice();
+  else if (isFrench(speakerOf(id)!)) pickFrench(id);
+  else pickVoice({ from, id });
 }
 let waiting: string | null = null;
+
+function pickFrench(french: string) {
+  set({ french });
+  void library.setSetting('french', french);
+  applyVoice();
+  if (narrator.now.status !== 'playing') sayExample(frenchExample);
+}
 
 export function dropPack(pack: PackId) {
   removePack(pack);
   if (desk.voice.from !== pack) return applyVoice();
-  const other = speakers.find(({ from }) => packState(from).kind === 'ready');
+  const other = speakers.find((one) => !isFrench(one) && packState(one.from).kind === 'ready');
   pickVoice(other ? { from: other.from, id: other.id } : { from: 'phone', id: '' }, false);
 }
 
@@ -253,6 +284,9 @@ export function forgetPc() {
 }
 
 const example = 'The path behind the church ends at the bakery, and the back door opens at four.';
+const frenchExample =
+  'Le chemin derrière l’église mène à la boulangerie, et la porte du fond ouvre à quatre heures.';
+const sayExample = (text: string) => narrator.preview(linesOf([{ text, isHead: false }], 'example')[0]);
 
 export function pickVoice(voice: Desk['voice'], isHeard = true) {
   set({ voice });
@@ -263,7 +297,7 @@ export function pickVoice(voice: Desk['voice'], isHeard = true) {
     .catch(() => undefined);
   applyVoice();
   if (isHeard && narrator.now.status !== 'playing') {
-    narrator.preview(linesOf([{ text: example, isHead: false }], 'example')[0]);
+    sayExample(example);
   }
 }
 

@@ -1,6 +1,6 @@
 """Taps through the built app on a simulator: python3 scripts/tour.py "Alter Vox.app"
 
-It pastes, listens with the iPhone's voice, gets Kokoro and Phonon, listens with those, and opens PDFs and a photo.
+It pastes, listens with the iPhone's voice, gets Kokoro, Phonon and Pokka, listens with those, and opens PDFs and a photo.
 Screens go to `screens`. It needs idb, which .github/workflows/iphone.yml installs.
 """
 
@@ -176,6 +176,12 @@ story = (
 ) + "\n\nThe wind turned in the night, and the lamp went round. Nobody saw a ship, and nobody slept." * 25
 # Long, because a slow Mac needs half a minute for a few taps, and what has ended can't be paused.
 
+lesson = (
+    "La lampe de Gull Point\n\nPersonne n'appelle cela un phare. C'est la lampe, et Orla remonte son horloge chaque soir "
+    "depuis 31 ans. Le billet coûte 3,50 € et la visite commence à 14h30.\n\nElle compte les tours à voix haute, parce que "
+    "l'année où elle a cessé de compter, elle a oublié. Le vent se lève sur le port, et tout le monde rentre à la maison."
+)
+
 # A Mac that just started can take minutes for this.
 simctl("bootstatus", "-b", timeout=400)
 for _ in range(4):
@@ -299,6 +305,26 @@ def _():
     paste(story)
     said = listen(14, "phonon")
     assert any("Hugh" in one for one in said), "another voice stood in"
+
+
+@check("Gets Pokka")
+def _():
+    get_voice("Clara", "Pokka")
+
+
+@check("Reads with Pokka")
+def _():
+    paste(story)
+    said = listen(6, "pokka")
+    assert any("Clara" in one for one in said), "another voice stood in"
+
+
+@check("Reads French with a French voice")
+def _():
+    get_voice("Marcel", "Pokka")
+    paste(lesson)
+    said = listen(10, "french")
+    assert any("Marcel" in one for one in said), "another voice stood in"
 
 
 @check("Changes the colors")

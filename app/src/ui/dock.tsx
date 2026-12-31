@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { narrator, type Desk } from '@/state/desk';
+import { packFolder } from '@/voice/on-phone/packs';
 import { speakerOf } from '@/voice/on-phone/speakers';
 
 import { Listening, sleepWords } from './listening';
@@ -17,6 +18,12 @@ export function voiceName({ voice, pc }: Desk): string {
   if (voice.from === 'pc') return pc?.answer?.voices.find(({ id }) => id === voice.id)?.name ?? 'PC voice';
   return speakerOf(voice.id)?.name ?? 'iPhone';
 }
+
+/** Who says a line in French. */
+const frenchName = ({ french }: Desk) => {
+  const speaker = speakerOf(french);
+  return speaker && packFolder(speaker.from) ? speaker.name : 'iPhone';
+};
 
 const timeLeft = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
@@ -35,7 +42,9 @@ export function Dock({ insets, onOpen }: { insets: Edges; onOpen?: (isOpen: bool
   const theme = useTheme();
   const desk = useDesk();
   const { status, isWaiting, isStandIn, isSilent, speed } = useNarration();
-  const { length } = desk.lines;
+  const { lines } = desk;
+  const { length } = lines;
+  const isFrench = useNarrationPart(({ line }) => lines[line]?.language === 'fr');
   const [isOpen, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
   // Read through the narration, or the first answer would be kept.
@@ -54,7 +63,7 @@ export function Dock({ insets, onOpen }: { insets: Edges; onOpen?: (isOpen: bool
         : status === 'finished'
           ? 'That was all of it'
           : length > 0
-            ? `${share}% · ${left} · ${voiceName(desk)}`
+            ? `${share}% · ${left} · ${isFrench ? frenchName(desk) : voiceName(desk)}`
             : 'Nothing to read yet';
   return (
     <View
