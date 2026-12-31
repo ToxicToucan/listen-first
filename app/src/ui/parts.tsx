@@ -1,0 +1,195 @@
+/** The small parts that every page uses: words, keys, choices and boxes. */
+
+import type { ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextProps,
+  type ViewStyle,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { icons, type IconName } from './icons';
+import { fonts, gap, useTheme } from './theme';
+
+type Kind = 'body' | 'head' | 'title' | 'small';
+const sizes: Record<Kind, { fontFamily: string; fontSize: number; lineHeight: number }> = {
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
+  head: { fontFamily: fonts.head, fontSize: 16.5, lineHeight: 22 },
+  title: { fontFamily: fonts.head, fontSize: 22, lineHeight: 28 },
+};
+
+export function Words({ kind = 'body', color, style, ...rest }: TextProps & { kind?: Kind; color?: string }) {
+  const theme = useTheme();
+  return (
+    <Text
+      {...rest}
+      style={[sizes[kind], { color: color ?? (kind === 'title' ? theme.title : theme.text) }, style]}
+    />
+  );
+}
+
+export function Icon({ name, color, size = 1 }: { name: IconName; color: string; size?: number }) {
+  return (
+    <Svg width={22 * size} height={20 * size} viewBox="0 0 11 10">
+      <Path d={icons[name]} fill={color} fillRule="evenodd" />
+    </Svg>
+  );
+}
+
+type KeyProps = {
+  label?: string;
+  icon?: IconName;
+  /** What it does, for VoiceOver, when there are no words on it. */
+  says?: string;
+  onPress: () => void;
+  isMain?: boolean;
+  isOn?: boolean;
+  isDisabled?: boolean;
+  isTall?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** A raised key that goes down when it is pressed. */
+export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTall, style }: KeyProps) {
+  const theme = useTheme();
+  const [back, front] = isMain
+    ? [theme.accent, theme.onAccent]
+    : isOn
+      ? [theme.selected, theme.onSelected]
+      : [theme.key, theme.text];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={says ?? label}
+      accessibilityState={{ selected: isOn, disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.key,
+        { backgroundColor: back, borderColor: theme.edge, boxShadow: `2px 2px 0 ${theme.keyShadow}` },
+        isTall && styles.tall,
+        !label && styles.square,
+        pressed && styles.down,
+        isDisabled && styles.off,
+        style,
+      ]}>
+      {icon && <Icon name={icon} color={front} />}
+      {label && (
+        <Words kind="head" color={front} numberOfLines={1} style={styles.label}>
+          {label}
+        </Words>
+      )}
+    </Pressable>
+  );
+}
+
+/** A box with a bar on top that says what is in it. */
+export function Box({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.box, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+      <View style={[styles.boxBar, { backgroundColor: theme.header, borderColor: theme.line }]}>
+        <Words kind="head" accessibilityRole="header" style={styles.grow}>
+          {title}
+        </Words>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+type RowProps = {
+  onPress: () => void;
+  children: ReactNode;
+  says?: string;
+  isOn?: boolean;
+  /** A key of its own at the end, beside what is tapped. */
+  side?: ReactNode;
+};
+
+export function Row({ onPress, children, says, isOn, side }: RowProps) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.line, { borderColor: theme.line }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={says}
+        accessibilityState={{ selected: isOn }}
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.header }]}>
+        {children}
+      </Pressable>
+      {side}
+    </View>
+  );
+}
+
+/** A voice to pick. */
+export function VoiceRow({
+  name,
+  says,
+  isOn,
+  onPress,
+}: {
+  name: string;
+  says: string;
+  isOn: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Row onPress={onPress} isOn={isOn} says={`${name}, ${says}`}>
+      <View style={styles.grow}>
+        <Words>{name}</Words>
+        <Words kind="small" color={theme.muted}>
+          {says}
+        </Words>
+      </View>
+      {isOn && <Icon name="done" color={theme.done} />}
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  key: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderWidth: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  tall: { minHeight: 64 },
+  square: { width: 46, paddingHorizontal: 0 },
+  down: { transform: [{ translateX: 2 }, { translateY: 2 }], boxShadow: 'none' },
+  off: { opacity: 0.45 },
+  label: { flexShrink: 1 },
+  box: { borderWidth: 2 },
+  boxBar: {
+    minHeight: 42,
+    paddingHorizontal: gap.md,
+    paddingVertical: 4,
+    borderBottomWidth: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  line: { borderTopWidth: 1, marginTop: -1, flexDirection: 'row', alignItems: 'center', paddingRight: 1 },
+  row: {
+    flex: 1,
+    minHeight: 52,
+    paddingHorizontal: gap.md,
+    paddingVertical: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: gap.md,
+  },
+  grow: { flex: 1 },
+});

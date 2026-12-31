@@ -1,0 +1,15 @@
+Pod::Spec.new do |s|
+  s.name           = 'DocPages'
+  s.version        = '1.0.0'
+  s.summary        = 'Finds the words on the pages of a PDF or a photo'
+  s.license        = 'Private'
+  s.author         = 'Alter Vox'
+  s.homepage       = 'https://github.com/ToxicToucan'
+  s.platforms      = { :ios => '16.4' }
+  s.swift_version  = '5.9'
+  s.source         = { git: '' }
+  s.static_framework = true
+  s.dependency 'ExpoModulesCore'
+  s.source_files = '**/*.swift'
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+end

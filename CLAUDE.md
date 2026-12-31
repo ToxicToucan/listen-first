@@ -1,0 +1,21 @@
+# Alter Vox
+
+A listen-first reading app for the iPhone. `README.md` says what it does and where things are. The owner uses an iPhone Duo and a Windows PC.
+
+- What counts most: from a paste or a share to the first word in under a second, and a light that follows the voice exactly.
+- `cd app && npm run check` before a push. For the screens, `npm run web` with a real paste. A browser never counts as an iPhone test.
+- Never change `bundleIdentifier`, `slug` or `library.db`. Any of them starts an empty library.
+- Everything pushed is public. No secrets, no names, no documents of anyone.
+- Nothing that costs money, needs an account or publishes the app without the owner's yes.
+
+## Decisions
+
+- A voice is a `VoiceSource` (`app/src/voice/source.ts`): it gives sound and word times in pieces. Kokoro on the phone is the default, the PC is an extra, and a paid voice can be another. Its key must never be in the app.
+- `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
+- No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
+- No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.
+- Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
+- A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
+- A paste starts new, or adds a section when that is picked. What was open waits in Recent.
+- React Compiler is on: a function that reads `desk` while a page is drawn has to get it as an argument, or its first answer is kept.
+- Looks: the colors in `ui/theme.ts`, square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.

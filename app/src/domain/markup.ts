@@ -1,0 +1,150 @@
+/** Finds the text in a web page, a Word file and a book. */
+
+import { strFromU8, unzipSync } from 'fflate';
+import { parseDocument } from 'htmlparser2';
+import { isTag, isText, type ChildNode, type Document, type Element } from 'domhandler';
+
+import type { Paragraph } from './text';
+
+const skipped = new Set(
+  'script style noscript template svg math nav footer aside form button select iframe figure sup head'.split(
+    ' ',
+  ),
+);
+const blocks = new Set(
+  'p div li h1 h2 h3 h4 h5 h6 blockquote pre section article main header td th dt dd br hr tr table ul ol figcaption'.split(
+    ' ',
+  ),
+);
+const unwanted =
+  /\b(comments?|share|social|related|sidebar|promo|newsletter|subscribe|cookie|advert|breadcrumbs?|navbox|reflist|mw-editsection|toc|infobox|hatnote)\b/i;
+
+const tidy = (text: string) => text.replace(/[\s\u00a0]+/g, ' ').trim();
+
+function isSkipped(tag: Element): boolean {
+  if (skipped.has(tag.name)) return true;
+  if ('hidden' in tag.attribs || tag.attribs['aria-hidden'] === 'true') return true;
+  if (['body', 'html', 'article', 'main'].includes(tag.name)) return false;
+  return unwanted.test(`${tag.attribs.class ?? ''} ${tag.attribs.id ?? ''}`.replace(/_/g, ' '));
+}
+
+/** Everything that is said in a part of a page, cut where the page starts a new block. */
+export function paragraphsIn(node: Document | Element): Paragraph[] {
+  const found: Paragraph[] = [];
+  let text = '';
+  const flush = (isHead = false) => {
+    const said = tidy(text);
+    if (/[\p{L}\p{N}]/u.test(said)) found.push({ text: said, isHead });
+    text = '';
+  };
+  const walk = (children: ChildNode[]) => {
+    for (const child of children) {
+      if (isText(child)) text += child.data;
+      if (!isTag(child) || isSkipped(child)) continue;
+      const isBlock = blocks.has(child.name);
+      if (isBlock) flush();
+      if (child.name === 'li') text = '• ';
+      walk(child.children);
+      if (isBlock) flush(/^h[1-6]$/.test(child.name));
+    }
+  };
+  walk(node.children);
+  flush();
+  return found;
+}
+
+function* tagsIn(node: Document | Element): Generator<Element> {
+  for (const child of node.children) {
+    if (!isTag(child)) continue;
+    yield child;
+    yield* tagsIn(child);
+  }
+}
+
+const find = (node: Document | Element, name: string) => {
+  for (const tag of tagsIn(node)) if (tag.name === name) return tag;
+  return null;
+};
+
+const wordsIn = (tag: Element): string =>
+  tidy(tag.children.map((one) => (isText(one) ? one.data : isTag(one) ? wordsIn(one) : '')).join(''));
+
+/** The article of a web page: the part that holds most of its paragraphs. */
+export function articleIn(html: string): { title: string; paragraphs: Paragraph[] } {
+  const page = parseDocument(html);
+  const scores = new Map<Element, number>();
+  for (const tag of tagsIn(page)) {
+    if (tag.name !== 'p') continue;
+    const { length } = wordsIn(tag);
+    if (length < 40) continue;
+    let parent = tag.parent;
+    // The part right around a paragraph gets all of it, and those further out less and less.
+    for (let share = 1; parent && isTag(parent) && share > 0.1; share *= 0.6) {
+      if (isSkipped(parent)) break;
+      scores.set(parent, (scores.get(parent) ?? 0) + length * share);
+      parent = parent.parent;
+    }
+  }
+  const best = [...scores].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const paragraphs = paragraphsIn(best ?? find(page, 'body') ?? page);
+  let title = '';
+  for (const tag of tagsIn(page)) {
+    if (tag.name === 'meta' && tag.attribs.property === 'og:title') title ||= tidy(tag.attribs.content ?? '');
+  }
+  const heading = find(page, 'h1');
+  const named = find(page, 'title');
+  title ||= (heading && wordsIn(heading)) || (named ? wordsIn(named) : '');
+  // The title is heard first, once.
+  if (title && !paragraphs.slice(0, 2).some(({ text }) => text === title))
+    paragraphs.unshift({ text: title, isHead: true });
+  return { title, paragraphs };
+}
+
+/** The text of a Word file. Its headings are named by their style. */
+export function wordFileIn(file: Uint8Array): Paragraph[] {
+  const inside = unzipSync(file, { filter: ({ name }) => name === 'word/document.xml' })['word/document.xml'];
+  if (!inside) throw new Error('no text');
+  const found: Paragraph[] = [];
+  for (const tag of tagsIn(parseDocument(strFromU8(inside), { xmlMode: true }))) {
+    if (tag.name !== 'w:p') continue;
+    let text = '';
+    let isHead = false;
+    let isItem = false;
+    for (const part of tagsIn(tag)) {
+      if (part.name === 'w:t') text += part.children.map((one) => (isText(one) ? one.data : '')).join('');
+      else if (part.name === 'w:tab' || part.name === 'w:br') text += ' ';
+      else if (part.name === 'w:pStyle') isHead = /^(heading|title)/i.test(part.attribs['w:val'] ?? '');
+      else if (part.name === 'w:numPr') isItem = true;
+    }
+    if (tidy(text)) found.push({ text: (isItem && !isHead ? '• ' : '') + tidy(text), isHead });
+  }
+  return found;
+}
+
+/** The chapters of a book in EPUB, in the order it lists them. */
+export function bookIn(file: Uint8Array): { title: string; chapters: Paragraph[][] } {
+  const files = unzipSync(file, { filter: ({ name }) => /\.(x?html?|opf|xml)$/i.test(name) });
+  const read = (name: string, xmlMode = true) => {
+    const found = files[name] ?? files[decodeURIComponent(name)];
+    return found ? parseDocument(strFromU8(found), { xmlMode }) : null;
+  };
+  const container = read('META-INF/container.xml');
+  const path = container && find(container, 'rootfile')?.attribs['full-path'];
+  const list = path && read(path);
+  if (!path || !list) throw new Error('no text');
+  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+  const places = new Map<string, string>();
+  const order: string[] = [];
+  let title = '';
+  for (const tag of tagsIn(list)) {
+    if (tag.name === 'item') places.set(tag.attribs.id, folder + tag.attribs.href);
+    if (tag.name === 'itemref' && tag.attribs.linear !== 'no') order.push(tag.attribs.idref);
+    if (tag.name === 'dc:title') title ||= wordsIn(tag);
+  }
+  const chapters = order.flatMap((id) => {
+    const page = places.get(id) && read(places.get(id)!, false);
+    const paragraphs = page ? paragraphsIn(find(page, 'body') ?? page) : [];
+    return paragraphs.length > 0 ? [paragraphs] : [];
+  });
+  return { title, chapters };
+}

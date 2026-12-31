@@ -1,0 +1,57 @@
+/** Around every page: fonts, the way pages open, and looking for what other apps shared. */
+
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
+import { useFonts } from 'expo-font';
+import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import { lookForPc, lookForShared, onWanted, start, takeWanted } from '@/state/desk';
+import { useDesk } from '@/ui/use-desk';
+import { useTheme } from '@/ui/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function Layout() {
+  const theme = useTheme();
+  const { isReady } = useDesk();
+  const [hasFonts, fontError] = useFonts({
+    DepartureMono: require('../../assets/fonts/DepartureMono-Regular.otf'),
+    PlexMono: IBMPlexMono_400Regular,
+  });
+  const isShown = isReady && (hasFonts || !!fontError);
+
+  useEffect(() => {
+    void start().then(lookForShared);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void lookForShared();
+      void lookForPc();
+    });
+    return () => listener.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!isShown) return;
+    void SplashScreen.hideAsync();
+    const go = () => {
+      const page = takeWanted();
+      // Going to a page that is open already leaves it there.
+      if (page) router.navigate(page);
+    };
+    go();
+    return onWanted(go);
+  }, [isShown]);
+
+  if (!isShown) return null;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.background },
+        statusBarStyle: theme.isDark ? 'light' : 'dark',
+      }}
+    />
+  );
+}

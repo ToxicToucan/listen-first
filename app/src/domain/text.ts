@@ -1,0 +1,184 @@
+/** Turns pasted text into paragraphs and lines, and works out how each word is said. */
+
+/** A word on the page. `say` is what the voice gets, which can be nothing or more than one word. */
+export type Word = { from: number; to: number; say: string };
+/** What is said in one go, usually a sentence. `para` tells which lines stand together. */
+export type Line = {
+  id: string;
+  para: string;
+  text: string;
+  words: Word[];
+  isHead: boolean;
+  /** Seconds of quiet after it. */
+  rest: number;
+};
+export type Paragraph = { text: string; isHead: boolean };
+
+const bullet = /^\s*(?:[-*•‣◦▪]|\d{1,3}[.)])\s+/;
+/** Two letters that belong together after a line break cut the word. */
+const cutWord = /(\p{Ll})[-‐]$/u;
+
+/**
+ * Paragraphs of a pasted text. Text from an email or a PDF often breaks every line at one width, and a
+ * voice would stop at each of them, so those lines are put back together.
+ */
+export function paragraphsOf(pasted: string): Paragraph[] {
+  const lines = pasted
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u00ad\u200b\ufeff]/g, '')
+    .replace(/[\u00a0\t]/g, ' ')
+    .split('\n')
+    .map((line) => line.trimEnd());
+  const full = lines.filter((line) => line.length > 0);
+  const longest = full.reduce((most, { length }) => Math.max(most, length), 0);
+  const long = full.filter(({ length }) => length > longest * 0.7).length;
+  const isWrapped = full.length > 2 && longest >= 40 && longest <= 110 && long >= full.length * 0.4;
+
+  const found: Paragraph[] = [];
+  let last = '';
+  for (const line of lines) {
+    const head = /^\s{0,3}#{1,6}\s+(.*?)\s*#*$/.exec(line);
+    if (!line.trim() || /^\s*(?:[-*_=]\s*){3,}$/.test(line) || /^\s*```/.test(line)) {
+      last = '';
+      continue;
+    }
+    if (head) {
+      found.push({ text: plain(head[1]), isHead: true });
+      last = '';
+      continue;
+    }
+    const goesOn = isWrapped && last.length > longest * 0.6 && !bullet.test(line);
+    const before = found.at(-1);
+    if (goesOn && before) before.text = join(before.text, plain(line.trim()));
+    else found.push({ text: plain(line.replace(/^\s*>+\s?/, '').trim()), isHead: false });
+    last = line;
+  }
+  return found.filter(({ text }) => /[\p{L}\p{N}]/u.test(text));
+}
+
+/** Two halves of a paragraph. A word that was cut at the end of a line becomes whole again. */
+export const join = (before: string, after: string): string =>
+  cutWord.test(before) && /^\p{Ll}/u.test(after) ? before.slice(0, -1) + after : `${before} ${after}`;
+
+/** Leaves out the signs of Markdown. */
+const plain = (text: string) =>
+  text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\((?:https?:|mailto:|\/|#)[^)]*\)/g, '$1')
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w*])[*_](?=\S)(.+?)(?<=\S)[*_](?![\w*])/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^- \[[ x]\]\s*/i, '• ')
+    .replace(/^[-*]\s+/, '• ');
+
+/** A dot after one of these doesn't end a sentence. */
+const short =
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
+/** A line that is longer than this is cut at a comma, so a jump back never goes far. */
+const longest = 320;
+
+/** The sentences of a paragraph, with every letter kept. */
+export function sentencesOf(text: string): string[] {
+  const found: string[] = [];
+  let start = 0;
+  const push = (end: number) => {
+    const sentence = text.slice(start, end);
+    if (sentence.trim()) found.push(...shorter(sentence.trim()));
+    start = end;
+  };
+  for (const { index, 0: end } of text.matchAll(
+    /[.!?…]+["”’')\]]*(?:\[\d+\])*\s+(?=["“‘'([]*[\p{Lu}\p{N}])|[。！？]/gu,
+  )) {
+    const to = index + end.length;
+    if (!short.test(text.slice(start, to).trimEnd())) push(to);
+  }
+  push(text.length);
+  return found;
+}
+
+function shorter(sentence: string): string[] {
+  if (sentence.length <= longest) return [sentence];
+  const middle = sentence.length / 2;
+  // The pause nearest to the middle, or else any space there.
+  const near = (pattern: RegExp) =>
+    [...sentence.matchAll(pattern)]
+      .map(({ index, 0: found }) => index + found.length)
+      .filter((at) => at > 40 && at < sentence.length - 40)
+      .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
+  const at = near(/[;:,—–]\s+/g) ?? near(/\s+/g) ?? Math.round(middle);
+  return [...shorter(sentence.slice(0, at).trim()), ...shorter(sentence.slice(at).trim())];
+}
+
+/** The words of a line. */
+export function wordsOf(text: string): Word[] {
+  return [...text.matchAll(/\S+/g)].map(({ index, 0: word }) => ({
+    from: index,
+    to: index + word.length,
+    say: spoken(word),
+  }));
+}
+
+/** An address is read as its site, and marks that are only for the eye are left out. */
+function spoken(word: string): string {
+  const link = /^[(<["“]*(?:https?:\/\/|www\.)([^\s/?#)>\]]+)[^\s]*?([.,;:!?)]*)$/i.exec(word);
+  if (link) return `link to ${link[1].replace(/^www\./, '')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
+  const said = word
+    // Numbers of footnotes and sources.
+    .replace(/\[(?:\d{1,3}|[a-z]|note \d+)\]/g, '')
+    .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
+    .replace(/[*_`#|<>~^•‣◦▪●■□→←↑↓✓✔]+/g, '')
+    .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
+  if (/^[-–—]+$/.test(said)) return '—';
+  return /[\p{L}\p{N}]/u.test(said) ? said : '';
+}
+
+/** What the voice gets for a line, and the word that each place in it belongs to. */
+export function speechOf(words: Word[], first = 0): { text: string; wordAt: (place: number) => number } {
+  const starts: { at: number; word: number }[] = [];
+  let text = '';
+  words.forEach(({ say }, word) => {
+    if (!say || word < first) return;
+    // A dash by itself can't start a line.
+    if (!text && say === '—') return;
+    if (text) text += ' ';
+    starts.push({ at: text.length, word });
+    text += say;
+  });
+  return {
+    text,
+    wordAt: (place) => starts.findLast(({ at }) => at <= place)?.word ?? starts[0]?.word ?? first,
+  };
+}
+
+const headRest = 0.45;
+const paragraphRest = 0.3;
+
+/** All lines of some paragraphs. `prefix` keeps the IDs of two sections apart. */
+export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
+  return paragraphs.flatMap(({ text, isHead }, number) => {
+    const para = `${prefix}.${number}`;
+    const sentences = sentencesOf(text);
+    return sentences.map((sentence, at) => ({
+      id: `${para}.${at}`,
+      para,
+      text: sentence,
+      words: wordsOf(sentence),
+      isHead,
+      rest: at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,
+    }));
+  });
+}
+
+const longestTitle = 60;
+
+/** A name for a text: its heading, or how it begins. */
+export function titleOf(paragraphs: Paragraph[]): string {
+  const first = paragraphs[0];
+  if (!first) return 'Untitled';
+  const whole = first.isHead || first.text.length <= longestTitle ? first.text : sentencesOf(first.text)[0];
+  if (whole.length <= longestTitle) return whole.replace(/[.,;:]$/, '');
+  return `${whole.slice(0, longestTitle).replace(/\s+\S*$/, '')}…`;
+}
+
+/** About how long it takes to hear, in minutes. */
+export const minutesOf = (letters: number): number => Math.max(1, Math.round(letters / 15 / 60));

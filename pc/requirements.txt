@@ -1,0 +1,8 @@
+# What the voices need. start.cmd installs it into a folder of its own, .venv.
+kokoro==0.9.4
+misaki[en]==0.9.4
+pocket-tts==4.0.1
+transformers==5.27.1
+numpy==2.6.0
+segno==1.6.6
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

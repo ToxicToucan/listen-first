@@ -1,0 +1,237 @@
+"""Taps through the built app on a simulator: python3 scripts/tour.py "Alter Vox.app"
+
+It pastes, listens with the iPhone's voice, gets Kokoro, listens with that, and opens a PDF and a photo.
+Screens go to `screens`. It needs idb, which .github/workflows/iphone.yml installs.
+"""
+
+import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+app = Path(sys.argv[1])
+model = os.environ.get("TOUR_DEVICE") or "iPhone Duo"
+samples = Path(__file__).parent / "samples"
+out = Path("screens")
+out.mkdir(exist_ok=True)
+info = plistlib.loads((app / "Info.plist").read_bytes())
+bundle = info["CFBundleIdentifier"]
+failures = []
+
+
+def run(*command, timeout=60, text=None):
+    try:
+        done = subprocess.run([*map(str, command)], capture_output=True, text=True, timeout=timeout, input=text)
+    except subprocess.TimeoutExpired:
+        print("timed out:", *command[:5])
+        return ""
+    if done.returncode:
+        print("failed:", *command[:5], done.stderr[-400:].strip(), flush=True)
+    return done.stdout
+
+
+phones = [d for group in json.loads(run("xcrun", "simctl", "list", "devices", "available", "-j"))["devices"].values() for d in group]
+udid = ([d for d in phones if d["name"] == model] or [d for d in phones if d["name"].startswith("iPhone")])[-1]["udid"]
+
+
+def simctl(action, *rest, **options):
+    return run("xcrun", "simctl", action, udid, *rest, **options)
+
+
+def ui(*command):
+    return run("idb", "ui", *command, "--udid", udid)
+
+
+def elements():
+    said = ui("describe-all")
+    try:
+        return [(e["AXLabel"], e["frame"]) for e in json.loads(said[said.index("[") :]) if e.get("AXLabel")]
+    except ValueError:
+        return []
+
+
+def find(label):
+    on = elements()
+    for matches in (str.__eq__, str.startswith, str.__contains__):
+        if hits := [frame for name, frame in on if matches(name, label)]:
+            return hits[-1]
+    return None
+
+
+def expect(label, seconds=15):
+    end = time.time() + seconds
+    while True:
+        if frame := find(label):
+            return frame
+        if time.time() > end:
+            raise AssertionError(f"“{label}” never showed. On screen: {[name[:60] for name, _ in elements()][:40]}")
+        time.sleep(0.4)
+
+
+def tap(label, seconds=15):
+    frame = expect(label, seconds)
+    ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+    time.sleep(1)
+
+
+def shot(name):
+    done = subprocess.run(["xcrun", "simctl", "io", udid, "screenshot", str(out / f"{name}.png")], capture_output=True, text=True)
+    # iPhone Duo has two screens, and simctl wants to be told which one.
+    for display in sorted(set(re.findall(r"--display=\d+", done.stderr + done.stdout))) if done.returncode else []:
+        run("xcrun", "simctl", "io", udid, "screenshot", display, out / f"{name}-{display[-1]}.png")
+
+
+def check(name):
+    def wrap(go):
+        began = time.time()
+        try:
+            go()
+            print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
+        except Exception as error:
+            failures.append(name)
+            print(f"::error title={name}::{error}", flush=True)
+            traceback.print_exc()
+            shot(f"failed-{len(failures)}")
+
+    return wrap
+
+
+def listen(seconds, name):
+    """Waits for the first word, then watches the light and keeps a few screens."""
+    began = time.time()
+    expect("Pause", 20)
+    while find("Getting the voice"):
+        assert time.time() - began < 60, "the voice never came"
+        time.sleep(0.1)
+    print(f"{name}: first word after about {time.time() - began:.1f} s", flush=True)
+    for number in range(seconds):
+        shot(f"{name}-{number}")
+        time.sleep(0.6)
+    said = [label for label, _ in elements() if "%" in label or "answer" in label or "No voice" in label]
+    print(f"{name}: {said}", flush=True)
+    return said
+
+
+def paste(text):
+    simctl("pbcopy", text=text)
+    tap("Paste and read")
+    time.sleep(1)
+    if find("Allow Paste"):
+        tap("Allow Paste")
+
+
+def share(file, name):
+    """Leaves a file where the share sheet puts it, and comes back to the app."""
+    home = Path(simctl("get_app_container", bundle, "data").strip())
+    parcel = home / "Library/Caches/shared" / f"tour-{int(time.time())}"
+    parcel.mkdir(parents=True)
+    shutil.copy(file, parcel / file.name)
+    (parcel / "item.json").write_text(json.dumps({"files": [{"file": file.name, "name": name}], "at": time.time()}))
+    simctl("terminate", bundle)
+    simctl("launch", bundle)
+
+
+story = (
+    "The last lamp on Gull Point\n\nNobody at Gull Point calls it a lighthouse. It is the lamp, and Orla Finch has "
+    "wound its clockwork every evening for 31 years.\n\nThe crank takes two hundred turns. She counts them out loud, "
+    "because the year she stopped counting was the year she forgot."
+)
+
+simctl("bootstatus", "-b", timeout=300)
+simctl("install", app, timeout=120)
+simctl("launch", bundle)
+
+
+@check("Opens")
+def _():
+    expect("Paste and read", 60)
+    shot("home")
+
+
+@check("Pastes and reads with the iPhone's voice")
+def _():
+    paste(story)
+    listen(3, "iphone-voice")
+    tap("Pause")
+    tap("Back")
+
+
+@check("Gets Kokoro")
+def _():
+    tap("Voice:")
+    tap("Download")
+    began = time.time()
+    while not find("Remove these voices"):
+        assert time.time() - began < 420, f"still: {[name[:80] for name, _ in elements()][:20]}"
+        time.sleep(3)
+    print(f"Kokoro was there after {time.time() - began:.0f} s", flush=True)
+    shot("kokoro-there")
+    tap("Back")
+
+
+@check("Reads with Kokoro")
+def _():
+    paste(story)
+    said = listen(14, "kokoro")
+    assert any("Emma" in one for one in said), "another voice stood in"
+
+
+@check("Goes back five seconds and on")
+def _():
+    tap("Pause")
+    shot("paused")
+    tap("Back 5 seconds")
+    shot("paused-back")
+    tap("Play")
+    listen(1, "again")
+    tap("Pause")
+
+
+@check("Adds a section")
+def _():
+    tap("Back")
+    tap("Adds a section")
+    paste("A second paste comes here. It waits for its turn.")
+    expect("Added as section 2")
+    shot("section")
+    tap("Back")
+    tap("Starts new")
+
+
+@check("Reads a PDF at once")
+def _():
+    share(samples / "plain.pdf", "Plain page.pdf")
+    listen(3, "pdf")
+
+
+@check("Asks for the order of columns")
+def _():
+    share(samples / "columns.pdf", "Two columns.pdf")
+    expect("Column, not read", 30)
+    tap("Guess for me")
+    shot("columns")
+    tap("Listen")
+    listen(3, "columns-read")
+
+
+@check("Reads a photo")
+def _():
+    photo = Path("photo.png").absolute()
+    run("sips", "-s", "format", "png", "-Z", 2000, samples / "plain.pdf", "--out", photo)
+    share(photo, "Photo.png")
+    listen(3, "photo")
+
+
+crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))
+for crash in crashes[:2]:
+    print(crash.read_text()[:6000])
+if crashes:
+    failures.append("It closed by itself")
+print("Failed:", failures or "nothing")
+sys.exit(bool(failures))

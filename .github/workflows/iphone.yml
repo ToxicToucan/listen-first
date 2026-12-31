@@ -1,0 +1,97 @@
+name: iPhone
+
+# Macs are scarce, so nothing here runs on an ordinary push. Pick a task by hand, or add a label with its name:
+#   simulator   starts the app on a simulator, pastes, downloads Kokoro and listens. Screens are in the log.
+#   build-ipa   makes the app file without a signature. A sideloading tool signs it.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        options: [simulator, build-ipa]
+        default: simulator
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}-${{ inputs.task || github.event.label.name }}
+  cancel-in-progress: true
+env:
+  EXPO_NO_TELEMETRY: '1'
+  NODE_ENV: production
+defaults:
+  run:
+    working-directory: app
+jobs:
+  build:
+    if: contains(fromJSON('["simulator", "build-ipa"]'), inputs.task || github.event.label.name)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      TASK: ${{ inputs.task || github.event.label.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --include=dev --no-audit --no-fund
+      - name: Create the Xcode project
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('app.json'));c.expo.ios.buildNumber=process.env.BUILD_NUMBER;fs.writeFileSync('app.json',JSON.stringify(c,null,2))"
+          CI=1 npx expo prebuild --platform ios
+      - name: Build
+        run: |
+          set -o pipefail
+          cd ios
+          workspace=$(ls -d *.xcworkspace)
+          if [ "$TASK" = simulator ]; then
+            to=(-sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64)
+          else
+            to=(-sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='')
+          fi
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
+            -derivedDataPath build "${to[@]}" build | xcbeautify --renderer github-actions
+      - name: Check what was built
+        run: bash ../scripts/check-app.sh ios/build/Build/Products/Release-*/*.app
+      - name: Package it
+        if: env.TASK == 'build-ipa'
+        run: |
+          app=$(ls -d ios/build/Build/Products/Release-iphoneos/*.app)
+          mkdir Payload && cp -R "$app" Payload/
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+          ipa="AlterVox-$version-${{ github.run_number }}-unsigned.ipa"
+          zip -qry "$ipa" Payload
+          echo "::notice title=IPA::$ipa, $(du -h "$ipa" | cut -f1), sha256 $(shasum -a 256 "$ipa" | cut -d' ' -f1)"
+      - uses: actions/upload-artifact@v6
+        if: env.TASK == 'build-ipa'
+        with:
+          name: ipa
+          path: app/AlterVox-*.ipa
+          retention-days: 3
+      - name: Try it on a simulator
+        if: env.TASK == 'simulator'
+        timeout-minutes: 25
+        run: |
+          curl -fsSL --retry 3 -o idb.tar.gz https://github.com/facebook/idb/releases/download/v1.7.8/idb-companion.macos-arm64.tar.gz
+          echo '44369a2df0b62e3a1764de61bd09280999c7e9b27ea8f20bff1ea3a9db0302a2  idb.tar.gz' | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/idb" && tar -xzf idb.tar.gz -C "$RUNNER_TEMP/idb"
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet fb-idb==1.7.7
+          export PATH="$RUNNER_TEMP/venv/bin:$(dirname "$(find "$RUNNER_TEMP/idb" -name idb_companion -type f | head -1)"):$PATH"
+          python3 -u ../scripts/tour.py ios/build/Build/Products/Release-iphonesimulator/*.app
+      - name: Print small copies of the screens
+        if: always() && env.TASK == 'simulator'
+        run: |
+          for file in screens/*.png; do
+            [ -f "$file" ] || continue
+            sips -Z 900 -s format jpeg -s formatOptions 60 "$file" --out small.jpg >/dev/null
+            echo "screen-start $(basename "$file" .png)"
+            base64 -i small.jpg | fold -w 1000
+            echo "screen-end"
+          done

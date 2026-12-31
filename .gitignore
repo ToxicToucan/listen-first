@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+/app/ios/
+/app/android/
+*.ipa
+.venv/
+__pycache__/
+/pc/settings.json
+.env*
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.DS_Store

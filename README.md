@@ -1,0 +1,43 @@
+# Alter Vox
+
+An iPhone app that reads to you. Paste some text, a link or a document, or share it to the app, and it starts reading at once with the word it is at lit up.
+
+- **Paste and go.** One key reads what you copied: text, or the article behind a link. Each paste starts new, or adds the next section, like chapters.
+- **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them.
+- **Tap a word to go there.** Back and forward by five seconds, six speeds, and the keys on the lock screen.
+- **Voices.** Kokoro runs on the iPhone itself, without internet. A PC at home can lend it larger voices. The iPhone's own voices are always there.
+
+Early work. Nothing is in a store.
+
+## What is where
+
+| Folder | What |
+|---|---|
+| `app` | The iPhone app, in TypeScript with Expo. `app/modules` has the Swift. |
+| `pc` | The optional voices on a PC, in Python. |
+| `.github/workflows` | The checks, and the builds for the iPhone. |
+
+In `app/src`, each folder uses only the ones before it: `domain` (rules, no React), `files`, `voice`, `storage`, `state`, `ui`, `app` (the screens).
+
+## Trying it
+
+```
+cd app
+npm ci
+npm run check
+npm run web
+```
+
+`npm run web` is a preview in a browser. Kokoro on the iPhone, the share sheet and reading photos need the real app.
+
+## Voices from your PC
+
+1. Copy the folder `pc` to a Windows PC and double-click `start.cmd`. The first time it downloads several gigabytes.
+2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
+3. Allow private networks if Windows asks.
+
+What you read goes from the iPhone to that PC and nowhere else.
+
+## License
+
+[PolyForm Strict 1.0.0](LICENSE.md). [THIRD-PARTY.md](THIRD-PARTY.md) lists the work of others.

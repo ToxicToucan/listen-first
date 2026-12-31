@@ -1,0 +1,142 @@
+/** The first page: Paste in front, other ways in under it, and what was read lately. */
+
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Doc } from '@/domain/doc';
+import { openDoc, removeDoc, takeFile, type Desk } from '@/state/desk';
+import { Dock, voiceName } from '@/ui/dock';
+import { KokoroBox } from '@/ui/kokoro-box';
+import { Note } from '@/ui/note';
+import { Box, Icon, Key, Row, Words } from '@/ui/parts';
+import { PasteChoice, PasteKey } from '@/ui/paste';
+import { gap, useTheme } from '@/ui/theme';
+import { useDesk, useNarrationPart } from '@/ui/use-desk';
+
+async function pickFile() {
+  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+  const file = assets?.[0];
+  if (file) await takeFile(file.uri, file.name, file.mimeType);
+}
+
+async function takePhoto() {
+  const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+  // Without the camera, a photo that was taken before still works.
+  const { assets } = await (granted
+    ? ImagePicker.launchCameraAsync()
+    : ImagePicker.launchImageLibraryAsync());
+  const photo = assets?.[0];
+  if (photo) await takeFile(photo.uri, 'Photo.jpg', photo.mimeType ?? 'image/jpeg');
+}
+
+export default function Home() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const desk = useDesk();
+  // What is heard goes on here, so it can also be stopped here.
+  const isHeard = useNarrationPart(({ status }) => status === 'playing' || status === 'paused');
+  return (
+    <View style={styles.fill}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, 20) + 8,
+            paddingBottom: insets.bottom + 90,
+            paddingLeft: gap.lg + insets.left,
+            paddingRight: gap.lg + insets.right,
+          },
+        ]}>
+        <PasteKey isLarge />
+        <PasteChoice />
+        <View style={styles.keys}>
+          <Key
+            label="File"
+            says="Open a file"
+            icon="file"
+            onPress={() => void pickFile()}
+            style={styles.grow}
+          />
+          <Key label="Photo" icon="camera" onPress={() => void takePhoto()} style={styles.grow} />
+        </View>
+        <Voice desk={desk} />
+        <KokoroBox desk={desk} isOffer />
+        {desk.recent.length > 0 ? (
+          <Box title="Recent">
+            {desk.recent.map((doc) => (
+              <RecentRow key={doc.id} doc={doc} />
+            ))}
+          </Box>
+        ) : (
+          <Words color={theme.muted}>
+            Copy some text or a link anywhere, come back and tap Paste. It starts reading at once. You can
+            also share a page or a document to this app.
+          </Words>
+        )}
+      </ScrollView>
+      {isHeard && <Dock bottom={insets.bottom} />}
+      <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
+    </View>
+  );
+}
+
+function Voice({ desk }: { desk: Desk }) {
+  const theme = useTheme();
+  const isGone = desk.voice.from === 'pc' && (desk.pc?.state === 'gone' || desk.pc?.state === 'key');
+  const where =
+    desk.voice.from === 'phone'
+      ? 'The iPhone’s own voice'
+      : isGone
+        ? 'Your PC doesn’t answer. The iPhone reads until then'
+        : desk.voice.from === 'pc'
+          ? 'On your PC'
+          : 'On this iPhone';
+  return (
+    <Box title="Voice">
+      <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
+        <Icon name="speaker" color={theme.accent} />
+        <View style={styles.grow}>
+          <Words>{voiceName(desk)}</Words>
+          <Words kind="small" color={isGone ? theme.danger : theme.muted}>
+            {where}
+          </Words>
+        </View>
+      </Row>
+    </Box>
+  );
+}
+
+function RecentRow({ doc }: { doc: Doc }) {
+  const theme = useTheme();
+  const left = Math.max(1, Math.round(doc.minutes * (1 - doc.done)));
+  const said = doc.done >= 1 ? 'Heard to the end' : doc.done > 0 ? `${left} min left` : `${doc.minutes} min`;
+  return (
+    <Row
+      onPress={() => void openDoc(doc.id)}
+      says={`${doc.title}. ${said}`}
+      side={
+        <View style={styles.side}>
+          <Key icon="bin" says={`Delete ${doc.title}`} onPress={() => void removeDoc(doc)} />
+        </View>
+      }>
+      <Icon name={doc.kind === 'pages' ? 'file' : 'pad'} color={theme.muted} />
+      <View style={styles.grow}>
+        <Words numberOfLines={2}>{doc.title}</Words>
+        <Words kind="small" color={doc.done >= 1 ? theme.done : theme.muted}>
+          {said}
+        </Words>
+      </View>
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  grow: { flex: 1 },
+  side: { paddingRight: gap.md },
+  content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  keys: { flexDirection: 'row', gap: gap.sm },
+});

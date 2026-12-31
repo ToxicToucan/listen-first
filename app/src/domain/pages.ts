@@ -1,0 +1,278 @@
+/**
+ * Pages of a PDF or a photo: finds the columns, guesses their order, and turns the ones that were
+ * picked into lines to read. Every word keeps its place on the page, so the light can move there.
+ */
+
+import { join, sentencesOf, wordsOf, type Line } from './text';
+
+export type Box = { x: number; y: number; w: number; h: number };
+/** A row of words as it stands on the page. */
+export type Row = Box & { words: (Box & { text: string })[] };
+export type Page = { width: number; height: number; image: string; rows: Row[] };
+/** A column or another block of rows. `rows` are numbers into the page's rows. */
+export type Area = Box & { rows: number[] };
+/** What was found on a page and in which order it is read. What isn't in `order` is skipped. */
+export type Reading = { areas: Area[]; order: number[] };
+/** Where a word of a line stands. */
+export type Spot = Box & { page: number };
+export type PageLine = Line & { spots: Spot[] };
+
+const right = (box: Box) => box.x + box.w;
+const bottom = (box: Box) => box.y + box.h;
+const shared = (a: Box, b: Box) => Math.min(right(a), right(b)) - Math.max(a.x, b.x);
+
+function around(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return { x, y, w: Math.max(...boxes.map(right)) - x, h: Math.max(...boxes.map(bottom)) - y };
+}
+
+const middle = (numbers: number[]) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
+
+/**
+ * Cuts rows that run across a gap between columns. A PDF often gives the left and the right column of one
+ * height as a single row.
+ */
+export function splitRows(rows: Row[]): Row[] {
+  return rows.flatMap((row) => {
+    const parts: Row['words'][] = [];
+    for (const word of [...row.words].sort((a, b) => a.x - b.x)) {
+      const last = parts.at(-1)?.at(-1);
+      // No space between two words is wider than one and a half times their height.
+      if (last && word.x - right(last) < row.h * 1.5) parts.at(-1)!.push(word);
+      else parts.push([word]);
+    }
+    return parts.map((words) => ({ ...around(words), words }));
+  });
+}
+
+/** Puts rows that stand under each other into blocks. */
+export function areasOf(rows: Row[]): Area[] {
+  const areas: number[][] = [];
+  const order = rows
+    .map((_, number) => number)
+    .sort((a, b) => rows[a].y - rows[b].y || rows[a].x - rows[b].x);
+  for (const number of order) {
+    const row = rows[number];
+    const home = areas
+      .filter((area) => {
+        const last = rows[area.at(-1)!];
+        const gap = row.y - bottom(last);
+        const size = Math.max(row.h, last.h);
+        const all = around(area.map((one) => rows[one]));
+        const isSameSize = Math.min(row.h, last.h) / size > 0.62;
+        // Under it, about as large, and not much wider: a heading over two columns is a block of its own.
+        return (
+          gap < size * 1.3 &&
+          gap > -size * 0.6 &&
+          isSameSize &&
+          shared(row, all) > Math.min(row.w, all.w) * 0.5 &&
+          (row.w < all.w * 1.35 || area.length === 1)
+        );
+      })
+      .sort(
+        (a, b) =>
+          shared(row, around(b.map((one) => rows[one]))) - shared(row, around(a.map((one) => rows[one]))),
+      )[0];
+    if (home) home.push(number);
+    else areas.push([number]);
+  }
+  return joinParagraphs(areas.map((area) => ({ ...around(area.map((one) => rows[one])), rows: area })));
+}
+
+/** Paragraphs of one column belong together, so they need one tap and not ten. */
+function joinParagraphs(areas: Area[]): Area[] {
+  const left = [...areas].sort((a, b) => a.y - b.y);
+  for (let at = 0; at < left.length; at++) {
+    for (let other = at + 1; other < left.length; other++) {
+      const [above, below] = [left[at], left[other]];
+      const isAligned =
+        Math.abs(above.x - below.x) < 14 && Math.abs(right(above) - right(below)) < above.w * 0.35;
+      const gap = below.y - bottom(above);
+      const between = left.some(
+        (one) =>
+          one !== above && one !== below && shared(one, above) > 8 && one.y > above.y && one.y < below.y,
+      );
+      const rowHeight = above.h / above.rows.length;
+      if (!isAligned || between || gap > rowHeight * 2.4 || above.rows.length + below.rows.length < 3)
+        continue;
+      left[at] = { ...around([above, below]), rows: [...above.rows, ...below.rows] };
+      left.splice(other, 1);
+      other = at;
+    }
+  }
+  return left;
+}
+
+/** Small things at the very top and bottom, such as page numbers. */
+const isEdge = (area: Area, page: Page) =>
+  area.rows.length === 1 && (bottom(area) < page.height * 0.08 || area.y > page.height * 0.92);
+
+/** A column is read before another when it is above it, or to its left with nothing across both in between. */
+export function guessOrder(areas: Area[], page: Page): number[] {
+  const wanted = areas.map((_, number) => number).filter((number) => !isEdge(areas[number], page));
+  const isBefore = (one: number, two: number) => {
+    const [a, b] = [areas[one], areas[two]];
+    if (shared(a, b) > 8) return a.y < b.y;
+    const isCut = wanted.some((number) => {
+      const c = areas[number];
+      return (
+        number !== one && number !== two && shared(c, a) > 8 && shared(c, b) > 8 && c.y > b.y && c.y < a.y
+      );
+    });
+    return a.x < b.x && !isCut;
+  };
+  const found: number[] = [];
+  const left = [...wanted];
+  while (left.length > 0) {
+    const next = left.find((one) => !left.some((other) => other !== one && isBefore(other, one))) ?? left[0];
+    found.push(next);
+    left.splice(left.indexOf(next), 1);
+  }
+  return found;
+}
+
+export function readingOf(page: Page): Reading {
+  const areas = areasOf(page.rows);
+  return { areas, order: guessOrder(areas, page) };
+}
+
+/** True when nothing stands beside something else, so there is only one way to read it. */
+export function isPlain({ areas, order }: Reading): boolean {
+  const read = order.map((number) => areas[number]);
+  return !read.some((a, at) =>
+    read.some(
+      (b, other) =>
+        other > at && shared(a, b) <= 8 && Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y) > 0,
+    ),
+  );
+}
+
+type Piece = { text: string; words: { at: number; spot: Spot }[]; isHead: boolean; page: number };
+
+/** The paragraphs of a page in the order that was picked. */
+function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[] {
+  const usual = middle(page.rows.map((row) => row.h));
+  const pieces: Piece[] = [];
+  for (const area of order) {
+    let last: Row | null = null;
+    for (const row of areas[area].rows.map((one) => page.rows[one])) {
+      const before = pieces.at(-1);
+      const lastText = before?.text ?? '';
+      const isHead = row.h > usual * 1.25;
+      const width = areas[area].w;
+      // A new paragraph starts after a gap, after a short row, with an indent, or in another size.
+      const starts: boolean =
+        !last ||
+        row.y - bottom(last) > last.h * 0.75 ||
+        row.x - areas[area].x > row.h * 0.8 ||
+        Math.min(row.h, last.h) / Math.max(row.h, last.h) < 0.75 ||
+        (/[.!?:"”’)]$/.test(lastText) && last.w < width * 0.85);
+      // A sentence that isn't over goes on in the next column.
+      const goesOver = !last && !!before && !before.isHead && !isHead && !/[.!?:"”’)]$/.test(lastText);
+      if (before && (!starts || goesOver)) add(before, row, number);
+      else pieces.push(add({ text: '', words: [], isHead, page: number }, row, number));
+      last = row;
+    }
+  }
+  return pieces;
+}
+
+function add(piece: Piece, row: Row, page: number): Piece {
+  const text = row.words.map((word) => word.text).join(' ');
+  piece.text = piece.text ? join(piece.text, text) : text;
+  let at = piece.text.length - text.length;
+  for (const word of row.words) {
+    piece.words.push({ at, spot: { page, x: word.x, y: word.y, w: word.w, h: word.h } });
+    at += word.text.length + 1;
+  }
+  return piece;
+}
+
+/** All lines of some pages. A paragraph that goes on overleaf is read as one. `readings` says how to read each. */
+export function pageLines(pages: Page[], readings: (Reading | undefined)[], from = 0): PageLine[] {
+  const pieces: Piece[] = [];
+  pages.forEach((page, number) => {
+    const reading = readings[number];
+    if (!reading || number < from) return;
+    const found = piecesOf(page, reading, number);
+    const [first] = found;
+    const before = pieces.at(-1);
+    if (first && before && !before.isHead && !first.isHead && !/[.!?:"”’)]$/.test(before.text)) {
+      const text = join(before.text, first.text);
+      const shift = text.length - first.text.length;
+      before.words.push(...first.words.map(({ at, spot }) => ({ at: at + shift, spot })));
+      before.text = text;
+      found.shift();
+    }
+    pieces.push(...found);
+  });
+  const seen: Record<number, number> = {};
+  return pieces.flatMap((piece) => {
+    const number = (seen[piece.page] = (seen[piece.page] ?? -1) + 1);
+    return linesOfPiece(piece, `p${piece.page + 1}.${number}`);
+  });
+}
+
+function linesOfPiece({ text, words, isHead }: Piece, para: string): PageLine[] {
+  const sentences = sentencesOf(text);
+  let start = 0;
+  return sentences.map((sentence, at) => {
+    start = text.indexOf(sentence, start);
+    const from = start;
+    start += sentence.length;
+    const shown = wordsOf(sentence);
+    return {
+      id: `${para}.${at}`,
+      para,
+      text: sentence,
+      words: shown,
+      isHead,
+      rest: at < sentences.length - 1 ? 0 : isHead ? 0.45 : 0.3,
+      // The last one that starts before the end of the word. A word that was cut stands in two rows, and gets the first.
+      spots: shown.map(
+        (word) =>
+          (
+            words.find(
+              (one, next) =>
+                one.at >= from + word.from || (words[next + 1]?.at ?? Infinity) > from + word.from,
+            ) ?? words[0]
+          ).spot,
+      ),
+    };
+  });
+}
+
+/** Boxes for the light under a line: one for each row and page it runs over. */
+export function lightOf(spots: Spot[]): Spot[] {
+  const found: Spot[] = [];
+  for (const spot of spots) {
+    const last = found.at(-1);
+    const isSameRow =
+      last && last.page === spot.page && Math.abs(last.y - spot.y) < spot.h * 0.6 && spot.x >= last.x;
+    if (isSameRow) Object.assign(last, around([last, spot]));
+    else found.push({ ...spot });
+  }
+  return found;
+}
+
+/** The line and word that were touched, or null beside the text. */
+export function touched(
+  lines: PageLine[],
+  page: number,
+  x: number,
+  y: number,
+): { line: number; word: number } | null {
+  for (const [line, { spots }] of lines.entries()) {
+    const word = spots.findIndex(
+      (spot) =>
+        spot.page === page &&
+        x >= spot.x - 4 &&
+        x <= right(spot) + 4 &&
+        y >= spot.y - 3 &&
+        y <= bottom(spot) + 3,
+    );
+    if (word >= 0) return { line, word };
+  }
+  return null;
+}

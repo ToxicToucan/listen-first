@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "Alter Vox",
+    "slug": "altervox",
+    "scheme": "altervox",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#15151c",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.toxictoucan.altervox",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Finds your PC on the Wi-Fi at home, so its voices can read to you.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        },
+        "UIBackgroundModes": ["audio"],
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Document",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": [
+              "com.adobe.pdf",
+              "org.openxmlformats.wordprocessingml.document",
+              "org.idpf.epub-container",
+              "public.plain-text",
+              "net.daringfireball.markdown",
+              "public.html",
+              "public.image"
+            ]
+          }
+        ]
+      }
+    },
+    "web": {
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
+      "expo-sqlite",
+      "./plugins/with-share-in",
+      "./plugins/with-voice-engine",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Reads the words on a photo that you pick.",
+          "cameraPermission": "Takes a photo of a page, to read its words aloud.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#cbc3ae",
+          "dark": {
+            "backgroundColor": "#15151c"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": true
+    }
+  }
+}

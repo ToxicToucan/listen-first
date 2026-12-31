@@ -1,0 +1,149 @@
+/** What is being read: the text or the pages, with everything to press in one place. */
+
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { PageLine } from '@/domain/pages';
+import {
+  clearPicks,
+  finishPicking,
+  guessPicks,
+  narrator,
+  setTextSize,
+  startPicking,
+  textSizes,
+} from '@/state/desk';
+import { Dock } from '@/ui/dock';
+import { Note } from '@/ui/note';
+import { PagesView, PickView } from '@/ui/pages-view';
+import { Key, Words } from '@/ui/parts';
+import { PasteChoice, PasteKey } from '@/ui/paste';
+import { TextView } from '@/ui/text-view';
+import { gap, useTheme } from '@/ui/theme';
+import { useDesk } from '@/ui/use-desk';
+
+const zooms = [1, 1.4, 1.9, 2.6];
+
+export default function Read() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const { doc, picking, pages, lines, textSize } = useDesk();
+  const [isText, setText] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  // An open iPhone Duo has the page on the left and all keys on the right.
+  const isWide = width >= 700 && width > height;
+  const isPages = doc?.kind === 'pages';
+  const isPicking = isPages && picking !== null && !!pages[picking];
+
+  const resize = (by: number) => {
+    if (isPages && !isText) setZoom(Math.min(zooms.length - 1, Math.max(0, zoom + by)));
+    else setTextSize(Math.min(textSizes.length - 1, Math.max(0, textSize + by)));
+  };
+  const order = () => startPicking((lines as PageLine[])[narrator.now.line]?.spots[0]?.page ?? 0);
+
+  const title = (
+    <View style={styles.head}>
+      <Key
+        icon="back"
+        says="Back"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      />
+      <Words kind="title" accessibilityRole="header" numberOfLines={isWide ? 3 : 1} style={styles.grow}>
+        {doc?.title ?? 'Nothing open'}
+      </Words>
+      {!isWide && <PasteKey />}
+    </View>
+  );
+  const tools = isPicking ? (
+    <View style={styles.tools}>
+      <Words kind="small" color={theme.muted} style={styles.hint}>
+        {pages[picking].reading.order.length === 0
+          ? 'Tap the columns in the order you want to hear them.'
+          : 'What has no number is skipped.'}
+      </Words>
+      <View style={styles.keys}>
+        <Key label="Guess for me" onPress={guessPicks} style={styles.grow} />
+        <Key label="Clear" onPress={clearPicks} isDisabled={pages[picking].reading.order.length === 0} />
+      </View>
+      <Key
+        label="Listen"
+        icon="play"
+        isMain
+        onPress={finishPicking}
+        isDisabled={pages[picking].reading.order.length === 0}
+      />
+    </View>
+  ) : (
+    <View style={styles.keys}>
+      <Key label="A−" says="Smaller" onPress={() => resize(-1)} />
+      <Key label="A+" says="Larger" onPress={() => resize(1)} />
+      {isPages && <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} />}
+      {isPages && !isText && <Key label="Order" says="Pick the order of the columns" onPress={order} />}
+    </View>
+  );
+  const page = isPicking ? (
+    <PickView key={picking} number={picking} />
+  ) : isPages && !isText ? (
+    <PagesView zoom={zooms[zoom]} />
+  ) : (
+    <TextView key={doc?.id} />
+  );
+
+  if (isWide) {
+    return (
+      <View style={[styles.wide, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+        <View style={[styles.grow, { paddingTop: Math.max(insets.top, 8) }]}>{page}</View>
+        <View style={[styles.side, { borderColor: theme.line, paddingTop: Math.max(insets.top, 20) }]}>
+          <View style={styles.sideTop}>
+            {title}
+            {tools}
+          </View>
+          {!isPicking && (
+            <View style={styles.sidePaste}>
+              <PasteKey />
+              <PasteChoice />
+            </View>
+          )}
+          {!isPicking && <Dock bottom={insets.bottom} />}
+        </View>
+        <Note bottom={18} />
+      </View>
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.grow,
+        { paddingTop: Math.max(insets.top, 20), paddingLeft: insets.left, paddingRight: insets.right },
+      ]}>
+      <View style={styles.top}>
+        {title}
+        {!isPicking && tools}
+      </View>
+      <View style={styles.grow}>{page}</View>
+      {isPicking ? (
+        <View style={[styles.under, { paddingBottom: insets.bottom + 14 }]}>{tools}</View>
+      ) : (
+        <Dock bottom={insets.bottom} />
+      )}
+      <Note bottom={insets.bottom + 120} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  top: { paddingHorizontal: gap.lg, paddingBottom: gap.md, gap: gap.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
+  keys: { flexDirection: 'row', gap: gap.sm, flexWrap: 'wrap' },
+  tools: { gap: gap.md },
+  hint: { minHeight: 40 },
+  under: { paddingHorizontal: gap.lg, paddingTop: gap.md },
+  wide: { flex: 1, flexDirection: 'row' },
+  side: { width: 330, borderLeftWidth: 2 },
+  sideTop: { flex: 1, paddingHorizontal: 16, gap: gap.lg },
+  sidePaste: { paddingHorizontal: 16, paddingBottom: gap.lg, gap: gap.md },
+});

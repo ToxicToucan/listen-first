@@ -1,0 +1,2 @@
+# misaki asks for these, nothing here uses them, and they break with a new PyTorch.
+spacy-curated-transformers; sys_platform == 'never'
