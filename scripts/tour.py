@@ -95,6 +95,7 @@ def scroll_to(label):
 
 def get_voice(name, engine, group):
     """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
+    tap("Settings")
     tap("Voice:")
     expect(f"{group}, ")
     if not find(f"Hear {name}"):
@@ -397,6 +398,7 @@ def voice_file():
 @check("Adds a voice from a file")
 def _():
     share(voice_file(), "Test voice.safetensors")
+    tap("Settings")
     expect("Voice: Test voice", 60)
     tap("Voice:")
     scroll_to("Test voice, Pokka")
@@ -433,6 +435,8 @@ def _():
 
 @check("Switches the extras on")
 def _():
+    tap("Settings")
+    scroll_to("Extras:")
     tap("Extras:")
     for name in ("French", "Comics", "Say it like this", "Send to other apps"):
         scroll_to(f"{name} on")
@@ -469,12 +473,14 @@ def _():
 
 @check("Changes the colors")
 def _():
+    tap("Settings")
+    shot("settings")
     for name in ("Poster", "Beige"):
         tap("Colors:")
         tap(name)
         shot(f"colors-{name}")
         tap("Back")
-        shot(f"home-{name}")
+        shot(f"settings-{name}")
 
 
 crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))

@@ -8,13 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
 import { openDoc, removeDoc, takeFiles, tell, toggleNext, type Desk } from '@/state/desk';
-import { Dock, voiceName } from '@/ui/dock';
+import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteChoice, PasteKey } from '@/ui/paste';
-import { Swatch } from '@/ui/swatch';
-import { choiceName, gap, useTheme } from '@/ui/theme';
+import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
 
@@ -26,7 +25,9 @@ async function pickFile() {
 
 async function takePhoto(from: 'camera' | 'library') {
   if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    return tell('Alter Vox may not use the camera. You can change that in Settings, or pick a photo.');
+    return tell(
+      'Alter Vox may not use the camera. You can change that in the iPhone’s Settings, or pick a photo.',
+    );
   }
   const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync()
@@ -59,6 +60,12 @@ export default function Home() {
             paddingRight: gap.lg + insets.right,
           },
         ]}>
+        <View style={styles.head}>
+          <Words kind="title" accessibilityRole="header" numberOfLines={1} style={styles.grow}>
+            Alter Vox
+          </Words>
+          <Key label="Settings" icon="settings" onPress={() => router.push('/settings')} />
+        </View>
         <PasteKey isLarge />
         <PasteChoice />
         <View style={styles.keys}>
@@ -84,7 +91,6 @@ export default function Home() {
             style={styles.way}
           />
         </View>
-        <Choices desk={desk} />
         <French />
         <VoiceOffer />
         <UpNext desk={desk} />
@@ -108,46 +114,6 @@ export default function Home() {
       {isHeard && <Dock insets={insets} />}
       <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
     </View>
-  );
-}
-
-/** The voice and the colors, each with a page of its own. */
-function Choices({ desk }: { desk: Desk }) {
-  const theme = useTheme();
-  const isGone = desk.voice.from === 'pc' && (desk.pc?.state === 'gone' || desk.pc?.state === 'key');
-  const where =
-    desk.voice.from === 'phone'
-      ? 'The iPhone’s own voice'
-      : isGone
-        ? 'Your PC doesn’t answer. The iPhone reads until then'
-        : desk.voice.from === 'pc'
-          ? 'On your PC'
-          : 'On this iPhone';
-  return (
-    <Box title="Voice, colors and extras">
-      <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
-        <Icon name="speaker" color={theme.accent} />
-        <View style={styles.grow}>
-          <Words>{voiceName(desk)}</Words>
-          <Words kind="small" color={isGone ? theme.danger : theme.muted}>
-            {where}
-          </Words>
-        </View>
-      </Row>
-      <Row onPress={() => router.push('/colors')} says={`Colors: ${choiceName(desk.theme)}`}>
-        <Swatch theme={theme} />
-        <Words style={styles.grow}>{choiceName(desk.theme)}</Words>
-      </Row>
-      <Row onPress={() => router.push('/extras')} says="Extras: French, comics and more">
-        <Icon name="manage" color={theme.accent} />
-        <View style={styles.grow}>
-          <Words>Extras</Words>
-          <Words kind="small" color={theme.muted}>
-            French, comics and more
-          </Words>
-        </View>
-      </Row>
-    </Box>
   );
 }
 
@@ -234,5 +200,6 @@ const styles = StyleSheet.create({
   way: { flex: 1, paddingHorizontal: 2 },
   side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
   keys: { flexDirection: 'row', gap: gap.sm },
 });
