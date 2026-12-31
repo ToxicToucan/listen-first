@@ -1,46 +1,20 @@
 /** The first page: Paste in front, other ways in under it, and what was read lately. */
 
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFiles, tell, toggleNext, type Desk } from '@/state/desk';
+import { openDoc, removeDoc, toggleNext, type Desk } from '@/state/desk';
 import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
-import { PasteChoice, PasteKey } from '@/ui/paste';
+import { PasteKey } from '@/ui/paste';
+import { askForPhoto, pickFile } from '@/ui/pick';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
-
-async function pickFile() {
-  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true });
-  if (assets?.length)
-    await takeFiles(assets.map(({ uri, name, mimeType }) => ({ file: uri, name, type: mimeType })));
-}
-
-async function takePhoto(from: 'camera' | 'library') {
-  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    return tell(
-      'Alter Vox may not use the camera. You can change that in the iPhone’s Settings, or pick a photo.',
-    );
-  }
-  const { assets } = await (from === 'camera'
-    ? ImagePicker.launchCameraAsync()
-    : ImagePicker.launchImageLibraryAsync({
-        // Several pages come in the order they are tapped.
-        allowsMultipleSelection: true,
-        orderedSelection: true,
-      }));
-  if (assets?.length)
-    await takeFiles(
-      assets.map(({ uri, mimeType }) => ({ file: uri, name: 'Photo.jpg', type: mimeType ?? 'image/jpeg' })),
-    );
-}
 
 export default function Home() {
   const theme = useTheme();
@@ -67,27 +41,26 @@ export default function Home() {
           <Key label="Settings" icon="settings" onPress={() => router.push('/settings')} />
         </View>
         <PasteKey isLarge />
-        <PasteChoice />
         <View style={styles.keys}>
+          <Key
+            label="Photo"
+            says="Take or pick photos to read"
+            icon="photo"
+            onPress={() => askForPhoto({ kind: 'page' })}
+            style={styles.way}
+          />
+          <Key
+            label="Comic"
+            says="Take or pick the pages of a comic"
+            icon="covers"
+            onPress={() => askForPhoto({ kind: 'comic' })}
+            style={styles.way}
+          />
           <Key
             label="File"
             says="Open a file"
             icon="file"
             onPress={() => void pickFile()}
-            style={styles.way}
-          />
-          <Key
-            label="Photo"
-            says="Pick photos to read"
-            icon="photo"
-            onPress={() => void takePhoto('library')}
-            style={styles.way}
-          />
-          <Key
-            label="Camera"
-            says="Take a photo of a page"
-            icon="camera"
-            onPress={() => void takePhoto('camera')}
             style={styles.way}
           />
         </View>

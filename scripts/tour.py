@@ -171,9 +171,9 @@ def listen(seconds, name):
     return said
 
 
-def paste(text):
+def paste(text, key="Paste"):
     simctl("pbcopy", text=text)
-    tap("Paste")
+    tap(key)
     time.sleep(1)
     if find("Allow Paste"):
         tap("Allow Paste")
@@ -282,12 +282,12 @@ def _():
 
 @check("Adds a section")
 def _():
-    tap("Adds a section")
-    paste("A second paste comes here. It waits for its turn.")
+    paste("The first part is here.")
+    tap("Add to the end of this")
+    paste("A second paste comes here. It waits for its turn.", "Paste at the end of this")
     expect("Delete section 2")
     shot("section")
     tap("Back")
-    tap("Starts new")
 
 
 @check("Keeps a mark, and lets a paste wait")
@@ -299,8 +299,6 @@ def _():
     shot("find")
     tap("Back")
     tap("Back")
-    tap("Waits until this is over")
-    tap("Starts new")
 
 
 @check("Reads a PDF at once")
@@ -437,7 +435,7 @@ def _():
     tap("Settings")
     scroll_to("Extras:")
     tap("Extras:")
-    for name in ("French", "Comics", "Say it like this", "Send to other apps"):
+    for name in ("French", "Say it like this", "Send to other apps"):
         scroll_to(f"{name} on")
         tap(f"{name} on")
     shot("extras")
@@ -461,7 +459,9 @@ def _():
 @check("Reads a comic in the order of its panels")
 def _():
     share(samples / "comic.png", "Photo.png", times=2)
+    # Its capitals say that it is a comic, without a switch.
     expect("Column, read as number 4", 60)
+    expect("A comic, from the left to the right")
     shot("comic-order")
     tap("Listen")
     listen(4, "comic")

@@ -1,27 +1,31 @@
-/** The Paste key, and what each paste does. */
+/** The Paste key, and what can be added to what is open. */
 
 import * as Clipboard from 'expo-clipboard';
 import { StyleSheet, View } from 'react-native';
 
-import type { PasteMode } from '@/domain/doc';
-import { addTarget, pictureTarget, readCopied, setPasteMode, takeFile, takeText } from '@/state/desk';
+import { readCopied, takeFile, takesPictures, takeText } from '@/state/desk';
 
 import { Key, Words } from './parts';
+import { askForPhoto } from './pick';
 import { useDesk } from './use-desk';
-import { fonts, keyLook, useTheme } from './theme';
+import { gap, keyLook, useTheme } from './theme';
 
-/** Apple's own paste key doesn't ask for permission each time, so it is used where there is one. */
-export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
+/**
+ * Starts something new, or adds to what is open. Apple's own paste key doesn't ask for permission each time, so
+ * it is used where there is one.
+ */
+export function PasteKey({ isLarge = false, isAdding = false }: { isLarge?: boolean; isAdding?: boolean }) {
   const theme = useTheme();
+  const says = isAdding ? 'Paste at the end of this' : 'Paste and read';
   if (!Clipboard.isPasteButtonAvailable) {
     return (
       <Key
         label="Paste"
         icon="paste"
-        says="Paste and read"
+        says={says}
         isMain
         isTall={isLarge}
-        onPress={() => void readCopied()}
+        onPress={() => void readCopied(isAdding)}
       />
     );
   }
@@ -32,7 +36,7 @@ export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
         backgroundColor: theme.accent,
       }}>
       <Clipboard.ClipboardPasteButton
-        accessibilityLabel="Paste and read"
+        accessibilityLabel={says}
         acceptedContentTypes={['plain-text', 'url', 'image']}
         backgroundColor={theme.accent}
         foregroundColor={theme.onAccent}
@@ -41,67 +45,40 @@ export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
         imageOptions={{ format: 'jpeg', jpegQuality: 0.9 }}
         style={isLarge ? styles.large : styles.small}
         onPress={(pasted) => {
-          if (pasted.type === 'text') void takeText(pasted.text);
-          else void pastePicture(pasted.data);
+          if (pasted.type === 'text') void takeText(pasted.text, undefined, isAdding);
+          else void pastePicture(pasted.data, isAdding);
         }}
       />
     </View>
   );
 }
 
-async function pastePicture(data: string) {
+async function pastePicture(data: string, isAdding: boolean) {
   const { writePicture } = await import('@/files/pasted');
-  await takeFile(writePicture(data), 'Pasted picture.jpg', 'image/jpeg');
+  await takeFile(writePicture(data), 'Pasted picture.jpg', 'image/jpeg', { isAdding });
 }
 
-const choices: { mode: PasteMode; label: string; says: string }[] = [
-  { mode: 'new', label: 'Starts new', says: 'Starts new' },
-  { mode: 'add', label: 'Adds', says: 'Adds a section' },
-  { mode: 'next', label: 'Waits', says: 'Waits until this is over' },
-];
-
-/** Starts new, adds a section, or waits. It stands beside Paste, because it changes what that does. */
-export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
+/** What the Add key of an open text shows. A text takes text, and pictures take pictures. */
+export function AddKeys() {
   const theme = useTheme();
-  const desk = useDesk();
-  const { pasteMode } = desk;
-  const comic = pictureTarget(desk);
-  // Pictures go to the comic, and text to the last text.
-  const target = comic ?? addTarget(desk);
+  const isPictures = takesPictures(useDesk());
   return (
-    <View style={styles.choice}>
-      {!isShort && (
-        <Words kind="small" color={theme.onBackgroundMuted}>
-          Each paste
-        </Words>
-      )}
+    <View style={styles.add}>
+      <Words kind="small" color={theme.onBackgroundMuted}>
+        {isPictures ? 'Add a page at the end' : 'Add text or a link at the end'}
+      </Words>
       <View style={styles.keys}>
-        {choices.map(({ mode, label, says }) => (
+        <PasteKey isAdding />
+        {isPictures && (
           <Key
-            key={mode}
-            label={label}
-            says={says}
-            isOn={pasteMode === mode}
-            onPress={() => setPasteMode(mode)}
+            label="Photo"
+            says="Add photos at the end"
+            icon="photo"
+            onPress={() => askForPhoto({ isAdding: true })}
             style={styles.part}
           />
-        ))}
+        )}
       </View>
-      {!isShort && (
-        <Words
-          kind="small"
-          color={theme.onBackgroundMuted}
-          numberOfLines={2}
-          style={{ fontFamily: fonts.body }}>
-          {pasteMode === 'new'
-            ? 'What you had open waits in Recent.'
-            : pasteMode === 'next'
-              ? 'While something is read, it waits until that is over.'
-              : target
-                ? `${comic ? 'A picture' : 'It'} goes at the end of “${target.title}”.`
-                : 'The first one starts a new text.'}
-        </Words>
-      )}
     </View>
   );
 }
@@ -109,7 +86,7 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
 const styles = StyleSheet.create({
   large: { height: 60 },
   small: { height: 42, width: 104 },
-  choice: { gap: 8 },
-  keys: { flexDirection: 'row', gap: 8 },
+  add: { gap: gap.sm },
+  keys: { flexDirection: 'row', gap: gap.sm },
   part: { flexGrow: 1, paddingHorizontal: 4 },
 });

@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { setTextSize, textSizes, type Desk } from '@/state/desk';
+import { setPasteMode, setTextSize, textSizes, type Desk } from '@/state/desk';
 import { voiceName } from '@/ui/dock';
 import { Choices, ScreenChoice, SkipChoice, SpeedChoice } from '@/ui/listening';
 import { Page } from '@/ui/page';
@@ -19,13 +19,8 @@ const sizeNames = ['XS', 'S', 'M', 'L', 'XL'];
 export default function Settings() {
   const theme = useTheme();
   const desk = useDesk();
-  const { french, comics, sayings, send } = useExtras();
-  const on = [
-    french && 'French',
-    comics && 'Comics',
-    sayings && 'Say it like this',
-    send && 'Send to other apps',
-  ]
+  const { french, sayings, send } = useExtras();
+  const on = [french && 'French', sayings && 'Say it like this', send && 'Send to other apps']
     .filter(Boolean)
     .join(', ');
   const { version, ios } = Constants.expoConfig ?? {};
@@ -37,6 +32,20 @@ export default function Settings() {
           <SpeedChoice color={theme.muted} />
           <SkipChoice color={theme.muted} />
           <ScreenChoice color={theme.muted} />
+          <Choices color={theme.muted} name="Something new while it reads">
+            <Key
+              label="Starts at once"
+              isOn={desk.pasteMode === 'new'}
+              onPress={() => setPasteMode('new')}
+              style={styles.key}
+            />
+            <Key
+              label="Waits its turn"
+              isOn={desk.pasteMode === 'next'}
+              onPress={() => setPasteMode('next')}
+              style={styles.key}
+            />
+          </Choices>
           <Choices name="Size of the text" color={theme.muted}>
             {textSizes.map((size, at) => (
               <Key
@@ -62,7 +71,7 @@ export default function Settings() {
         <Row onPress={() => router.push('/extras')} says={`Extras: ${on || 'all off'}`}>
           <Icon name="manage" color={theme.accent} />
           <View style={styles.grow}>
-            <Words>French, comics and more</Words>
+            <Words>French and more</Words>
             <Words kind="small" color={theme.muted}>
               {on ? `On: ${on}` : 'All off'}
             </Words>

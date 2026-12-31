@@ -38,7 +38,7 @@ const widthForIcon = 340;
 type Edges = { bottom: number; left?: number; right?: number };
 
 /** Its color runs to the edges of the screen, and `insets` keep the keys clear of the camera and the clock. */
-export function Dock({ insets, onOpen }: { insets: Edges; onOpen?: (isOpen: boolean) => void }) {
+export function Dock({ insets }: { insets: Edges }) {
   const theme = useTheme();
   const desk = useDesk();
   const { status, isWaiting, isStandIn, isSilent, speed } = useNarration();
@@ -107,10 +107,7 @@ export function Dock({ insets, onOpen }: { insets: Edges; onOpen?: (isOpen: bool
           icon={width >= widthForIcon ? 'clock' : undefined}
           says={`Speed ${speed}, sleep timer and more`}
           isOn={isOpen}
-          onPress={() => {
-            setOpen(!isOpen);
-            onOpen?.(!isOpen);
-          }}
+          onPress={() => setOpen(!isOpen)}
           style={[styles.speed, width >= widthForIcon && styles.wider]}
         />
         <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={styles.key} />

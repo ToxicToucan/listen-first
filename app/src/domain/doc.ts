@@ -27,12 +27,9 @@ export type Doc = {
  */
 export type Place = { line: string; word: number; letter: number | null; near: string | null };
 
-/**
- * What a paste does. A new one is the usual, and what was open waits in Recent. `next` lets what is being read end
- * first.
- */
-export type PasteMode = 'new' | 'add' | 'next';
-export const pasteModes: PasteMode[] = ['new', 'add', 'next'];
+/** What something new does while another thing is read: it starts at once, or lets that end first. */
+export type PasteMode = 'new' | 'next';
+export const pasteModes: PasteMode[] = ['new', 'next'];
 
 /** A line that was marked while listening, with a note when there is one. */
 export type Mark = { id: string; doc: string; at: number; place: Place; text: string; note: string };

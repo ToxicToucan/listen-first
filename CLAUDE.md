@@ -22,7 +22,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - `narrator.wake` goes on from the same word when a voice stopped while the phone was locked.
 - Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
-- A paste starts new, or adds a section when that is picked. What was open waits in Recent.
+- Where someone is says what a paste does. Everything on Home starts something new, and what was open waits in Recent. The Add key of what is open adds to it (`isAdding`). There is no choice for it on Home, because the owner found that confusing. Only whether something new cuts off what is read is a setting (`pasteMode`).
 - React Compiler is on: a function that reads `desk` while a page is drawn has to get it as an argument, or its first answer is kept.
 - Written text and spoken text are two things. `domain/spoken.ts` says short forms for every voice, and `sounds/same-spelling.ts` picks the sound of "read" or "wind" for Kokoro. Add a line to `tests/spoken.test.ts` for each mistake that is found.
 - A place is named by where its line starts in the file (`placeAt` and `findPlace` in `domain/doc.ts`), never by its number, so another order or another way to cut sentences loses nothing.
@@ -33,7 +33,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - Extras live in `state/extras.ts`. A key of an extra only shows while it is on. `changeExtras` in `desk.ts` is the only way to change them, because lines and the voice follow. `desk.ts` puts `withSayings` around every list of lines it makes.
 - Translating is Apple's (`modules/translator`, iOS 26.4, never on a simulator). Each word goes in with a time as its mark, because Apple says it carries those over, and `domain/phrases.ts` colors only what is sure. `domain/gloss.ts` is our own list of small words. Nothing goes to Google or ChatGPT without a tap.
 - A tap always moves the voice. Holding a word selects it with Apple's own handles and menu (`modules/select-text` lies over the paragraph and has to look the same), and our keys take the place of the tools meanwhile. On a picture of a page the whole sentence is held.
-- A comic is a `Reading` with `comic`. Each bubble is one paragraph, said in usual letters. Its order is cut at the widest gap (`comicOrder`). The picture never changes: covers and lines lie over it. Pages that move go through `putPages`, which keeps the voice at its word.
+- A comic is a `Reading` with `comic`. The Comic key on Home says so (`PictureKind`), Photo and Camera say that it isn't, and only a paste or a share is guessed (`looksLikeComic`). There is no switch for it. `setComic` changes all pictures of a document. Each bubble is one paragraph, said in usual letters. Its order is cut at the widest gap (`comicOrder`). The picture never changes: covers and lines lie over it. Pages that move go through `putPages`, which keeps the voice at its word.
 - What isn't read keeps its line: `asSaid` in `desk.ts` gives its words `say: ''` and `isSkipped`, for headers (`withoutHeaders`), footnotes and links, and sentences someone skipped. Taking a line out would move every place after it. `domain/page-rules.ts` has the rules.
 - A picked order holds for the pages after it (`readingLike`). A box that was drawn is only for its page.
 - Marks are places too (`state/marks.ts`), so they stay when the order changes.

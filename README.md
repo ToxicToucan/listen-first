@@ -2,8 +2,9 @@
 
 An iPhone app that reads to you. Paste some text, a link or a document, or share it to the app, and it starts reading at once with the word it is at lit up.
 
-- **Paste and go.** One key reads what you copied: text, or the article behind a link. Each paste starts new, or adds the next section, like chapters.
+- **Paste and go.** One key reads what you copied: text, or the article behind a link. Everything on Home starts something new. The Add key of an open text puts the next section in it, like chapters.
 - **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them, once for all pages. You can draw a box around what it should read, and two fingers make the page larger. Headers and page numbers that come back on every page are left out, and a tap reads one anyway.
+- **Comics.** A key of their own on Home. The pages are read bubble by bubble, in rows of panels, or from the right for manga. A picture that came in as the wrong thing is changed under Order.
 - **Find and keep.** Find looks for words, lists headings and pages, and has your marks with their notes. A paste can wait until what you hear is over, and Up next goes on by itself.
 - **Tap a word to go there.** One key takes a wrong tap back. The arrows skip 5, 10, 15 or 30 seconds, there are six speeds, and the same keys are on the lock screen.
 - **Says what is meant.** Money, dates, units and short forms are read as people say them, and "read", "wind" or "live" by what stands around them.
@@ -14,7 +15,6 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there. You can also add a voice of your own from a small file made for Pokka.
 - **Extras.** All off until you switch them on.
   - *French*: a sentence in English with matching colors and word by word, a list of words to practice that goes to Anki, and French said two or three times, with a gap to say it yourself, or hidden until it is heard.
-  - *Comics*: pictures become one comic, read in rows of panels, and a bubble can be turned to English.
   - *Say it like this*: names and words said your way.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 

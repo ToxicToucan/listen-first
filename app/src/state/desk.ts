@@ -633,13 +633,13 @@ export function changeExtras(change: Partial<Extras>) {
 // ---- Coming in
 
 /** Text from the clipboard or from another app. An address by itself is fetched. */
-export async function takeText(text: string, title?: string): Promise<void> {
+export async function takeText(text: string, title?: string, isAdding = false): Promise<void> {
   await start();
   const address = addressIn(text);
-  if (address) return takeAddress(address);
+  if (address) return takeAddress(address, isAdding);
   const paragraphs = paragraphsOf(text);
   if (paragraphs.length === 0) return tell('There is no text to read in that.');
-  await takeParagraphs([paragraphs], title, false, { text, ending: 'txt' });
+  await takeParagraphs([paragraphs], title, isAdding, { text, ending: 'txt' });
 }
 
 /** The file or the text that something was taken from. */
@@ -654,11 +654,11 @@ function keepOrigin(doc: string, section: string, origin: Origin) {
   }
 }
 
-/** Text goes in something new, or in the last text as the next section. */
+/** Text goes in something new, or in the text that is open as the next section. */
 async function takeParagraphs(
   chapters: Paragraph[][],
   title: string | undefined,
-  isOwn: boolean,
+  isAdding: boolean,
   origin: Origin,
 ): Promise<void> {
   const sections: Section[] = chapters.map((paragraphs) => ({
@@ -666,7 +666,8 @@ async function takeParagraphs(
     title: titleOf(paragraphs),
     paragraphs,
   }));
-  const target = desk.pasteMode === 'add' && !isOwn ? addTarget(desk) : null;
+  if (isAdding && desk.doc?.kind === 'pages') return tell('Only pictures can be added to pages.');
+  const target = isAdding ? desk.doc : null;
   const isFull = target ? await addTo(target, sections) : false;
   if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
   if (!isLater()) turn += 1;
@@ -702,10 +703,6 @@ async function takeParagraphs(
 
 const newId = () => randomUUID().slice(0, 8);
 
-/** The text that a paste is added to: the one that is open, or the last one. */
-export const addTarget = ({ doc, recent }: Desk): Doc | null =>
-  doc?.kind === 'text' ? doc : (recent.find(({ kind }) => kind === 'text') ?? null);
-
 async function addTo(target: Doc, added: Section[]): Promise<boolean> {
   if (desk.doc?.id !== target.id && !(await openDoc(target.id, false))) return false;
   const first = desk.lines.length;
@@ -740,7 +737,7 @@ export async function removeSection(id: string): Promise<void> {
 const longestFetch = 20_000;
 const largestPage = 8_000_000;
 
-export async function takeAddress(address: string): Promise<void> {
+export async function takeAddress(address: string, isAdding = false): Promise<void> {
   await start();
   const mine = ++turn;
   set({ busy: 'Getting the page…' });
@@ -763,7 +760,7 @@ export async function takeAddress(address: string): Promise<void> {
       ? { title: '', paragraphs: paragraphsOf(html) }
       : articleIn(html.slice(0, largestPage));
     if (paragraphs.length === 0) return tell('There is no text to read on that page.');
-    await takeParagraphs([paragraphs], title, false, { text: html, ending: isPlainText ? 'txt' : 'html' });
+    await takeParagraphs([paragraphs], title, isAdding, { text: html, ending: isPlainText ? 'txt' : 'html' });
   } catch {
     if (mine === turn) tell('That page didn’t open. Copy its text and paste that.');
   } finally {
@@ -782,7 +779,7 @@ const nameOnly = (name: string) =>
 
 const voiceEnding = 'safetensors';
 /** A file or a photo. It always gets a place of its own in Recent. A voice goes to the others. */
-export async function takeFile(file: string, name: string, type = ''): Promise<void> {
+export async function takeFile(file: string, name: string, type = '', how: How = {}): Promise<void> {
   await start();
   const ending = endingOf(name) || endingOf(file.split('?')[0]);
   if (ending === voiceEnding) return takeVoice(file, name);
@@ -791,7 +788,7 @@ export async function takeFile(file: string, name: string, type = ''): Promise<v
   try {
     if (ending === 'pdf' || /pdf/.test(type)) return await takePages(file, name, mine);
     if (/^image\//.test(type) || pictureEnding.test(ending)) {
-      return await takePictures([file], name, mine);
+      return await takePictures([file], name, mine, how);
     }
     if (ending === 'doc' || ending === 'pages' || ending === 'rtf') {
       return tell('This kind of file can’t be read yet. Save it as PDF or DOCX first.');
@@ -800,17 +797,17 @@ export async function takeFile(file: string, name: string, type = ''): Promise<v
     if (mine !== turn) return;
     const origin = { file, ending: ending || 'txt' };
     if (ending === 'docx')
-      return await takeParagraphs(some([wordFileIn(bytes)]), nameOnly(name), true, origin);
+      return await takeParagraphs(some([wordFileIn(bytes)]), nameOnly(name), false, origin);
     if (ending === 'epub') {
       const { title, chapters } = bookIn(bytes);
-      return await takeParagraphs(some(chapters), title || nameOnly(name), true, origin);
+      return await takeParagraphs(some(chapters), title || nameOnly(name), false, origin);
     }
     const text = new TextDecoder().decode(bytes);
     if (/^x?html?$/.test(ending)) {
       const { title, paragraphs } = articleIn(text);
-      return await takeParagraphs(some([paragraphs]), title || nameOnly(name), true, origin);
+      return await takeParagraphs(some([paragraphs]), title || nameOnly(name), false, origin);
     }
-    await takeParagraphs(some([paragraphsOf(text)]), nameOnly(name), true, origin);
+    await takeParagraphs(some([paragraphsOf(text)]), nameOnly(name), false, origin);
   } catch (error) {
     if (mine !== turn) return;
     tell(
@@ -1007,18 +1004,24 @@ export function askToRead(number: number, x: number, y: number) {
 
 // ---- Pictures: one, or the pages of a comic
 
-/** The comic or the photo that a picture is added to: what is open, or else what was read last. */
-export const pictureTarget = ({ doc, recent, pasteMode }: Desk): Doc | null => {
-  const last = doc ?? recent[0];
-  return pasteMode === 'add' && last?.kind === 'pages' && !last.source ? last : null;
-};
+/** True when pictures can be added to what is open. A PDF has only its own pages. */
+export const takesPictures = ({ doc }: Desk) => doc?.kind === 'pages' && !doc.source;
 
+/** What someone said pictures are, with the key they tapped. A paste or a share doesn't say. */
+export type PictureKind = 'comic' | 'page';
+/** `isAdding` puts pictures at the end of what is open. Otherwise they are something new. */
+export type How = { kind?: PictureKind; isAdding?: boolean };
 /** What a new page of pictures is read as. Pages of one comic all go the same way. */
-const pictureReading = (page: Page, comic: Comic | undefined): Reading =>
-  readingOf(page, extras.get().comics ? (comic ?? (looksLikeComic(page) ? 'left' : undefined)) : undefined);
+function pictureReading(page: Page, comic: Comic | undefined, kind?: PictureKind): Reading {
+  if (kind === 'page') return readingOf(page);
+  return readingOf(page, comic ?? (kind === 'comic' || looksLikeComic(page) ? 'left' : undefined));
+}
 
-/** Files that came together. Pictures become one comic when that is switched on. */
-export async function takeFiles(files: { file: string; name: string; type?: string }[]): Promise<void> {
+/** Files that came together. Pictures become one document. */
+export async function takeFiles(
+  files: { file: string; name: string; type?: string }[],
+  how: How = {},
+): Promise<void> {
   await start();
   const isPicture = ({ name, type = '' }: { name: string; type?: string }) =>
     /^image\//.test(type) || pictureEnding.test(endingOf(name));
@@ -1027,32 +1030,41 @@ export async function takeFiles(files: { file: string; name: string; type?: stri
     set({ busy: 'Opening the pages…' });
     try {
       const all = files.map(({ file }) => file);
-      return await takePictures(all, nameOnly(files[0].name) || 'Photos', mine);
+      return await takePictures(all, nameOnly(files[0].name) || 'Photos', mine, how);
     } catch {
       return tell('Those pictures didn’t open.');
     } finally {
       set({ busy: null });
     }
   }
-  for (const { file, name, type } of files) await takeFile(file, name, type);
+  for (const { file, name, type } of files) await takeFile(file, name, type, how);
 }
 
-async function takePictures(files: string[], name: string, mine: number): Promise<void> {
-  const target = pictureTarget(desk);
-  if (target) return addPictures(target, files);
+async function takePictures(files: string[], name: string, mine: number, { kind, isAdding }: How) {
+  if (isAdding && desk.doc) {
+    if (takesPictures(desk)) return addPictures(desk.doc, files);
+    return tell('Pictures can’t be added to this. Start with them on the first page of the app.');
+  }
   const id = randomUUID();
   const first = await readPicture(id, files[0]);
   if (mine !== turn) return;
-  const reading = pictureReading(first, undefined);
+  const reading = pictureReading(first, undefined, kind);
   const opened: Opened = {
     count: files.length,
     read: (number) => readPicture(id, files[number]),
-    readingOf: (page) => pictureReading(page, reading.comic),
+    // Someone may have said meanwhile that it is something else.
+    readingOf: (page) =>
+      desk.doc?.id === id && desk.pages[0]
+        ? pictureReading(page, desk.pages[0].reading.comic, changedTo?.doc === id ? changedTo.kind : kind)
+        : pictureReading(page, reading.comic, kind),
   };
   const title =
     reading.comic && /^(photo|pasted picture)?$/i.test(nameOnly(name)) ? 'A comic' : nameOnly(name);
   await showPages(id, title || 'A photo', opened, first, reading, null);
 }
+
+/** What pictures were changed to while the rest of them was still being read. */
+let changedTo: { doc: string; kind: PictureKind } | null = null;
 
 async function readPicture(id: string, file: string): Promise<Page> {
   const [folder, name] = [folderOf(id), newId()];
@@ -1066,7 +1078,7 @@ async function addPictures(target: Doc, files: string[]): Promise<void> {
   const added: OpenPage[] = [];
   for (const file of files) {
     const page = await readPicture(target.id, file);
-    added.push({ page, reading: pictureReading(page, comic) });
+    added.push({ page, reading: pictureReading(page, comic, comic ? 'comic' : 'page') });
   }
   // Something else may have been opened meanwhile.
   if (desk.doc?.id !== target.id) return;
@@ -1167,9 +1179,23 @@ export function drawBox(box: Box) {
 }
 export const setForAll = (isForAll: boolean) => set({ isForAll });
 
-/** Reads the page as a comic, from the left or the right, or as a page with columns. */
+/**
+ * Reads pictures as a comic, from the left or the right, or as pages with columns. It counts for all of them,
+ * except for the ones whose order someone picked by hand.
+ */
 export function setComic(comic: Comic | undefined) {
-  if (desk.picking !== null) setReading(desk.picking, readingOf(desk.pages[desk.picking].page, comic));
+  const { doc, picking, pages: old } = desk;
+  if (!doc || picking === null) return;
+  changedTo = { doc: doc.id, kind: comic ? 'comic' : 'page' };
+  const isByHand = ({ page, reading }: OpenPage) =>
+    String(reading.order) !== String(readingOf(page, reading.comic).order);
+  const pages = old.map((one, at) =>
+    at === picking || (one.reading.comic !== comic && !isByHand(one))
+      ? { ...one, reading: readingOf(one.page, comic) }
+      : one,
+  );
+  set({ pages });
+  pages.forEach((one, at) => one !== old[at] && keep(doc.id, at, one));
 }
 export function clearPicks() {
   if (desk.picking !== null) setReading(desk.picking, { ...desk.pages[desk.picking].reading, order: [] });
@@ -1329,9 +1355,9 @@ export async function goOn(): Promise<void> {
   if (!(await openDoc(last.id)) || desk.picking !== null) return;
   if (narrator.now.status !== 'playing') narrator.play();
 }
-export async function readCopied(): Promise<void> {
+export async function readCopied(isAdding = false): Promise<void> {
   const text = await getStringAsync().catch(() => '');
-  if (text.trim()) await takeText(text);
+  if (text.trim()) await takeText(text, undefined, isAdding);
   else tell('Nothing to paste. Copy some text first.');
 }
 export async function lookForWanted(): Promise<void> {

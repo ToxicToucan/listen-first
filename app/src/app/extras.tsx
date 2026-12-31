@@ -27,11 +27,6 @@ const all: {
     ],
   },
   {
-    id: 'comics',
-    name: 'Comics',
-    says: 'Pictures are read bubble by bubble, in rows of panels. With “Adds” a pasted picture is the next page.',
-  },
-  {
     id: 'sayings',
     name: 'Say it like this',
     says: 'For names and words the voice gets wrong. Hold a word, or write it down here.',

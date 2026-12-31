@@ -125,8 +125,10 @@ test('going on starts what is open', async () => {
 const texts = () => getDesk().lines.map(({ text }) => text);
 
 test('pictures become one comic, and its pages can be moved, added and taken out', async () => {
-  changeExtras({ comics: true });
-  await takeFiles([1, 2, 3].map((one) => ({ file: `file:///${one}.jpg`, name: 'Photo.jpg' })));
+  const photos = (...all: number[]) => all.map((one) => ({ file: `file:///${one}.jpg`, name: 'Photo.jpg' }));
+  await takeFiles(photos(1, 2, 3), { kind: 'comic' });
+  expect(getDesk().pages.every(({ reading }) => reading.comic === 'left')).toBe(true);
+  expect(getDesk().doc?.title).toBe('A comic');
   expect(getDesk().pages).toHaveLength(3);
   finishPicking();
   narrator.pause();
@@ -141,15 +143,40 @@ test('pictures become one comic, and its pages can be moved, added and taken out
   expect(narrator.now.line).toBe(1);
   expect(getDesk().picking).toBe(1);
 
-  setPasteMode('add');
-  await takeFile('file:///4.jpg', 'Pasted picture.jpg');
+  await takeFile('file:///4.jpg', 'Pasted picture.jpg', '', { isAdding: true });
   expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
   removePage();
   expect(texts()).toEqual(['Page 1.', 'Page 2.', 'Page 4.']);
   getDesk().note?.undo?.();
   expect(texts()).toEqual(['Page 1.', 'Page 3.', 'Page 2.', 'Page 4.']);
-  setPasteMode('new');
-  changeExtras({ comics: false });
+
+  // A comic takes no text, and what isn't added is something new.
+  const pages = getDesk().doc?.id;
+  await takeText('Some words.', undefined, true);
+  expect(getDesk().doc?.id).toBe(pages);
+  await takeFiles(photos(5), { kind: 'page' });
+  expect(getDesk().doc?.id).not.toBe(pages);
+  expect(getDesk().pages.map(({ reading }) => reading.comic)).toEqual([undefined]);
+
+  // One that came in as the wrong thing is changed as a whole.
+  await takeFiles(photos(6, 7), { kind: 'comic' });
+  setComic(undefined);
+  expect(getDesk().pages.map(({ reading }) => reading.comic)).toEqual([undefined, undefined]);
+  setComic('right');
+  expect(getDesk().pages.map(({ reading }) => reading.comic)).toEqual(['right', 'right']);
+  finishPicking();
+  narrator.pause();
+});
+
+test('text goes at the end of the text that is open, only when that is asked for', async () => {
+  await takeText('The first part.');
+  const first = getDesk().doc?.id;
+  await takeText('The second part.', undefined, true);
+  expect(getDesk().doc?.id).toBe(first);
+  expect(getDesk().sections).toHaveLength(2);
+  await takeText('Something else.');
+  expect(getDesk().doc?.id).not.toBe(first);
+  narrator.pause();
 });
 
 test('a word is said as asked, at once, and the voice stays where it is', async () => {

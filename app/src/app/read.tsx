@@ -25,7 +25,7 @@ import { largest, PagesView, PickView } from '@/ui/pages-view';
 import { Key, Words } from '@/ui/parts';
 import { ComicKeys } from '@/ui/comic-keys';
 import { SelectedKeys } from '@/ui/selected-keys';
-import { PasteChoice, PasteKey } from '@/ui/paste';
+import { AddKeys } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
 import { fonts, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
@@ -40,19 +40,21 @@ export default function Read() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { doc, picking, pages, lines, textSize, isAwake, selected, isForAll } = useDesk();
-  const { french, comics } = useExtras();
+  const { french } = useExtras();
   // A comic can be shown in English.
   const [isTurned, setTurned] = useState(false);
   const [isNaming, setNaming] = useState(false);
   useAwake(isAwake);
-  // The choices for listening need the room of Paste where both are in one column.
-  const [isChoosing, setChoosing] = useState(false);
+  // More text or pages for what is open.
+  const [isAdding, setAdding] = useState(false);
   const [isText, setText] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [isDrawing, setDrawing] = useState(false);
   // An open iPhone Duo has the page on the left and all keys on the right.
   const isWide = width >= 700 && width > height;
   const isPages = doc?.kind === 'pages';
+  // A PDF has only its own pages.
+  const canAdd = !!doc && !(isPages && doc.source);
   const isPicking = isPages && picking !== null && !!pages[picking];
 
   const resize = (by: number) => {
@@ -82,7 +84,9 @@ export default function Read() {
           {doc?.title ?? 'Nothing open'}
         </Words>
       )}
-      {!isWide && !isNaming && <PasteKey />}
+      {canAdd && !isNaming && (
+        <Key label="Add" says="Add to the end of this" isOn={isAdding} onPress={() => setAdding(!isAdding)} />
+      )}
     </View>
   );
   const tools = isPicking ? (
@@ -94,7 +98,7 @@ export default function Read() {
             ? `Tap the ${pages[picking].reading.comic ? 'bubbles' : 'columns'} in the order you want to hear them.`
             : 'What has no number is skipped.'}
       </Words>
-      {comics && !doc?.source && <ComicKeys />}
+      {!doc?.source && <ComicKeys />}
       <View style={styles.keys}>
         <Key label="Guess for me" onPress={guessPicks} style={styles.grow} />
         <Key label="Clear" onPress={clearPicks} isDisabled={pages[picking].reading.order.length === 0} />
@@ -164,15 +168,10 @@ export default function Read() {
         <View style={[styles.side, { borderColor: theme.line, paddingTop: Math.max(insets.top, 20) }]}>
           <View style={styles.sideTop}>
             {title}
+            {canAdd && isAdding && <AddKeys />}
             {tools}
           </View>
-          {!isPicking && !isChoosing && (
-            <View style={styles.sidePaste}>
-              <PasteKey />
-              <PasteChoice />
-            </View>
-          )}
-          {!isPicking && <Dock insets={{ bottom: insets.bottom }} onOpen={setChoosing} />}
+          {!isPicking && <Dock insets={{ bottom: insets.bottom }} />}
         </View>
         <Note bottom={18} />
       </View>
@@ -184,6 +183,7 @@ export default function Read() {
       <View style={[styles.grow, beside]}>
         <View style={styles.top}>
           {title}
+          {canAdd && isAdding && <AddKeys />}
           {!isPicking && tools}
         </View>
         <View style={styles.grow}>{page}</View>
@@ -261,5 +261,4 @@ const styles = StyleSheet.create({
   wide: { flex: 1, flexDirection: 'row' },
   side: { width: 330, borderLeftWidth: 2 },
   sideTop: { flex: 1, paddingHorizontal: 16, gap: gap.lg },
-  sidePaste: { paddingHorizontal: 16, paddingBottom: gap.lg, gap: gap.md },
 });
