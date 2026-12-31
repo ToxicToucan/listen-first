@@ -27,7 +27,7 @@ jobs:
   build:
     if: contains(fromJSON('["simulator", "build-ipa"]'), inputs.task || github.event.label.name)
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       TASK: ${{ inputs.task || github.event.label.name }}
     steps:
@@ -40,13 +40,22 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --include=dev --no-audit --no-fund
+      # The same app isn't built twice, so fixing the tour itself is quick.
+      - id: built
+        if: env.TASK == 'simulator'
+        uses: actions/cache/restore@v5
+        with:
+          path: app/simulator-app
+          key: simulator-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'app/patches/**', 'app/plugins/**', 'app/pods/**', 'app/modules/**') }}
       - name: Create the Xcode project
+        if: steps.built.outputs.cache-hit != 'true'
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('app.json'));c.expo.ios.buildNumber=process.env.BUILD_NUMBER;fs.writeFileSync('app.json',JSON.stringify(c,null,2))"
           CI=1 npx expo prebuild --platform ios
       - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           cd ios
@@ -59,7 +68,16 @@ jobs:
           xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
             -derivedDataPath build "${to[@]}" build | xcbeautify --renderer github-actions
       - name: Check what was built
-        run: bash ../scripts/check-app.sh ios/build/Build/Products/Release-*/*.app
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          bash ../scripts/check-app.sh ios/build/Build/Products/Release-*/*.app
+          if [ "$TASK" = simulator ]; then mkdir -p simulator-app && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app simulator-app/; fi
+      # Kept now, because the usual way keeps nothing when a check fails.
+      - if: env.TASK == 'simulator' && steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: app/simulator-app
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Package it
         if: env.TASK == 'build-ipa'
         run: |
@@ -77,14 +95,14 @@ jobs:
           retention-days: 3
       - name: Try it on a simulator
         if: env.TASK == 'simulator'
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           curl -fsSL --retry 3 -o idb.tar.gz https://github.com/facebook/idb/releases/download/v1.7.8/idb-companion.macos-arm64.tar.gz
           echo '44369a2df0b62e3a1764de61bd09280999c7e9b27ea8f20bff1ea3a9db0302a2  idb.tar.gz' | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/idb" && tar -xzf idb.tar.gz -C "$RUNNER_TEMP/idb"
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet fb-idb==1.7.7
           export PATH="$RUNNER_TEMP/venv/bin:$(dirname "$(find "$RUNNER_TEMP/idb" -name idb_companion -type f | head -1)"):$PATH"
-          python3 -u ../scripts/tour.py ios/build/Build/Products/Release-iphonesimulator/*.app
+          python3 -u ../scripts/tour.py simulator-app/*.app
       - name: Print small copies of the screens
         if: always() && env.TASK == 'simulator'
         run: |

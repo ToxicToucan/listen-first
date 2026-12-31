@@ -143,14 +143,24 @@ story = (
     "because the year she stopped counting was the year she forgot."
 )
 
-simctl("bootstatus", "-b", timeout=300)
-simctl("install", app, timeout=120)
-simctl("launch", bundle)
+# A Mac that just started can take minutes for this.
+simctl("bootstatus", "-b", timeout=400)
+for _ in range(4):
+    simctl("install", app, timeout=300)
+    if simctl("get_app_container", bundle, "data"):
+        break
+    time.sleep(10)
+else:
+    sys.exit("The app could not be installed.")
+for _ in range(4):
+    if simctl("launch", bundle, timeout=120):
+        break
+    time.sleep(10)
 
 
 @check("Opens")
 def _():
-    expect("Paste and read", 60)
+    expect("Paste and read", 120)
     shot("home")
 
 
