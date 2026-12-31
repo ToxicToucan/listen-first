@@ -10,7 +10,7 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 
 ## Decisions
 
-- A voice is a `VoiceSource` (`app/src/voice/source.ts`): it gives sound and word times in pieces. Pokka's Reaper Dramatic on the phone is the default (`firstSpeaker`), and Emma if it is ever taken out, the PC is an extra, and a paid voice can be another. Its key must never be in the app.
+- A voice is a `VoiceSource` (`app/src/voice/source.ts`): it gives sound and word times in pieces. Pokka's Reaper on the phone is the default (`firstSpeaker`), and Emma if it is ever taken out, the PC is an extra, and a paid voice can be another. Its key must never be in the app.
 - `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
 - No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
 - No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.

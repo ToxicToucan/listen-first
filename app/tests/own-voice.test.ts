@@ -63,7 +63,7 @@ test('the voices that come with the app say what they need in their files', () =
 });
 
 test('the voice to start with is there, and isn’t a French one', () => {
-  expect(firstSpeaker).toMatchObject({ id: 'reaper-dramatic', from: 'pokka' });
+  expect(firstSpeaker).toMatchObject({ id: 'reaper', from: 'pokka' });
   expect(isFrench(firstSpeaker)).toBe(false);
   expect(presets[firstSpeaker.id]).toBeDefined();
 });
