@@ -179,9 +179,9 @@ def listen(seconds, name):
     return said
 
 
-def paste(text, key="Paste"):
+def paste(text):
     simctl("pbcopy", text=text)
-    tap(key)
+    tap("Paste")
     time.sleep(1)
     if find("Allow Paste"):
         tap("Allow Paste")
@@ -292,7 +292,7 @@ def _():
 def _():
     paste("The first part is here.")
     tap("Add to the end of this")
-    paste("A second paste comes here. It waits for its turn.", "Paste at the end of this")
+    paste("A second paste comes here. It waits for its turn.")
     expect("Delete section 2")
     shot("section")
     tap("Back")
