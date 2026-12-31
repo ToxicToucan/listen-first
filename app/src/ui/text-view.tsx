@@ -5,8 +5,9 @@ import { FlatList, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 
 import type { Section } from '@/domain/doc';
 import type { Line } from '@/domain/text';
-import { narrator, removeSection, textSizes } from '@/state/desk';
+import { jumpTo, removeSection, textSizes } from '@/state/desk';
 
+import { BackKeys } from './back-keys';
 import { Key, Words } from './parts';
 import { fonts, gap, useTheme, widestText } from './theme';
 import { useDesk, useNarrationPart } from './use-desk';
@@ -97,11 +98,7 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
           )
         }
       />
-      {!isFollowing && (
-        <View style={styles.follow}>
-          <Key label="Go to the voice" isMain onPress={() => setFollowing(true)} />
-        </View>
-      )}
+      <BackKeys isFollowing={isFollowing} onFollow={() => setFollowing(true)} />
     </View>
   );
 }
@@ -139,9 +136,7 @@ const Paragraph = memo(
             {number === at ? (
               <LitLine line={line} number={item.from + number} />
             ) : (
-              <Text onPress={() => narrator.playFrom(item.from + number)} suppressHighlighting>
-                {line.text}
-              </Text>
+              <TapLine line={line} number={item.from + number} />
             )}
           </Text>
         ))}
@@ -151,6 +146,23 @@ const Paragraph = memo(
   (a, b) => a.item === b.item && a.at === b.at && a.size === b.size,
 );
 
+/** Every word can be tapped, to go there. The space before a word belongs to it. */
+const wordTexts = (line: Line, number: number, from: number, to: number) =>
+  line.words.slice(from, to).map((word, at) => (
+    <Text key={word.from} suppressHighlighting onPress={() => jumpTo(number, from + at)}>
+      {line.text.slice(line.words[from + at - 1]?.to ?? 0, word.to)}
+    </Text>
+  ));
+
+const TapLine = memo(function TapLine({ line, number }: { line: Line; number: number }) {
+  return (
+    <Text>
+      {wordTexts(line, number, 0, line.words.length)}
+      {line.text.slice(line.words.at(-1)?.to ?? 0)}
+    </Text>
+  );
+});
+
 /** The only part that is drawn again with every word. */
 function LitLine({ line, number }: { line: Line; number: number }) {
   const theme = useTheme();
@@ -158,21 +170,13 @@ function LitLine({ line, number }: { line: Line; number: number }) {
   const { from = 0, to = 0 } = line.words[word] ?? {};
   return (
     <Text testID="lit-line" style={{ backgroundColor: theme.lit, color: theme.onLit }}>
-      {line.text.slice(0, from)}
+      {wordTexts(line, number, 0, Math.max(0, word))}
+      {line.text.slice(line.words[word - 1]?.to ?? 0, from)}
       <Text testID="lit-word" style={{ backgroundColor: theme.word, color: theme.onWord }}>
         {line.text.slice(from, to)}
       </Text>
-      {line.words
-        .filter((one) => one.from >= to)
-        .map((one, at, rest) => (
-          // A word further on can be tapped, to jump there.
-          <Text
-            key={one.from}
-            suppressHighlighting
-            onPress={() => narrator.playFrom(number, line.words.indexOf(one))}>
-            {line.text.slice(at === 0 ? to : rest[at - 1].to, one.to)}
-          </Text>
-        ))}
+      {wordTexts(line, number, word + 1, line.words.length)}
+      {line.text.slice(line.words.at(-1)?.to ?? 0)}
     </Text>
   );
 }
@@ -184,7 +188,7 @@ function SectionHead({ section, number, from }: { section: Section; number: numb
       <Words kind="head" color={theme.muted} numberOfLines={1} style={styles.fill}>
         {`${number}. ${section.title}`}
       </Words>
-      <Key icon="play" says={`Read section ${number}`} onPress={() => narrator.playFrom(from)} />
+      <Key icon="play" says={`Read section ${number}`} onPress={() => jumpTo(from)} />
       <Key icon="bin" says={`Delete section ${number}`} onPress={() => void removeSection(section.id)} />
     </View>
   );
@@ -210,5 +214,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 14,
   },
-  follow: { position: 'absolute', bottom: 14, alignSelf: 'center' },
 });

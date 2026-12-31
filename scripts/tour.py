@@ -136,7 +136,8 @@ def check(name):
 def listen(seconds, name):
     """Waits for the first word, then watches the light and keeps a few screens."""
     began = time.time()
-    expect("Back 5 seconds", 40)
+    # However long the arrows skip, so one check that stops halfway doesn't fail all after it.
+    expect(" seconds", 40)
     while find("Getting the voice"):
         assert time.time() - began < 60, "the voice never came"
         time.sleep(0.1)
@@ -172,7 +173,8 @@ story = (
     "The last lamp on Gull Point\n\nNobody at Gull Point calls it a lighthouse. It is the lamp, and Orla Finch has "
     "wound its clockwork every evening for 31 years.\n\nThe crank takes two hundred turns. She counts them out loud, "
     "because the year she stopped counting was the year she forgot."
-)
+) + "\n\nThe wind turned in the night, and the lamp went round. Nobody saw a ship, and nobody slept." * 25
+# Long, because a slow Mac needs half a minute for a few taps, and what has ended can't be paused.
 
 # A Mac that just started can take minutes for this.
 simctl("bootstatus", "-b", timeout=400)
@@ -225,11 +227,37 @@ def _():
     tap("Pause")
 
 
+@check("Opens speed, timer and skips")
+def _():
+    paste(story)
+    listen(1, "before-choices")
+    tap("Speed 1, sleep timer")
+    tap("Stop after 15 minutes")
+    tap("Skip 15 seconds")
+    expect("Forward 15 seconds")
+    assert any("stops in 15 min" in label for label, _ in elements()), "the bar doesn't tell of the timer"
+    shot("choices")
+    tap("Skip 5 seconds")
+    tap("Off")
+    tap("Speed 1, sleep timer")
+    tap("Pause")
+
+
+@check("Goes on when Shortcuts ask for it")
+def _():
+    simctl("openurl", "altervox://go-on")
+    time.sleep(2)
+    if find("Open"):
+        tap("Open")
+    listen(1, "go-on")
+    tap("Pause")
+
+
 @check("Adds a section")
 def _():
     tap("Adds a section")
     paste("A second paste comes here. It waits for its turn.")
-    expect("Added as section 2")
+    expect("Delete section 2")
     shot("section")
     tap("Back")
     tap("Starts new")

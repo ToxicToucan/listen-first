@@ -1,15 +1,16 @@
 /** The bar that plays. It is always in the same place, and everything for listening is on it. */
 
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { narrator, setSpeed, type Desk } from '@/state/desk';
+import { narrator, type Desk } from '@/state/desk';
 import { speakerOf } from '@/voice/on-phone/speakers';
-import { skipSeconds, speeds } from '@/voice/narrator';
 
+import { Listening, sleepWords } from './listening';
 import { Key, Words } from './parts';
 import { gap, useTheme } from './theme';
-import { useDesk, useNarration } from './use-desk';
+import { useDesk, useNarration, useNarrationPart } from './use-desk';
 
 /** The voice that is used, in a word or two. */
 export function voiceName({ voice, pc }: Desk): string {
@@ -17,14 +18,32 @@ export function voiceName({ voice, pc }: Desk): string {
   return speakerOf(voice.id)?.name ?? 'iPhone';
 }
 
+const timeLeft = (seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return 'under a minute left';
+  if (minutes < 60) return `${minutes} min left`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
+};
+
+/** The drawing on the speed key says that there is more behind it, where there is room. */
+const widthForIcon = 340;
+
 type Edges = { bottom: number; left?: number; right?: number };
 
 /** Its color runs to the edges of the screen, and `insets` keep the keys clear of the camera and the clock. */
-export function Dock({ insets }: { insets: Edges }) {
+export function Dock({ insets, onOpen }: { insets: Edges; onOpen?: (isOpen: boolean) => void }) {
   const theme = useTheme();
   const desk = useDesk();
-  const { status, line, isWaiting, isStandIn, isSilent, speed } = useNarration();
+  const { status, isWaiting, isStandIn, isSilent, speed } = useNarration();
   const { length } = desk.lines;
+  const [isOpen, setOpen] = useState(false);
+  const [width, setWidth] = useState(0);
+  // Read through the narration, or the first answer would be kept.
+  const share = useNarrationPart(() => Math.round((narrator.times().done / narrator.times().all) * 100));
+  const left = useNarrationPart((now) => {
+    const { done, all } = narrator.times();
+    return sleepWords(now.sleep) ?? timeLeft((all - done) / now.speed);
+  });
   const isPlaying = status === 'playing';
   const said = isSilent
     ? 'No voice can read this'
@@ -35,9 +54,8 @@ export function Dock({ insets }: { insets: Edges }) {
         : status === 'finished'
           ? 'That was all of it'
           : length > 0
-            ? `${Math.round((line / length) * 100)}% · ${voiceName(desk)}`
+            ? `${share}% · ${left} · ${voiceName(desk)}`
             : 'Nothing to read yet';
-  const next = speeds[(speeds.indexOf(speed as 1) + 1) % speeds.length];
   return (
     <View
       style={[
@@ -53,11 +71,12 @@ export function Dock({ insets }: { insets: Edges }) {
       <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
         {said}
       </Words>
-      <View style={styles.keys}>
+      {isOpen && <Listening />}
+      <View style={styles.keys} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
         <Key
           icon="rewind"
-          says={`Back ${skipSeconds} seconds`}
-          onPress={() => narrator.skip(-skipSeconds)}
+          says={`Back ${desk.skip} seconds`}
+          onPress={() => narrator.skip(-desk.skip)}
           style={styles.key}
         />
         <Key
@@ -70,15 +89,20 @@ export function Dock({ insets }: { insets: Edges }) {
         />
         <Key
           icon="skip"
-          says={`Forward ${skipSeconds} seconds`}
-          onPress={() => narrator.skip(skipSeconds)}
+          says={`Forward ${desk.skip} seconds`}
+          onPress={() => narrator.skip(desk.skip)}
           style={styles.key}
         />
         <Key
           label={`${speed}×`}
-          says={`Speed ${speed}. Changes to ${next}`}
-          onPress={() => setSpeed(next)}
-          style={styles.speed}
+          icon={width >= widthForIcon ? 'clock' : undefined}
+          says={`Speed ${speed}, sleep timer and more`}
+          isOn={isOpen}
+          onPress={() => {
+            setOpen(!isOpen);
+            onOpen?.(!isOpen);
+          }}
+          style={[styles.speed, width >= widthForIcon && styles.wider]}
         />
         <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={styles.key} />
       </View>
@@ -91,5 +115,6 @@ const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
   key: { flexGrow: 1, flexBasis: 0, minHeight: 48, width: undefined },
   play: { flexGrow: 1.6, flexBasis: 0, minHeight: 48, width: undefined },
+  wider: { flexGrow: 1.9 },
   speed: { flexGrow: 1.3, flexBasis: 0, paddingHorizontal: 0 },
 });

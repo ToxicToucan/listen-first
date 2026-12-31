@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFile, type Desk } from '@/state/desk';
+import { openDoc, removeDoc, takeFile, tell, type Desk } from '@/state/desk';
 import { Dock, voiceName } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
@@ -23,10 +23,11 @@ async function pickFile() {
   if (file) await takeFile(file.uri, file.name, file.mimeType);
 }
 
-async function takePhoto() {
-  const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-  // Without the camera, a photo that was taken before still works.
-  const { assets } = await (granted
+async function takePhoto(from: 'camera' | 'library') {
+  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    return tell('Alter Vox may not use the camera. You can change that in Settings, or pick a photo.');
+  }
+  const { assets } = await (from === 'camera'
     ? ImagePicker.launchCameraAsync()
     : ImagePicker.launchImageLibraryAsync());
   const photo = assets?.[0];
@@ -59,9 +60,22 @@ export default function Home() {
             says="Open a file"
             icon="file"
             onPress={() => void pickFile()}
-            style={styles.grow}
+            style={styles.way}
           />
-          <Key label="Photo" icon="camera" onPress={() => void takePhoto()} style={styles.grow} />
+          <Key
+            label="Photo"
+            says="Pick a photo to read"
+            icon="photo"
+            onPress={() => void takePhoto('library')}
+            style={styles.way}
+          />
+          <Key
+            label="Camera"
+            says="Take a photo of a page"
+            icon="camera"
+            onPress={() => void takePhoto('camera')}
+            style={styles.way}
+          />
         </View>
         <Choices desk={desk} />
         <VoiceOffer />
@@ -142,6 +156,7 @@ function RecentRow({ doc }: { doc: Doc }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
+  way: { flex: 1, paddingHorizontal: 2 },
   side: { paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   keys: { flexDirection: 'row', gap: gap.sm },

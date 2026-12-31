@@ -4,6 +4,8 @@
  * where a number after a vowel says how much weight it has.
  */
 
+import { soundsHere } from './same-spelling';
+
 /** Sounds of one word, or a mark such as a comma that makes the voice pause. */
 export type Sound = { phones: string[]; word: number } | { mark: string; word: number };
 
@@ -12,6 +14,8 @@ export type Dictionary = {
   find: (word: string) => string[] | null;
   /** The best guess from how it is spelled. Many names are in no list. */
   guess: (word: string) => string[];
+  /** From American sounds to the way this list says them. */
+  turn?: (word: string, phones: string[]) => string[];
 };
 
 const ones = (
@@ -223,12 +227,17 @@ const vowel = /\d$/;
 export function readAloud(words: string[], dictionary: Dictionary): Sound[] {
   const sounds: Sound[] = [];
   words.forEach((text, word) => {
+    const here = soundsHere(words, word);
     const said = sayNumbers(
       plainLetters(text.replace(/[‘’ʼ`]/g, "'"))
         .replace(/&/g, ' and ')
         .replace(/@/g, ' at '),
     );
     for (const [part] of said.matchAll(/[a-z]+(?:'[a-z]+)*|\.{3}|[.,!?;:—–()]/gi)) {
+      if (here && /[a-z]/i.test(part)) {
+        sounds.push({ phones: dictionary.turn?.(part.toLowerCase(), here) ?? here, word });
+        continue;
+      }
       if (/[a-z]/i.test(part)) {
         sounds.push(...sayWord(part, dictionary).map((phones) => ({ phones, word })));
         continue;

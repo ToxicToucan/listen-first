@@ -3,19 +3,35 @@ import ExpoModulesCore
 import MediaPlayer
 
 /// Puts Listen on the lock screen and passes on what the player taps there or on headphones.
-/// It never gets the words or the game: the title is the same for everything.
 public final class ListenControlsModule: Module {
   private var targets: [(command: MPRemoteCommand, target: Any)] = []
   private var observers: [NSObjectProtocol] = []
   /// iOS puts an app to sleep in the short gap between two sentences when nothing plays, so silence does.
   private var silence: AVAudioPlayer?
+  private var title = ""
+  private var wantedObserver: NSObjectProtocol?
+  private var skipSeconds = 5
 
   public func definition() -> ModuleDefinition {
     Name("ListenControls")
 
-    Events("onCommand")
+    Events("onCommand", "onWanted")
 
-    AsyncFunction("playing") { (title: String) throws in
+    // Shortcuts and the Action button leave what they want in the settings, because the app may still be starting.
+    OnCreate {
+      self.wantedObserver = NotificationCenter.default.addObserver(
+        forName: Notification.Name("ListenWanted"), object: nil, queue: .main
+      ) { [weak self] _ in self?.sendEvent("onWanted", [:]) }
+    }
+
+    /// What was asked for, once.
+    Function("takeWanted") { () -> [String: String]? in
+      let wanted = UserDefaults.standard.dictionary(forKey: "ListenWanted") as? [String: String]
+      if wanted != nil { UserDefaults.standard.removeObject(forKey: "ListenWanted") }
+      return wanted
+    }
+
+    AsyncFunction("playing") { (title: String, done: Double, all: Double, speed: Double) throws in
       let session = AVAudioSession.sharedInstance()
       // Someone who taps Listen wants to hear it, so this also plays in silent mode, like an audiobook.
       try session.setCategory(.playback, mode: .spokenAudio)
@@ -26,13 +42,25 @@ public final class ListenControlsModule: Module {
       }
       self.silence?.play()
       self.listen()
-      self.show(title, rate: 1)
+      self.title = title
+      self.show(done: done, all: all, speed: speed, isPlaying: true)
     }.runOnQueue(.main)
 
-    AsyncFunction("paused") { (title: String) in
+    AsyncFunction("moved") { (done: Double, all: Double, speed: Double) in
+      guard self.silence != nil else { return }
+      self.show(done: done, all: all, speed: speed, isPlaying: true)
+    }.runOnQueue(.main)
+
+    AsyncFunction("paused") { (title: String, done: Double, all: Double) in
       guard self.silence != nil else { return }
       self.silence?.pause()
-      self.show(title, rate: 0)
+      self.title = title
+      self.show(done: done, all: all, speed: 1, isPlaying: false)
+    }.runOnQueue(.main)
+
+    AsyncFunction("setSkip") { (seconds: Int) in
+      self.skipSeconds = seconds
+      self.showSkip()
     }.runOnQueue(.main)
 
     AsyncFunction("stopped") {
@@ -40,20 +68,25 @@ public final class ListenControlsModule: Module {
     }.runOnQueue(.main)
 
     OnDestroy {
+      if let observer = self.wantedObserver { NotificationCenter.default.removeObserver(observer) }
       DispatchQueue.main.async { self.end() }
     }
   }
 
-  /// The title and the play button on the lock screen.
-  private func show(_ title: String, rate: Double) {
+  /// The title, the time and the play button on the lock screen. The time is a guess, and a line of a book
+  /// has no place to be dragged to, so the bar only shows how far it is.
+  private func show(done: Double, all: Double, speed: Double, isPlaying: Bool) {
     let info = Bundle.main.infoDictionary
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [
       MPMediaItemPropertyTitle: title,
       MPMediaItemPropertyArtist: (info?["CFBundleDisplayName"] ?? info?["CFBundleName"]) as? String ?? "",
       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-      MPNowPlayingInfoPropertyPlaybackRate: rate,
+      MPMediaItemPropertyPlaybackDuration: all,
+      MPNowPlayingInfoPropertyElapsedPlaybackTime: min(done, all),
+      MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+      MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? speed : 0.0,
     ]
-    MPNowPlayingInfoCenter.default().playbackState = rate > 0 ? .playing : .paused
+    MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
   }
 
   /// Asks iOS for the buttons of the lock screen and of headphones, and passes each tap on to the app.
@@ -68,9 +101,7 @@ public final class ListenControlsModule: Module {
       (center.skipForwardCommand, "forward"),
       (center.skipBackwardCommand, "back"),
     ]
-    // iOS draws the number in the arrows. The same as skipSeconds in src/domain/listen/skip.ts.
-    center.skipForwardCommand.preferredIntervals = [5]
-    center.skipBackwardCommand.preferredIntervals = [5]
+    showSkip()
     // With these on, iOS can show them in place of the arrows.
     center.nextTrackCommand.isEnabled = false
     center.previousTrackCommand.isEnabled = false
@@ -99,6 +130,13 @@ public final class ListenControlsModule: Module {
         if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { self?.send("pause") }
       },
     ]
+  }
+
+  /// iOS draws the number in the arrows.
+  private func showSkip() {
+    let center = MPRemoteCommandCenter.shared()
+    center.skipForwardCommand.preferredIntervals = [NSNumber(value: skipSeconds)]
+    center.skipBackwardCommand.preferredIntervals = [NSNumber(value: skipSeconds)]
   }
 
   private func send(_ command: String) {

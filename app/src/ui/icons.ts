@@ -27,6 +27,10 @@ export const icons = {
   covers: 'M1 0h4v4h-4zM6 0h4v4h-4zM1 5h4v4h-4zM6 5h4v4h-4z',
   paste: 'M4 0h3v1h2v9H2V1h2zM4 1v1h3V1zM3 3v6h5V3zM4 4h3v1H4zM4 6h3v1H4z',
   camera: 'M3 1h5v1h3v7H0V2h3zM4 3v1H3v3h1v1h3V7h1V4H7V3zM4 4h3v3H4z',
+  clock:
+    'M2 0h7v1h-7zM1 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM5 5h4v1h-4zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM1 8h1v1h-1zM9 8h1v1h-1zM2 9h7v1h-7z',
+  pen: 'M8 0h1v1h1v1h1v1h-1v1h-1V3H8V2H7V1h1zM6 2h1v1h1v1h1v1H8v1H7v1H6v1H5v1H4v1H1V7h1V6h1V5h1V4h1V3h1zM2 8v1h1V8z',
+  photo: 'M0 1h11v8H0zM1 2v5h1V6h1V5h1V4h1v1h1v1h1V5h1v1h1v1h1V2zM7 3h2v1H7z',
   file: 'M2 0h5v1h1v1h1v8H2zM3 1v8h5V3H6V1z',
 } as const;
 export type IconName = keyof typeof icons;

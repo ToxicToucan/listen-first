@@ -3,21 +3,39 @@
  * and is read at once. Pages of the app only ask it and show it.
  */
 
+import { getStringAsync } from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
 
-import { addressIn, indexOfPlace, sectionLines, type Doc, type PasteMode, type Section } from '@/domain/doc';
+import {
+  addressIn,
+  findPlace,
+  placeAt,
+  sectionLines,
+  type Doc,
+  type PasteMode,
+  type Section,
+} from '@/domain/doc';
 import { Listeners } from '@/domain/listeners';
 import { articleIn, bookIn, wordFileIn } from '@/domain/markup';
-import { isPlain, pageLines, readingOf, type Page, type PageLine, type Reading } from '@/domain/pages';
+import {
+  isPlain,
+  missingPage,
+  PageLiner,
+  readingOf,
+  type Page,
+  type PageLine,
+  type Reading,
+} from '@/domain/pages';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
-import { keepFile, keptFile } from '@/files/keep';
+import { keepFile, keepText, keptFile } from '@/files/keep';
 import { pageReader } from '@/files/page-reader';
 import type { OpenedPages } from '@/files/page-reader.types';
 import { dropFolder, folderOf } from '@/files/pictures';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
-import { Narrator, type Choice } from '@/voice/narrator';
+import { lockScreen } from '@/voice/lock-screen';
+import { Narrator, skipLengths, type Choice } from '@/voice/narrator';
 import { kokoro } from '@/voice/on-phone/kokoro';
 import { getPack, packState, removePack } from '@/voice/on-phone/packs';
 import { phonon } from '@/voice/on-phone/phonon';
@@ -42,6 +60,12 @@ export type Desk = {
   pasteMode: PasteMode;
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   textSize: number;
+  /** Seconds of the two arrows. */
+  skip: number;
+  /** The screen stays on while something is read. */
+  isAwake: boolean;
+  /** Where it was before a tap on another word, for a while. */
+  before: { line: number; word: number } | null;
   /** The name of a theme, or `auto` to follow the iPhone. */
   theme: string;
   pc: { link: PcLink; answer: PcAnswer | null; state: 'looking' | 'here' | 'gone' | 'key' } | null;
@@ -63,6 +87,9 @@ let desk: Desk = {
   pasteMode: 'new',
   voice: { from: 'phone', id: '' },
   textSize: 1,
+  skip: skipLengths[0],
+  isAwake: false,
+  before: null,
   theme: 'auto',
   pc: null,
 };
@@ -116,10 +143,13 @@ async function begin() {
     pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
+    skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
+    isAwake: saved.awake === 'on',
     theme: saved.theme ?? 'auto',
     pc: link && { link, answer: null, state: 'looking' },
   });
   narrator.setSpeed(Number(saved.speed) || 1);
+  narrator.setSkip(desk.skip);
   applyVoice();
   sourceOf(desk.voice.from)
     ?.prepare(desk.voice.id)
@@ -241,6 +271,15 @@ export function setSpeed(speed: number) {
   narrator.setSpeed(speed);
   void library.setSetting('speed', String(speed));
 }
+export function setSkip(skip: number) {
+  set({ skip });
+  narrator.setSkip(skip);
+  void library.setSetting('skip', String(skip));
+}
+export function setAwake(isAwake: boolean) {
+  set({ isAwake });
+  void library.setSetting('awake', isAwake ? 'on' : 'off');
+}
 export function setPasteMode(pasteMode: PasteMode) {
   set({ pasteMode });
   void library.setSetting('pasteMode', pasteMode);
@@ -261,7 +300,7 @@ function keepPlace() {
   const { doc, lines } = desk;
   const { line, word, status } = narrator.now;
   if (!doc || !lines[line] || status === 'idle') return;
-  const place = { line: lines[line].id, word };
+  const place = placeAt(lines[line], word);
   // Each line is enough while it reads. The word counts once it stops.
   const key = `${doc.id} ${place.line} ${status === 'playing' ? '' : word}`;
   if (key === saved) return;
@@ -270,6 +309,26 @@ function keepPlace() {
   library.setPlace(doc.id, place, done).catch(() => undefined);
 }
 narrator.subscribe(keepPlace);
+
+const backShown = 30_000;
+let backTimer: ReturnType<typeof setTimeout> | undefined;
+function setBefore(before: Desk['before']) {
+  clearTimeout(backTimer);
+  if (before !== desk.before) set({ before });
+  if (before) backTimer = setTimeout(() => set({ before: null }), backShown);
+}
+/** Goes to a word that was tapped. The way back stays for half a minute, for a tap that wasn't meant. */
+export function jumpTo(line: number, word = 0) {
+  const { line: was, word: from, status } = narrator.now;
+  // After several taps in a row, the place before the first one is still the one that counts.
+  if (status === 'playing' || status === 'paused') setBefore(desk.before ?? { line: was, word: from });
+  narrator.playFrom(line, word);
+}
+export function jumpBack() {
+  const { before } = desk;
+  setBefore(null);
+  if (before) narrator.playFrom(before.line, before.word);
+}
 
 // ---- Coming in
 
@@ -280,11 +339,28 @@ export async function takeText(text: string, title?: string): Promise<void> {
   if (address) return takeAddress(address);
   const paragraphs = paragraphsOf(text);
   if (paragraphs.length === 0) return tell('There is no text to read in that.');
-  await takeParagraphs([paragraphs], title);
+  await takeParagraphs([paragraphs], title, false, { text, ending: 'txt' });
+}
+
+/** The file or the text that something was taken from. */
+type Origin = { ending: string } & ({ file: string } | { text: string });
+function keepOrigin(doc: string, section: string, origin: Origin) {
+  const name = `${section}.${origin.ending}`;
+  try {
+    if ('file' in origin) keepFile(origin.file, folderOf(doc), name);
+    else keepText(origin.text, folderOf(doc), name);
+  } catch {
+    // The text itself is in the library, so this can be missed.
+  }
 }
 
 /** Text goes in something new, or in the last text as the next section. */
-async function takeParagraphs(chapters: Paragraph[][], title?: string, isOwn = false): Promise<void> {
+async function takeParagraphs(
+  chapters: Paragraph[][],
+  title: string | undefined,
+  isOwn: boolean,
+  origin: Origin,
+): Promise<void> {
   const sections: Section[] = chapters.map((paragraphs) => ({
     id: newId(),
     title: titleOf(paragraphs),
@@ -292,7 +368,7 @@ async function takeParagraphs(chapters: Paragraph[][], title?: string, isOwn = f
   }));
   const target = desk.pasteMode === 'add' && !isOwn ? addTarget(desk) : null;
   const isFull = target ? await addTo(target, sections) : false;
-  if (isFull) return;
+  if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
   turn += 1;
   const letters = sections.flatMap((one) => one.paragraphs).reduce((sum, { text }) => sum + text.length, 0);
   const doc: Doc = {
@@ -308,12 +384,13 @@ async function takeParagraphs(chapters: Paragraph[][], title?: string, isOwn = f
   };
   const lines = sections.flatMap(sectionLines);
   // It is read before it is saved, so nothing waits for the storage.
-  set({ doc, sections, pages: [], lines, picking: null, busy: null });
+  set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null });
   narrator.open(lines, doc.title);
   narrator.play();
   show('/read');
   await library.addDoc(doc);
   for (const section of sections) await library.addSection(doc.id, section);
+  keepOrigin(doc.id, sections[0].id, origin);
   await refresh();
 }
 
@@ -349,7 +426,7 @@ export async function removeSection(id: string): Promise<void> {
   const sections = desk.sections.filter((section) => section.id !== id);
   if (!doc || sections.length === 0 || sections.length === desk.sections.length) return;
   const lines = sections.flatMap(sectionLines);
-  set({ sections, lines });
+  set({ sections, lines, before: null });
   narrator.replace(lines);
   await library.removeSection(doc.id, id);
 }
@@ -380,7 +457,7 @@ export async function takeAddress(address: string): Promise<void> {
       ? { title: '', paragraphs: paragraphsOf(html) }
       : articleIn(html.slice(0, largestPage));
     if (paragraphs.length === 0) return tell('There is no text to read on that page.');
-    await takeParagraphs([paragraphs], title);
+    await takeParagraphs([paragraphs], title, false, { text: html, ending: isPlainText ? 'txt' : 'html' });
   } catch {
     if (mine === turn) tell('That page didn’t open. Copy its text and paste that.');
   } finally {
@@ -412,17 +489,19 @@ export async function takeFile(file: string, name: string, type = ''): Promise<v
     }
     const bytes = await bytesOf(file);
     if (mine !== turn) return;
-    if (ending === 'docx') return await takeParagraphs(some([wordFileIn(bytes)]), nameOnly(name), true);
+    const origin = { file, ending: ending || 'txt' };
+    if (ending === 'docx')
+      return await takeParagraphs(some([wordFileIn(bytes)]), nameOnly(name), true, origin);
     if (ending === 'epub') {
       const { title, chapters } = bookIn(bytes);
-      return await takeParagraphs(some(chapters), title || nameOnly(name), true);
+      return await takeParagraphs(some(chapters), title || nameOnly(name), true, origin);
     }
     const text = new TextDecoder().decode(bytes);
     if (/^x?html?$/.test(ending)) {
       const { title, paragraphs } = articleIn(text);
-      return await takeParagraphs(some([paragraphs]), title || nameOnly(name), true);
+      return await takeParagraphs(some([paragraphs]), title || nameOnly(name), true, origin);
     }
-    await takeParagraphs(some([paragraphsOf(text)]), nameOnly(name), true);
+    await takeParagraphs(some([paragraphsOf(text)]), nameOnly(name), true, origin);
   } catch (error) {
     if (mine !== turn) return;
     tell(
@@ -443,11 +522,16 @@ function some(chapters: Paragraph[][]): Paragraph[][] {
 
 // ---- Pages of a PDF or a photo
 
-const linesOfPages = (pages: OpenPage[]) =>
-  pageLines(
-    pages.map(({ page }) => page),
-    pages.map(({ reading }) => reading),
-  );
+/** Makes the lines of the pages that are open. New pages are added to it, so a long book isn't gone through again. */
+let liner = new PageLiner();
+function linesOfPages(pages: OpenPage[]): PageLine[] {
+  liner = new PageLiner();
+  pages.forEach(({ page, reading }) => liner.add(page, reading));
+  return liner.lines;
+}
+/** The document whose pages are still being read in. */
+let readingIn: string | null = null;
+let reads = 0;
 
 async function takePages(file: string, name: string, isPdf: boolean, mine: number): Promise<void> {
   const id = randomUUID();
@@ -472,7 +556,7 @@ async function takePages(file: string, name: string, isPdf: boolean, mine: numbe
     source: isPdf ? 'source.pdf' : null,
   };
   // With one column there is nothing to ask, so it reads at once.
-  set({ doc, sections: [], pages, lines, picking: isClear ? null : 0, busy: null });
+  set({ doc, sections: [], pages, lines, picking: isClear ? null : 0, busy: null, before: null });
   narrator.open(lines, doc.title);
   if (isClear && lines.length > 0) narrator.play();
   show('/read');
@@ -484,15 +568,23 @@ async function takePages(file: string, name: string, isPdf: boolean, mine: numbe
 
 /** Reads the other pages in while the first one is heard. */
 async function readOn(id: string, opened: OpenedPages, from: number, isWaiting = false): Promise<void> {
-  const isOpen = () => desk.doc?.id === id;
+  // Closed and opened again, a new round has taken over.
+  const round = ++reads;
+  const isOpen = () => desk.doc?.id === id && round === reads;
   let fresh: OpenPage[] = [];
-  const give = () => {
-    if (!isOpen() || fresh.length === 0) return;
+  if (from < opened.count) {
+    readingIn = id;
+    narrator.extend(desk.lines, true);
+  }
+  const give = (isLast = false) => {
+    if (!isOpen()) return;
+    if (isLast) readingIn = null;
     const pages = [...desk.pages, ...fresh];
+    fresh.forEach(({ page, reading }) => liner.add(page, reading));
     fresh = [];
-    const lines = linesOfPages(pages);
+    const { lines } = liner;
     set({ pages, lines });
-    narrator.extend(lines);
+    narrator.extend(lines, !isLast);
     if (isWaiting && lines.length > 0) {
       // The first page had no words, such as a cover.
       isWaiting = false;
@@ -501,14 +593,14 @@ async function readOn(id: string, opened: OpenedPages, from: number, isWaiting =
   };
   for (let number = from; number < opened.count && isOpen(); number++) {
     const page = await opened.read(number).catch(() => null);
-    if (!page) continue;
-    const reading = readingOf(page);
-    await library.addPage(id, number, page, reading);
-    fresh.push({ page, reading });
+    const reading = readingOf(page ?? missingPage);
+    // A page that doesn't open isn't kept, and the ones after it keep their numbers.
+    if (page) await library.addPage(id, number, page, reading);
+    fresh.push({ page: page ?? missingPage, reading });
     // One by one at first, and later in bunches, which is less work for a long book.
     if (number < 6 || fresh.length >= 12) give();
   }
-  give();
+  give(true);
   if (!isOpen()) return;
   const minutes = minutesOf(desk.lines.reduce((sum, { text }) => sum + text.length, 0));
   set({ doc: { ...desk.doc!, minutes } });
@@ -545,8 +637,9 @@ export function finishPicking() {
   const { picking, doc, pages } = desk;
   if (picking === null || !doc) return;
   const lines = linesOfPages(pages);
-  set({ picking: null, lines });
+  set({ picking: null, lines, before: null });
   narrator.open(lines, doc.title);
+  if (readingIn === doc.id) narrator.extend(lines, true);
   const first = (lines as PageLine[]).findIndex(({ spots }) => spots[0]?.page === picking);
   if (first >= 0) narrator.playFrom(first);
   library.setReading(doc.id, picking, pages[picking].reading).catch(() => undefined);
@@ -570,8 +663,9 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
   const lines = doc.kind === 'pages' ? linesOfPages(pages) : sections.flatMap(sectionLines);
   const isUnpicked =
     doc.kind === 'pages' && pages[0]?.reading.order.length === 0 && pages[0].reading.areas.length > 0;
-  set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null });
-  narrator.open(lines, doc.title, indexOfPlace(lines, doc.place), doc.place?.word ?? 0);
+  set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null, before: null });
+  const place = findPlace(lines, doc.place, doc.done);
+  narrator.open(lines, doc.title, place.line, place.word);
   if (isShown) show('/read');
   await library.touch(id);
   await refresh();
@@ -588,6 +682,17 @@ async function finishReading({ id, source: name }: Doc, from: number) {
   if (opened) await readOn(id, opened, from);
 }
 
+export async function renameDoc(id: string, name: string): Promise<void> {
+  const title = name.trim();
+  if (!title) return;
+  if (desk.doc?.id === id) {
+    set({ doc: { ...desk.doc, title } });
+    narrator.rename(title);
+  }
+  await library.rename(id, title);
+  await refresh();
+}
+
 export async function removeDoc(doc: Doc): Promise<void> {
   if (desk.doc?.id === doc.id) closeDoc();
   await library.setDeleted(doc.id, true);
@@ -601,8 +706,31 @@ export async function removeDoc(doc: Doc): Promise<void> {
 function closeDoc() {
   turn += 1;
   narrator.close();
-  set({ doc: null, sections: [], pages: [], lines: [], picking: null });
+  set({ doc: null, sections: [], pages: [], lines: [], picking: null, before: null });
 }
+
+// ---- From Shortcuts and the Action button
+
+/** Reads on: what is open, or else what was read last. */
+export async function goOn(): Promise<void> {
+  await start();
+  const last = desk.doc ?? desk.recent[0];
+  if (!last) return tell('Nothing to go on with yet. Paste something first.');
+  if (!(await openDoc(last.id)) || desk.picking !== null) return;
+  if (narrator.now.status !== 'playing') narrator.play();
+}
+export async function readCopied(): Promise<void> {
+  const text = await getStringAsync().catch(() => '');
+  if (text.trim()) await takeText(text);
+  else tell('Nothing to paste. Copy some text first.');
+}
+export async function lookForWanted(): Promise<void> {
+  const wanted = lockScreen?.takeWanted();
+  if (wanted?.what === 'go-on') await goOn();
+  else if (wanted?.what === 'copied') await readCopied();
+  else if (wanted?.what === 'text' && wanted.text.trim()) await takeText(wanted.text);
+}
+lockScreen?.addListener('onWanted', () => void lookForWanted());
 
 // ---- From other apps
 
@@ -624,6 +752,12 @@ export function takeLink(link: string): boolean {
   }
   if (link.startsWith('file://')) {
     void takeFile(link, decodeURIComponent(link.split('/').at(-1) ?? ''));
+    return true;
+  }
+  // The same as Shortcuts, for a link on a website or in a note.
+  const asked = /^[\w.+-]+:\/\/\/?(go-on|copied)\/?$/.exec(link)?.[1];
+  if (asked) {
+    void (asked === 'go-on' ? goOn() : readCopied());
     return true;
   }
   const shared = /^[\w.+-]+:\/\/\/?shared\/?(?:\?(.*))?$/.exec(link);
