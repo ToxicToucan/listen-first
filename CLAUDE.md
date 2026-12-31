@@ -14,8 +14,11 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
 - No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
 - No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.
-- The voices on the iPhone are in `app/src/voice/on-phone`: Kokoro and Phonon, each one download. Every list of voices has the same four groups (`groups` in `source.ts`), across engines.
+- The voices on the iPhone are in `app/src/voice/on-phone`: Kokoro, Phonon and Pokka, each one download. Every list of voices has the same groups (`groups` in `source.ts`), across engines.
 - Phonon doesn't tell when it says a word. `word-light.ts` works it out from the sound: half of the words within 0.04 s and 97 of 100 within 0.16 s, over 64 recordings. Kokoro is exact.
+- Each line has a `language` (`domain/language.ts`). French lines go to `Choice.french`, which only Pokka has, or else to the iPhone's own French voice, and the others to the voice that was picked. French text isn't changed by `spoken.ts`, because Pokka reads its own numbers.
+- Pokka is built from `pokka` on the Mac. It guesses the time of a word at first and gives it exactly at the end of the sentence, so `Take` lets a time move. It keeps its memory only while it is used: `applyVoice` lets the others rest.
+- `narrator.wake` goes on from the same word when a voice stopped while the phone was locked.
 - Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
 - A paste starts new, or adds a section when that is picked. What was open waits in Recent.

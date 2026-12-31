@@ -3,6 +3,7 @@
  * picked into lines to read. Every word keeps its place on the page, so the light can move there.
  */
 
+import { languageOf, type Language } from './language';
 import { join, sentencesOf, wordsOf, type Line } from './text';
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -181,7 +182,8 @@ export function isPlain({ areas, order }: Reading): boolean {
 
 /** `id` is the place of a word in the file: its row and its number there. Another order changes nothing about it. */
 type PieceWord = { at: number; spot: Spot; id: string };
-type Piece = { text: string; words: PieceWord[]; isHead: boolean };
+/** `usual` is the language of the page. */
+type Piece = { text: string; words: PieceWord[]; isHead: boolean; usual?: Language };
 
 /** The paragraphs of a page in the order that was picked. */
 function piecesOf(page: Page, { areas, order }: Reading, number: number): Piece[] {
@@ -240,6 +242,8 @@ export class PageLiner {
     const number = this.count++;
     if (!reading) return;
     const found = piecesOf(page, reading, number);
+    const usual = languageOf(found.map(({ text }) => text).join(' '));
+    for (const piece of found) piece.usual = usual;
     const [first] = found;
     const before = this.pieces.at(-1);
     if (first && before && !first.isHead && isOpenEnd(before)) {
@@ -271,14 +275,15 @@ export function pageLines(pages: Page[], readings: (Reading | undefined)[]): Pag
 /** Stands in for a page that couldn't be opened, so the pages after it keep their numbers. */
 export const missingPage: Page = { width: 612, height: 792, image: '', rows: [] };
 
-function linesOfPiece({ text, words, isHead }: Piece): PageLine[] {
+function linesOfPiece({ text, words, isHead, usual }: Piece): PageLine[] {
   const sentences = sentencesOf(text);
   let start = 0;
   return sentences.map((sentence, at) => {
     start = text.indexOf(sentence, start);
     const from = start;
     start += sentence.length;
-    const shown = wordsOf(sentence);
+    const language = languageOf(sentence, usual);
+    const shown = wordsOf(sentence, language);
     // The last one that starts before the end of the word. A word that was cut stands in two rows, and gets the first.
     const sourceOf = (place: number) =>
       words.find((one, next) => one.at >= place || (words[next + 1]?.at ?? Infinity) > place) ?? words[0];
@@ -290,6 +295,7 @@ function linesOfPiece({ text, words, isHead }: Piece): PageLine[] {
       para: words[0].id,
       text: sentence,
       words: shown,
+      language,
       isHead,
       rest: at < sentences.length - 1 ? 0 : isHead ? 0.45 : 0.3,
       spots: shown.map((word) => sourceOf(from + word.from).spot),

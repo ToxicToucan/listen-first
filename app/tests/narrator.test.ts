@@ -1,6 +1,6 @@
 import { linesOf, paragraphsOf } from '@/domain/text';
 import { Narrator } from '@/voice/narrator';
-import { CantSay, type VoiceSource } from '@/voice/source';
+import { CantSay, nobody, type VoiceSource } from '@/voice/source';
 
 const mockSaid: string[] = [];
 jest.mock('@/voice/phone', () => ({
@@ -63,4 +63,47 @@ test('a line that a voice has no sounds for is said by the phone, and only that 
   const said = await readAll([english]);
   expect(said.filter((one) => one.startsWith('phone'))).toEqual(['phone: Два тут.']);
   expect(said.at(-1)).toBe('kokoro: Three here.');
+});
+
+describe('a text with French in it', () => {
+  const mixed = linesOf(
+    paragraphsOf('This is the first one. Voilà la deuxième, avec un chat. And the third is here.'),
+    'b',
+  );
+  const read = async (choice: Parameters<Narrator['choose']>[0]) => {
+    mockSaid.length = 0;
+    const narrator = new Narrator();
+    narrator.choose(choice);
+    narrator.open(mixed, 'Test');
+    narrator.play();
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(narrator.now.status).toBe('finished');
+    return mockSaid.map((one) => one.split(':')[0]);
+  };
+  const emma = { source: good('emma'), voice: 'emma' };
+  const sylvie = { source: good('sylvie'), voice: 'sylvie' };
+
+  test('gets the French voice for it, and only for it', async () => {
+    expect(await read({ voices: [emma], phoneVoice: null, french: sylvie })).toEqual([
+      'emma',
+      'sylvie',
+      'emma',
+    ]);
+  });
+  test('gets the iPhone’s French without one', async () => {
+    const said = await read({ voices: [emma], phoneVoice: null });
+    expect(said.filter((one) => one === 'phone')).toHaveLength(1);
+    expect(said.at(-1)).toBe('emma');
+  });
+  test('keeps the iPhone’s own voice for English', async () => {
+    expect(
+      await read({ voices: [{ source: nobody, voice: '' }], phoneVoice: null, french: sylvie }),
+    ).toContain('sylvie');
+    expect(mockSaid.filter((one) => one.startsWith('phone'))).toHaveLength(2);
+  });
+  test('goes on in English when the French voice fails', async () => {
+    const said = await read({ voices: [emma], phoneVoice: null, french: { source: gone(), voice: 'x' } });
+    expect(said.filter((one) => one === 'phone')).toHaveLength(1);
+    expect(said.at(-1)).toBe('emma');
+  });
 });

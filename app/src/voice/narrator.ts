@@ -10,7 +10,7 @@ import { speechOf, type Line } from '@/domain/text';
 import { lockScreen } from './lock-screen';
 import { hushPhone, sayOnPhone } from './phone';
 import { player } from './player';
-import { CantSay, type VoiceSource } from './source';
+import { CantSay, nobody, type VoiceSource } from './source';
 import { Take } from './take';
 
 export type Status = 'idle' | 'playing' | 'paused' | 'finished';
@@ -31,7 +31,13 @@ export type Narration = {
 /** At a time, in milliseconds, or at the end of the section or page. A sentence is always said to its end. */
 export type Sleep = { until: number } | 'part';
 /** The voice that was picked first, and then those that step in for it. Behind them all is the iPhone's own. */
-export type Choice = { voices: { source: VoiceSource; voice: string }[]; phoneVoice: string | null };
+type Voice = { source: VoiceSource; voice: string };
+export type Choice = {
+  voices: Voice[];
+  phoneVoice: string | null;
+  /** Says the French lines. Without it the iPhone's own French voice does. */
+  french?: Voice | null;
+};
 
 export const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export const skipLengths = [5, 10, 15, 30] as const;
@@ -199,9 +205,10 @@ export class Narrator {
   }
 
   choose(choice: Choice) {
-    const nameOf = ({ voices, phoneVoice }: Choice) =>
-      [...voices.map(({ voice }) => voice), phoneVoice].join();
+    const nameOf = ({ voices, phoneVoice, french }: Choice) =>
+      [...voices.map(({ voice }) => voice), phoneVoice, french?.voice].join();
     const isSame =
+      choice.voices.length === this.choice.voices.length &&
       nameOf(choice) === nameOf(this.choice) &&
       choice.voices.every(({ source }, at) => source === this.choice.voices[at].source);
     if (isSame) return;
@@ -257,6 +264,18 @@ export class Narrator {
     this.next = { line: this.state.line, piece: 0, skip: this.state.word };
     this.timer = setInterval(() => this.look(), looks);
     this.pump();
+  }
+
+  /**
+   * The app is in front again. Should the voice have stopped while the phone was locked, it goes on from the
+   * same word.
+   */
+  wake() {
+    if (this.state.status !== 'playing' || this.isOnPhone) return;
+    const place = player.place();
+    if (!place?.isDry || this.isOut()) return;
+    this.dropTakes((line) => this.takes.get(line)!.isDone);
+    this.playFrom(this.state.line, this.state.word);
   }
 
   pause() {
@@ -322,14 +341,20 @@ export class Narrator {
       if (mine !== this.run) return;
       this.phoneSpoke = true;
       const nothing = () => undefined;
-      sayOnPhone(line.text, phoneVoice, this.state.speed, {
-        onStart: nothing,
-        onWord: nothing,
-        onDone: nothing,
-        onError: nothing,
-      });
+      sayOnPhone(
+        line.text,
+        phoneVoice,
+        this.state.speed,
+        {
+          onStart: nothing,
+          onWord: nothing,
+          onDone: nothing,
+          onError: nothing,
+        },
+        line.language,
+      );
     };
-    const [first] = voices;
+    const first = this.voiceFor(line, voices[0]);
     if (!first) return onPhone();
     let given = 0;
     const take: Take = new Take(first.source, first.voice, line, () => {
@@ -426,9 +451,16 @@ export class Narrator {
     }
   }
 
+  /** The voice for the language of a line. */
+  private voiceFor({ language }: Line, usual?: Voice): Voice | undefined {
+    if (language !== 'fr') return usual;
+    return this.choice.french ?? (usual && { source: nobody, voice: '' });
+  }
+
   private take(line: number): Take | null {
-    const using = this.choice.voices[this.level];
-    if (!using || !this.lines[line]) return null;
+    const usual = this.choice.voices[this.level];
+    if (!usual || !this.lines[line]) return null;
+    const using = this.voiceFor(this.lines[line], usual)!;
     const old = this.takes.get(line);
     if (old) return old;
     const { length } = this.lines[line].text;
@@ -501,7 +533,8 @@ export class Narrator {
           : 0;
     this.quiet();
     this.dropTakes();
-    this.isOneLine = take?.problem instanceof CantSay;
+    // When the French voice fails, the other one is still there for the next line in its own language.
+    this.isOneLine = take?.problem instanceof CantSay || this.lines[broken].language === 'fr';
     this.level = this.isOneLine ? this.choice.voices.length : this.level + 1;
     this.set({ line: broken, word, isStandIn: !this.isOneLine, isWaiting: true });
     this.begin();
@@ -563,13 +596,19 @@ export class Narrator {
     };
     if (this.quietTimer) clearTimeout(this.quietTimer);
     this.quietTimer = setTimeout(() => this.state.isWaiting && onError(), longestQuiet);
-    sayOnPhone(text, this.choice.phoneVoice, speed, {
-      onStart: () => mine === this.run && this.set({ isWaiting: false }),
-      onWord: (place) => {
-        if (mine === this.run) this.set({ word: wordAt(place), isWaiting: false });
+    sayOnPhone(
+      text,
+      this.choice.phoneVoice,
+      speed,
+      {
+        onStart: () => mine === this.run && this.set({ isWaiting: false }),
+        onWord: (place) => {
+          if (mine === this.run) this.set({ word: wordAt(place), isWaiting: false });
+        },
+        onDone: goOn,
+        onError,
       },
-      onDone: goOn,
-      onError,
-    });
+      this.lines[line].language,
+    );
   }
 }

@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { lookForPc, lookForShared, lookForWanted, onWanted, start, takeWanted } from '@/state/desk';
+import { narrator, lookForPc, lookForShared, lookForWanted, onWanted, start, takeWanted } from '@/state/desk';
 import { useDesk } from '@/ui/use-desk';
 import { useTheme } from '@/ui/theme';
 
@@ -26,6 +26,7 @@ export default function Layout() {
     void start().then(lookForShared).then(lookForWanted);
     const listener = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
+      narrator.wake();
       void lookForShared().then(lookForWanted);
       void lookForPc();
     });

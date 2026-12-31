@@ -2,6 +2,8 @@
 
 import * as Speech from 'expo-speech';
 
+import type { Language } from '@/domain/language';
+
 export type PhoneVoice = { id: string; name: string; language: string; isBetter: boolean };
 
 /**
@@ -17,10 +19,17 @@ type Events = {
   onError: () => void;
 };
 
-export function sayOnPhone(text: string, voice: string | null, speed: number, events: Events): void {
+export function sayOnPhone(
+  text: string,
+  voice: string | null,
+  speed: number,
+  events: Events,
+  language: Language,
+): void {
   Speech.speak(text, {
-    language: 'en-US',
-    voice: voice ?? undefined,
+    // Each voice knows one language, and those that are picked are English.
+    language: language === 'fr' ? 'fr-FR' : 'en-US',
+    voice: language === 'fr' ? undefined : (voice ?? undefined),
     rate: process.env.EXPO_OS === 'ios' ? (rates[speed] ?? 1) : speed,
     onStart: events.onStart,
     onBoundary: ({ charIndex }: { charIndex: number }) => events.onWord(charIndex),

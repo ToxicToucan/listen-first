@@ -14,7 +14,7 @@ import { firstSpeaker, speakerOf, styles } from './speakers';
 const styleSize = 256;
 const styleRows = 510;
 
-async function openAsset(asset: number): Promise<File> {
+export async function openAsset(asset: number): Promise<File> {
   const { localUri, uri } = await Asset.fromModule(asset).downloadAsync();
   return new File(localUri ?? uri);
 }

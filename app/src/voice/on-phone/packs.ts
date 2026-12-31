@@ -6,11 +6,14 @@ import { Listeners } from '@/domain/listeners';
 
 import { engines } from './engine';
 import kokoroFiles from './kokoro-files.json';
+import pokkaFiles from './pokka-files.json';
 import type { PackState } from './pack-state';
-import { speakers, type PackId } from './speakers';
+import { presets, speakers, type PackId } from './speakers';
+import { openAsset } from './words';
 
 const packs = {
   kokoro: kokoroFiles,
+  pokka: pokkaFiles,
   // One ZIP file, which the module unpacks.
   phonon: {
     url: 'https://github.com/gradium-ai/xn-ptts/releases/download/v0.10.2/phonon-31m-en-coreml.zip',
@@ -27,10 +30,20 @@ const place = (id: PackId) => new Directory(home(), `${id}-${packs[id].sha256.sl
 const listeners = new Listeners();
 export const onPacks = listeners.add;
 const states: Partial<Record<PackId, PackState>> = {};
+/** Kokoro and Phonon look for themselves, because they make files of their own. */
+const isThere = (id: PackId) =>
+  id === 'pokka'
+    ? [...pokkaFiles.files, ...ownFiles.map(({ path }) => ({ path, bytes: 0 }))].every(({ path, bytes }) => {
+        const file = new File(place(id), path);
+        return file.exists && (bytes === 0 || file.size === bytes);
+      })
+    : engines[id]!.isInstalled(place(id).uri);
+/** Pokka's voices that come with the app. */
+const ownFiles = Object.values(presets).flatMap(({ file, own }) =>
+  own ? [{ path: `voices/presets/${file}.safetensors`, own }] : [],
+);
 export const packState = (id: PackId): PackState =>
-  (states[id] ??= !engines[id]
-    ? { kind: 'none' }
-    : { kind: engines[id].isInstalled(place(id).uri) ? 'ready' : 'absent' });
+  (states[id] ??= !engines[id] ? { kind: 'none' } : { kind: isThere(id) ? 'ready' : 'absent' });
 function set(id: PackId, next: PackState) {
   states[id] = next;
   listeners.tell();
@@ -57,7 +70,7 @@ async function fetchFile(
   if ((await part.digest('SHA-256')).toLowerCase() !== sha256) throw new Error('A file didn’t arrive whole.');
 }
 
-/** True once it can talk. What arrived of Kokoro before the connection broke is kept. */
+/** True once it can talk. What arrived of Kokoro and Pokka before the connection broke is kept. */
 export async function getPack(id: PackId): Promise<boolean> {
   const { kind } = packState(id);
   if (kind === 'none' || kind === 'loading' || kind === 'preparing') return false;
@@ -82,11 +95,11 @@ export async function getPack(id: PackId): Promise<boolean> {
       await engines.phonon!.install(part().uri, place(id).uri, names);
     } else {
       let done = 0;
-      for (const { path, bytes, sha256 } of packs.kokoro.files) {
+      for (const { path, bytes, sha256 } of packs[id].files) {
         const own = new File(place(id), path);
         if (!own.exists || own.size !== bytes) {
           const arrived = part();
-          await fetchFile({ url: packs.kokoro.url + path, bytes, sha256 }, arrived, signal, (now) =>
+          await fetchFile({ url: packs[id].url + path, bytes, sha256 }, arrived, signal, (now) =>
             show(done + now),
           );
           own.parentDirectory.create({ intermediates: true, idempotent: true });
@@ -97,7 +110,14 @@ export async function getPack(id: PackId): Promise<boolean> {
         show(done);
       }
       set(id, { kind: 'preparing' });
-      await engines.kokoro!.prepare(place(id).uri);
+      if (id === 'pokka') {
+        for (const { path, own } of ownFiles) {
+          const file = new File(place(id), path);
+          if (file.exists) file.delete();
+          await (await openAsset(own)).copy(file);
+        }
+      }
+      await engines[id]!.prepare(place(id).uri);
     }
     set(id, { kind: 'ready' });
     return true;

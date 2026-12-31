@@ -1,6 +1,6 @@
 /** Opening things and reading them in, with a pretend library and a pretend PDF. */
 import type { Page } from '@/domain/pages';
-import { getDesk, goOn, jumpBack, jumpTo, narrator, takeFile, takeText } from '@/state/desk';
+import { getDesk, goOn, jumpBack, jumpTo, narrator, takeFile, takeText, turnFavorite } from '@/state/desk';
 
 const mockKept: string[] = [];
 const mockOpen = { count: 5, broken: 2 };
@@ -91,4 +91,12 @@ test('going on starts what is open', async () => {
   await goOn();
   expect(narrator.now.status).toBe('playing');
   narrator.pause();
+});
+
+test('a star makes a voice a favorite, and a second tap takes it away', () => {
+  expect(getDesk().favorites).toContain('phonon/maeve');
+  turnFavorite('phonon/maeve');
+  expect(getDesk().favorites).not.toContain('phonon/maeve');
+  turnFavorite('pokka/clara');
+  expect(getDesk().favorites).toContain('pokka/clara');
 });

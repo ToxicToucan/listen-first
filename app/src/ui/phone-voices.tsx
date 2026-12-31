@@ -1,54 +1,118 @@
 /** The voices that run on the iPhone itself: hearing them, getting them, picking one and making room again. */
 
 import { router } from 'expo-router';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { dropPack, narrator, pickSpeaker, type Desk } from '@/state/desk';
+import { dropPack, narrator, pickSpeaker, turnFavorite, type Desk } from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
-import { firstSpeaker, speakers, type PackId } from '@/voice/on-phone/speakers';
-import { playSample, stopSample } from '@/voice/sample';
-import { groups, type SourceVoice } from '@/voice/source';
+import { firstSpeaker, isFrench, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
+import { stopSample, turnSample, useSample } from '@/voice/sample';
+import { groups, isFrenchGroup, oneOf, type Group, type SourceVoice } from '@/voice/source';
 
 import { Box, Key, VoiceRow, Words } from './parts';
 import { gap, useTheme } from './theme';
 
-const packIds: PackId[] = ['kokoro', 'phonon'];
+const packIds: PackId[] = ['kokoro', 'phonon', 'pokka'];
 const packs: Record<PackId, { name: string; about: string }> = {
   kokoro: { name: 'Kokoro', about: 'Calm. The light follows each word exactly.' },
   phonon: { name: 'Phonon', about: 'Lively and quick. The light is a good guess.' },
+  pokka: { name: 'Pokka', about: 'Quick, and also speaks French. The light follows each word.' },
 };
 
 function usePacks(): Record<PackId, PackState> {
   const kokoro = useSyncExternalStore(onPacks, () => packState('kokoro'));
   const phonon = useSyncExternalStore(onPacks, () => packState('phonon'));
-  return { kokoro, phonon };
+  const pokka = useSyncExternalStore(onPacks, () => packState('pokka'));
+  return { kokoro, phonon, pokka };
 }
 
-/** Voices under the four headings that every list of them has. */
-export function ByGroup<T extends SourceVoice>({ all, row }: { all: T[]; row: (one: T) => ReactNode }) {
-  const theme = useTheme();
+type ByGroupProps<T> = {
+  all: T[];
+  isPicked: (one: T) => boolean;
+  isFavorite: (one: T) => boolean;
+  /** `group` is for a row that isn't under the heading of its own group. */
+  row: (one: T, group?: Group) => ReactNode;
+};
+const favorites = 'Favorites';
+type Heading = Group | typeof favorites;
+
+/**
+ * Voices under the headings that every list of them has. Those with a star come first and stay in their own
+ * group too. Only they and the groups of the picked voices start open, so the list stays short.
+ */
+export function ByGroup<T extends SourceVoice>({ all, isPicked, isFavorite, row }: ByGroupProps<T>) {
+  const [turned, setTurned] = useState<Partial<Record<Heading, boolean>>>({});
   const others = all.filter(({ group }) => !group);
   return (
     <>
-      {groups.map((group) => {
-        const found = all.filter((one) => one.group === group);
+      {([favorites, ...groups] as const).map((group) => {
+        const isTop = group === favorites;
+        const found = all.filter((one) => (isTop ? isFavorite(one) : one.group === group));
+        if (found.length === 0) return null;
+        const picked = found.find(isPicked);
+        const isOpen = turned[group] ?? (isTop || (!!picked && !isFavorite(picked)));
         return (
-          found.length > 0 && (
-            <View key={group}>
-              <View style={[styles.group, { backgroundColor: theme.background, borderColor: theme.line }]}>
-                <Words kind="small" color={theme.onBackground} accessibilityRole="header">
-                  {group}
-                </Words>
-              </View>
-              {found.map(row)}
-            </View>
-          )
+          <View key={group}>
+            <GroupHead
+              name={group}
+              side={picked?.name ?? `${found.length}`}
+              isOpen={isOpen}
+              onPress={() => setTurned({ ...turned, [group]: !isOpen })}
+            />
+            {isOpen && found.map((one) => row(one, isTop ? one.group : undefined))}
+          </View>
         );
       })}
-      {others.map(row)}
+      {others.map((one) => row(one))}
     </>
+  );
+}
+
+type StarProps = { desk: Desk; voice: string; name: string };
+/** The key that makes a voice a favorite. */
+export function Star({ desk, voice, name }: StarProps) {
+  const isOn = desk.favorites.includes(voice);
+  return (
+    <Key
+      icon={isOn ? 'starred' : 'star'}
+      isOn={isOn}
+      says={isOn ? `Take ${name} out of the favorites` : `Make ${name} a favorite`}
+      onPress={() => turnFavorite(voice)}
+    />
+  );
+}
+
+type GroupHeadProps = { name: Heading; side: string; isOpen: boolean; onPress: () => void };
+function GroupHead({ name, side, isOpen, onPress }: GroupHeadProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${side}`}
+      accessibilityState={{ expanded: isOpen }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.group,
+        { backgroundColor: theme.background, borderColor: theme.line },
+        pressed && styles.pressed,
+      ]}>
+      <Words kind="head" color={theme.onBackground} style={styles.sign}>
+        {isOpen ? '−' : '+'}
+      </Words>
+      <View style={styles.grow}>
+        <Words color={theme.onBackground}>{name}</Words>
+        {name !== favorites && isFrenchGroup(name) && (
+          <Words kind="small" color={theme.onBackgroundMuted}>
+            Reads what is written in French
+          </Words>
+        )}
+      </View>
+      <Words kind="small" color={theme.onBackgroundMuted}>
+        {side}
+      </Words>
+    </Pressable>
   );
 }
 
@@ -59,19 +123,27 @@ const progressOf = (state: PackState) =>
       ? 'Getting ready. Only needed once'
       : null;
 
-export function PhoneVoices({ desk: { voice } }: { desk: Desk }) {
+export function PhoneVoices({ desk }: { desk: Desk }) {
+  const { voice, french } = desk;
   const theme = useTheme();
   const states = usePacks();
+  const heard = useSample();
   useEffect(() => stopSample, []);
   const there = speakers.filter(({ from }) => states[from].kind !== 'none');
   if (there.length === 0) return null;
+  const isPicked = (one: Speaker) =>
+    isFrench(one)
+      ? states[one.from].kind === 'ready' && french === one.id
+      : voice.from === one.from && voice.id === one.id;
   return (
     <Box title="On this iPhone" isMain>
       <ByGroup
         all={there}
-        row={(one) => {
+        isPicked={isPicked}
+        isFavorite={({ from, id }) => desk.favorites.includes(`${from}/${id}`)}
+        row={(one, group) => {
           const state = states[one.from];
-          const { name } = packs[one.from];
+          const name = [packs[one.from].name, group && oneOf(group)].filter(Boolean).join(', ');
           const isReady = state.kind === 'ready';
           return (
             <VoiceRow
@@ -82,19 +154,20 @@ export function PhoneVoices({ desk: { voice } }: { desk: Desk }) {
                   ? name
                   : `${name}. ${progressOf(state) ?? `Tap to download ${megabytesOf(one.from)} MB`}`
               }
-              isOn={voice.from === one.from && voice.id === one.id}
+              isOn={isPicked(one)}
               onPress={() => {
                 stopSample();
                 void pickSpeaker(one);
               }}
               side={
                 <View style={styles.side}>
+                  <Star desk={desk} voice={`${one.from}/${one.id}`} name={one.name} />
                   <Key
-                    icon="speaker"
-                    says={`Hear ${one.name}`}
+                    icon={heard === one.sample ? 'stop' : 'speaker'}
+                    says={heard === one.sample ? `Stop ${one.name}` : `Hear ${one.name}`}
                     onPress={() => {
                       narrator.pause();
-                      playSample(one.sample);
+                      turnSample(one.sample);
                     }}
                   />
                 </View>
@@ -164,14 +237,20 @@ export function VoiceOffer() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  side: { paddingRight: gap.md },
+  side: { paddingRight: gap.md, flexDirection: 'row', gap: 6 },
   group: {
+    minHeight: 48,
     paddingHorizontal: gap.md,
     paddingVertical: 6,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     marginTop: -1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: gap.md,
   },
+  pressed: { opacity: 0.6 },
+  sign: { width: 12 },
   pack: { flexDirection: 'row', alignItems: 'center', gap: gap.md, padding: gap.md, borderTopWidth: 1 },
   offer: { padding: gap.md, gap: gap.md },
 });

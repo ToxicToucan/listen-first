@@ -1,6 +1,6 @@
 """Taps through the built app on a simulator: python3 scripts/tour.py "Alter Vox.app"
 
-It pastes, listens with the iPhone's voice, gets Kokoro and Phonon, listens with those, and opens PDFs and a photo.
+It pastes, listens with the iPhone's voice, gets Kokoro, Phonon and Pokka, listens with those, and opens PDFs and a photo.
 Screens go to `screens`. It needs idb, which .github/workflows/iphone.yml installs.
 """
 
@@ -18,6 +18,8 @@ from pathlib import Path
 app = Path(sys.argv[1])
 model = os.environ.get("TOUR_DEVICE") or "iPhone Duo"
 samples = Path(__file__).parent / "samples"
+# Only the checks with this in their names, to try one part again. All when it is empty.
+only = os.environ.get("ONLY", "")
 out = Path("screens")
 out.mkdir(exist_ok=True)
 info = plistlib.loads((app / "Info.plist").read_bytes())
@@ -91,16 +93,22 @@ def scroll_to(label):
         time.sleep(1)
 
 
-def get_voice(name, engine):
+def get_voice(name, engine, group):
     """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
     tap("Voice:")
-    expect("Hear George")
+    expect(f"{group}, ")
+    if not find(f"Hear {name}"):
+        scroll_to(f"{group}, ")
+        tap(f"{group}, ")
     scroll_to(f"{name}, {engine}")
     shot(f"voices-before-{name}")
     tap(f"Hear {name}")
+    print(f"The key of {name} says Stop meanwhile: {bool(find(f'Stop {name}'))}", flush=True)
     tap(f"{name}, {engine}")
     began = time.time()
-    while f"{name}, {engine}" not in [label for label, _ in elements()]:
+    # A favorite also says who it is, such as "Hugh, Phonon, British man". While it loads there is a dot and more.
+    there = re.compile(rf"{name}, {engine}(, \w+ \w+)?")
+    while not any(there.fullmatch(label) for label, _ in elements()):
         assert time.time() - began < 420, f"still: {[label[:80] for label, _ in elements()][:20]}"
         time.sleep(3)
     print(f"{engine} was there after {time.time() - began:.0f} s", flush=True)
@@ -116,11 +124,18 @@ def shot(name):
 
 def check(name):
     def wrap(go):
+        if only and name != "Opens" and not re.search(only, name):
+            return
         began = time.time()
         try:
             for _ in range(3):  # Each starts on Home, so one that fails doesn't stop the next.
                 if name.startswith("Goes back") or not find("Back"):
                     break
+                for _ in range(6):  # On a page that is scrolled down, the key is above the screen.
+                    if expect("Back")["y"] > 0:
+                        break
+                    ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
+                    time.sleep(1)
                 tap("Back")
             go()
             print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
@@ -176,6 +191,12 @@ story = (
 ) + "\n\nThe wind turned in the night, and the lamp went round. Nobody saw a ship, and nobody slept." * 25
 # Long, because a slow Mac needs half a minute for a few taps, and what has ended can't be paused.
 
+lesson = (
+    "La lampe de Gull Point\n\nPersonne n'appelle cela un phare. C'est la lampe, et Orla remonte son horloge chaque soir "
+    "depuis 31 ans. Le billet coûte 3,50 € et la visite commence à 14h30.\n\nElle compte les tours à voix haute, parce que "
+    "l'année où elle a cessé de compter, elle a oublié. Le vent se lève sur le port, et tout le monde rentre à la maison."
+)
+
 # A Mac that just started can take minutes for this.
 simctl("bootstatus", "-b", timeout=400)
 for _ in range(4):
@@ -206,7 +227,7 @@ def _():
 
 @check("Gets Kokoro")
 def _():
-    get_voice("Emma", "Kokoro")
+    get_voice("Emma", "Kokoro", "British women")
 
 
 @check("Reads with Kokoro")
@@ -291,7 +312,7 @@ def _():
 
 @check("Gets Phonon")
 def _():
-    get_voice("Hugh", "Phonon")
+    get_voice("Hugh", "Phonon", "British men")
 
 
 @check("Reads with Phonon")
@@ -299,6 +320,30 @@ def _():
     paste(story)
     said = listen(14, "phonon")
     assert any("Hugh" in one for one in said), "another voice stood in"
+
+
+@check("Gets Pokka")
+def _():
+    get_voice("Clara", "Pokka", "British women")
+
+
+@check("Reads with Pokka")
+def _():
+    paste(story)
+    said = listen(6, "pokka")
+    assert any("Clara" in one for one in said), "another voice stood in"
+
+
+@check("Picks a French voice")
+def _():
+    get_voice("Marcel", "Pokka", "French men")
+
+
+@check("Reads French with a French voice")
+def _():
+    paste(lesson)
+    said = listen(10, "french")
+    assert any("Marcel" in one for one in said), "another voice stood in"
 
 
 @check("Changes the colors")
