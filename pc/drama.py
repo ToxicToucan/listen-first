@@ -62,10 +62,10 @@ class Drama:
 
     name = "Drama 3"
     speakers = {
-        "vera": ("Vera", "British"),
-        "eve": ("Eve", "British"),
-        "charles": ("Charles", "British"),
-        "paul": ("Paul", "British"),
+        "vera": ("Vera", "British", "British women"),
+        "eve": ("Eve", "British", "British women"),
+        "charles": ("Charles", "British", "British men"),
+        "paul": ("Paul", "British", "British men"),
     }
 
     def __init__(self):
