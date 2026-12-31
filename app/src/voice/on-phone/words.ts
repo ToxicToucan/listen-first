@@ -8,7 +8,7 @@ import { letterSounds, unpackNumbers } from '@/domain/sounds/letter-sounds';
 import { readAloud, type Dictionary } from '@/domain/sounds/read-aloud';
 import { toVoicePieces, type VoicePiece } from '@/domain/sounds/voice-sounds';
 
-import { firstSpeaker, speakerOf, styles } from './speakers';
+import { speakerOf, styles } from './speakers';
 
 /** A speaker has a style for each length of text, up to 510 sounds. */
 const styleSize = 256;
@@ -50,7 +50,7 @@ const opened = new Map<string, Promise<Float32Array>>();
 function openStyle(id: string): Promise<Float32Array> {
   const known = opened.get(id);
   if (known) return known;
-  const style = openAsset(styles[id] ?? styles[firstSpeaker.id])
+  const style = openAsset(styles[id] ?? styles.emma)
     .then((file) => file.bytes())
     .then((bytes) => unpackNumbers(bytes, [styleRows * styleSize], Int16Array)[0]);
   opened.set(id, style);

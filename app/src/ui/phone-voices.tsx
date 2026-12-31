@@ -300,8 +300,8 @@ export function VoiceOffer() {
           <>
             {failed && <Words color={theme.danger}>That didn’t work. {failed.reason}</Words>}
             <Words>
-              Natural voices, British and American, that run on the iPhone itself. They also work without
-              internet.
+              Natural voices, British, American and French, that run on the iPhone itself. They also work
+              without internet.
             </Words>
             <Key
               isMain

@@ -4,6 +4,7 @@ jest.mock('@/voice/on-phone/packs', () => ({}));
 import { readFileSync } from 'fs';
 import { presetOf, readOwnVoice } from '@/domain/own-voice';
 import { finishOf } from '@/voice/on-phone/pokka';
+import { firstSpeaker, isFrench, presets } from '@/voice/on-phone/speakers';
 
 const fileWith = (head: object, bytes = 64 * 4) => {
   const said = new TextEncoder().encode(JSON.stringify(head));
@@ -59,4 +60,10 @@ test('the voices that come with the app say what they need in their files', () =
   expect(finishOf(inApp('reaper-dramatic'))).toHaveLength(8);
   for (const name of ['narrator', 'reaper', 'fr-m1', 'fr-m2', 'fr-m3'])
     expect(finishOf(inApp(name))).toEqual([]);
+});
+
+test('the voice to start with is there, and isn’t a French one', () => {
+  expect(firstSpeaker).toMatchObject({ id: 'reaper-dramatic', from: 'pokka' });
+  expect(isFrench(firstSpeaker)).toBe(false);
+  expect(presets[firstSpeaker.id]).toBeDefined();
 });

@@ -99,7 +99,8 @@ export const speakers: Speaker[] = [
   of('pokka', 'Théo', 'French men', require('../../../assets/voices/samples/pokka-theo.m4a')),
 ];
 /** The one to start with. */
-export const firstSpeaker = speakers.find(({ id }) => id === 'emma')!;
+export const firstSpeaker = (speakers.find(({ id }) => id === 'reaper-dramatic') ??
+  speakers.find(({ id }) => id === 'emma'))!;
 let own: OwnVoice[] = [];
 /** The voices of the player's own, which Pokka says. The desk keeps the list. */
 export const setOwnVoices = (voices: OwnVoice[]) => void (own = voices);
