@@ -1,0 +1,96 @@
+/** Speed, the sleep timer and the rest of what changes how it is heard. It opens from the bar that plays. */
+
+import { StyleSheet, View } from 'react-native';
+
+import { narrator, setAwake, setSkip, setSpeed } from '@/state/desk';
+import { skipLengths, speeds, type Sleep } from '@/voice/narrator';
+
+import { Key, Words } from './parts';
+import { gap, useTheme } from './theme';
+import { useDesk, useNarrationPart } from './use-desk';
+
+/** What the timer will do, or null without one. */
+export function sleepWords(sleep: Sleep | null): string | null {
+  if (!sleep) return null;
+  if (sleep === 'part') return 'stops at the end of this';
+  const minutes = Math.ceil((sleep.until - Date.now()) / 60_000);
+  return minutes > 0 ? `stops in ${minutes} min` : 'stops after this sentence';
+}
+
+const timers = [15, 30, 60];
+
+export function Listening() {
+  const { doc, sections, pages, skip, isAwake } = useDesk();
+  const speed = useNarrationPart((now) => now.speed);
+  const isTimed = useNarrationPart((now) => now.sleep !== null);
+  const isPart = useNarrationPart((now) => now.sleep === 'part');
+  const part =
+    doc?.kind === 'pages' && pages.length > 1 ? 'Page end' : sections.length > 1 ? 'Section end' : null;
+  return (
+    <View style={styles.all}>
+      <Choices name="Speed">
+        {speeds.map((one) => (
+          <Key
+            key={one}
+            label={String(one)}
+            says={`${one} times as fast`}
+            isOn={one === speed}
+            onPress={() => setSpeed(one)}
+            style={styles.key}
+          />
+        ))}
+      </Choices>
+      <Choices name={isTimed ? 'Sleep timer is on' : 'Sleep timer, in minutes'}>
+        <Key label="Off" isOn={!isTimed} onPress={() => narrator.setSleep(null)} style={styles.key} />
+        {timers.map((minutes) => (
+          <Key
+            key={minutes}
+            label={String(minutes)}
+            says={`Stop after ${minutes} minutes`}
+            onPress={() => narrator.setSleep({ until: Date.now() + minutes * 60_000 })}
+            style={styles.key}
+          />
+        ))}
+        {part && (
+          <Key label={part} isOn={isPart} onPress={() => narrator.setSleep('part')} style={styles.wide} />
+        )}
+      </Choices>
+      <Choices name="Arrows skip, in seconds">
+        {skipLengths.map((seconds) => (
+          <Key
+            key={seconds}
+            label={String(seconds)}
+            says={`Skip ${seconds} seconds`}
+            isOn={seconds === skip}
+            onPress={() => setSkip(seconds)}
+            style={styles.key}
+          />
+        ))}
+      </Choices>
+      <Choices name="Screen while reading">
+        <Key label="Turns off" isOn={!isAwake} onPress={() => setAwake(false)} style={styles.key} />
+        <Key label="Stays on" isOn={isAwake} onPress={() => setAwake(true)} style={styles.key} />
+      </Choices>
+    </View>
+  );
+}
+
+function Choices({ name, children }: { name: string; children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.group}>
+      <Words kind="small" color={theme.onBarMuted}>
+        {name}
+      </Words>
+      <View style={styles.keys}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  all: { gap: gap.md, paddingBottom: gap.sm },
+  group: { gap: 6 },
+  keys: { flexDirection: 'row', gap: 4 },
+  key: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 0, width: undefined },
+  wide: { flexGrow: 2.4, flexBasis: 0, paddingHorizontal: 0 },
+});

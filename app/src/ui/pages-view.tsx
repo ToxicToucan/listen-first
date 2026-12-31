@@ -5,9 +5,10 @@ import { FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 'react-
 
 import { lightOf, touched, type PageLine, type Spot } from '@/domain/pages';
 import { pictureOf } from '@/files/pictures';
-import { narrator, pickArea, type OpenPage } from '@/state/desk';
+import { jumpTo, pickArea, type OpenPage } from '@/state/desk';
 
-import { Key, Words } from './parts';
+import { BackKeys } from './back-keys';
+import { Words } from './parts';
 import { useDesk, useNarrationPart } from './use-desk';
 
 const edge = 8;
@@ -67,18 +68,14 @@ export function PagesView({ zoom }: { zoom: number }) {
                   const found = touched(lines as PageLine[], index, x, y);
                   if (!found) return;
                   setFollowing(true);
-                  narrator.playFrom(found.line, found.word);
+                  jumpTo(found.line, found.word);
                 }}
               />
             )}
           />
         </ScrollView>
       )}
-      {!isFollowing && (
-        <View style={styles.follow}>
-          <Key label="Go to the voice" isMain onPress={() => setFollowing(true)} />
-        </View>
-      )}
+      <BackKeys isFollowing={isFollowing} onFollow={() => setFollowing(true)} />
     </View>
   );
 }
@@ -104,7 +101,11 @@ const OnePage = memo(
           onTouch(locationX / scale, locationY / scale);
         }}
         style={[styles.page, { width, height: page.height * scale }]}>
-        <Image source={{ uri: pictureOf(page.image) }} style={styles.picture} />
+        {page.image ? (
+          <Image source={{ uri: pictureOf(page.image) }} style={styles.picture} />
+        ) : (
+          <Words color="#26221c" style={styles.missing}>{`Page ${number + 1} didn’t open.`}</Words>
+        )}
         <View style={[StyleSheet.absoluteFill, styles.untouched]}>
           {light?.map(
             (spot, at) =>
@@ -182,6 +183,7 @@ const styles = StyleSheet.create({
   hold: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { backgroundColor: '#ffffff', marginHorizontal: edge, marginBottom: 12 },
   picture: { width: '100%', height: '100%' },
+  missing: { padding: 24 },
   untouched: { pointerEvents: 'none' },
   light: { position: 'absolute', backgroundColor: '#f0d85c70' },
   word: { position: 'absolute', backgroundColor: '#f59a4a80', borderWidth: 2, borderColor: '#d9691c' },
@@ -197,5 +199,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#1f5fae',
   },
-  follow: { position: 'absolute', bottom: 14, alignSelf: 'center' },
 });

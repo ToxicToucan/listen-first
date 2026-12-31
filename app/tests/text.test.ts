@@ -66,7 +66,7 @@ test('starts in the middle of a line', () => {
 
 test('makes lines with IDs of their own, and a title', () => {
   const paragraphs = paragraphsOf('# Cabin\n\nLeave early. Bring oil.');
-  expect(linesOf(paragraphs, 's1').map(({ id }) => id)).toEqual(['s1.0.0', 's1.1.0', 's1.1.1']);
+  expect(linesOf(paragraphs, 's1').map(({ id }) => id)).toEqual(['s1.0:0', 's1.1:0', 's1.1:13']);
   expect(titleOf(paragraphs)).toBe('Cabin');
   expect(
     titleOf(

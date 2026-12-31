@@ -1,8 +1,9 @@
 /** What is being read: the text or the pages, with everything to press in one place. */
 
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PageLine } from '@/domain/pages';
@@ -11,6 +12,7 @@ import {
   finishPicking,
   guessPicks,
   narrator,
+  renameDoc,
   setTextSize,
   startPicking,
   textSizes,
@@ -21,8 +23,8 @@ import { PagesView, PickView } from '@/ui/pages-view';
 import { Key, Words } from '@/ui/parts';
 import { PasteChoice, PasteKey } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
-import { gap, useTheme } from '@/ui/theme';
-import { useDesk } from '@/ui/use-desk';
+import { fonts, gap, useTheme } from '@/ui/theme';
+import { useDesk, useNarrationPart } from '@/ui/use-desk';
 
 const zooms = [1, 1.4, 1.9, 2.6];
 
@@ -30,7 +32,11 @@ export default function Read() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { doc, picking, pages, lines, textSize } = useDesk();
+  const { doc, picking, pages, lines, textSize, isAwake } = useDesk();
+  const [isNaming, setNaming] = useState(false);
+  useAwake(isAwake);
+  // The choices for listening need the room of Paste where both are in one column.
+  const [isChoosing, setChoosing] = useState(false);
   const [isText, setText] = useState(false);
   const [zoom, setZoom] = useState(0);
   // An open iPhone Duo has the page on the left and all keys on the right.
@@ -51,10 +57,21 @@ export default function Read() {
         says="Back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       />
-      <Words kind="title" accessibilityRole="header" numberOfLines={isWide ? 3 : 1} style={styles.grow}>
-        {doc?.title ?? 'Nothing open'}
-      </Words>
-      {!isWide && <PasteKey />}
+      {isNaming && doc ? (
+        <NameBox
+          key={doc.id}
+          name={doc.title}
+          onDone={(name) => {
+            setNaming(false);
+            void renameDoc(doc.id, name);
+          }}
+        />
+      ) : (
+        <Words kind="title" accessibilityRole="header" numberOfLines={isWide ? 3 : 1} style={styles.grow}>
+          {doc?.title ?? 'Nothing open'}
+        </Words>
+      )}
+      {!isWide && !isNaming && <PasteKey />}
     </View>
   );
   const tools = isPicking ? (
@@ -82,6 +99,7 @@ export default function Read() {
       <Key label="A+" says="Larger" onPress={() => resize(1)} />
       {isPages && <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} />}
       {isPages && !isText && <Key label="Order" says="Pick the order of the columns" onPress={order} />}
+      {doc && <Key icon="pen" says="Change the name" isOn={isNaming} onPress={() => setNaming(!isNaming)} />}
     </View>
   );
   const page = isPicking ? (
@@ -101,13 +119,13 @@ export default function Read() {
             {title}
             {tools}
           </View>
-          {!isPicking && (
+          {!isPicking && !isChoosing && (
             <View style={styles.sidePaste}>
               <PasteKey />
               <PasteChoice />
             </View>
           )}
-          {!isPicking && <Dock insets={{ bottom: insets.bottom }} />}
+          {!isPicking && <Dock insets={{ bottom: insets.bottom }} onOpen={setChoosing} />}
         </View>
         <Note bottom={18} />
       </View>
@@ -130,7 +148,46 @@ export default function Read() {
   );
 }
 
+/** Keeps the screen on while the voice reads, when that is switched on. */
+function useAwake(isWanted: boolean) {
+  const isOn = useNarrationPart((now) => now.status === 'playing') && isWanted;
+  useEffect(() => {
+    if (!isOn) return;
+    void activateKeepAwakeAsync('reading').catch(() => undefined);
+    return () => void deactivateKeepAwake('reading').catch(() => undefined);
+  }, [isOn]);
+}
+
+function NameBox({ name, onDone }: { name: string; onDone: (name: string) => void }) {
+  const theme = useTheme();
+  const [text, setText] = useState(name);
+  return (
+    <TextInput
+      value={text}
+      onChangeText={setText}
+      onBlur={() => onDone(text)}
+      onSubmitEditing={() => onDone(text)}
+      autoFocus
+      selectTextOnFocus
+      returnKeyType="done"
+      accessibilityLabel="Name"
+      style={[
+        styles.name,
+        { color: theme.text, backgroundColor: theme.surface, borderColor: theme.mainLine },
+      ]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  name: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 2,
+    paddingHorizontal: 10,
+    fontFamily: fonts.body,
+    fontSize: 17,
+  },
   grow: { flex: 1 },
   top: { paddingHorizontal: gap.lg, paddingBottom: gap.md, gap: gap.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },

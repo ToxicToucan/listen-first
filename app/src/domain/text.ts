@@ -166,8 +166,10 @@ export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
   return paragraphs.flatMap(({ text, isHead }, number) => {
     const para = `${prefix}.${number}`;
     const sentences = sentencesOf(text);
+    let end = 0;
     return sentences.map((sentence, at) => ({
-      id: `${para}.${at}`,
+      // The letter where it starts, and not its number, so another way to cut sentences moves nothing.
+      id: `${para}:${(end = text.indexOf(sentence, end) + sentence.length) - sentence.length}`,
       para,
       text: sentence,
       words: wordsOf(sentence),

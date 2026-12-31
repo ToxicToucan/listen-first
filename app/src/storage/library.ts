@@ -3,7 +3,7 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import type { Doc, Place, Section } from '@/domain/doc';
-import type { Page, Reading } from '@/domain/pages';
+import { missingPage, type Page, type Reading } from '@/domain/pages';
 
 /** Never change one that was in a build. Add the next one. */
 const steps = [
@@ -14,6 +14,9 @@ const steps = [
    CREATE TABLE sections (doc TEXT NOT NULL, number INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (doc, number));
    CREATE TABLE pages (doc TEXT NOT NULL, number INTEGER NOT NULL, data TEXT NOT NULL, reading TEXT, PRIMARY KEY (doc, number));
    CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // Where a place is by its letter and a few of its words.
+  `ALTER TABLE docs ADD COLUMN letter INTEGER;
+   ALTER TABLE docs ADD COLUMN near TEXT;`,
 ];
 
 let opening: Promise<SQLiteDatabase> | null = null;
@@ -29,9 +32,12 @@ async function open() {
   return db;
 }
 
-type DocRow = Omit<Doc, 'place'> & { line: string | null; word: number };
-const toDoc = ({ line, word, ...doc }: DocRow): Doc => ({ ...doc, place: line ? { line, word } : null });
-const columns = 'id, kind, title, at, total, source, line, word, done, minutes';
+type DocRow = Omit<Doc, 'place'> & Omit<Place, 'line'> & { line: string | null };
+const toDoc = ({ line, word, letter, near, ...doc }: DocRow): Doc => ({
+  ...doc,
+  place: line ? { line, word, letter, near } : null,
+});
+const columns = 'id, kind, title, at, total, source, line, word, letter, near, done, minutes';
 
 export const library = {
   async recent(): Promise<Doc[]> {
@@ -59,10 +65,18 @@ export const library = {
   async touch(id: string): Promise<void> {
     await (await database()).runAsync('UPDATE docs SET at = ? WHERE id = ?', Date.now(), id);
   },
-  async setPlace(id: string, { line, word }: Place, done: number): Promise<void> {
+  async setPlace(id: string, { line, word, letter, near }: Place, done: number): Promise<void> {
     await (
       await database()
-    ).runAsync('UPDATE docs SET line = ?, word = ?, done = ? WHERE id = ?', line, word, done, id);
+    ).runAsync(
+      'UPDATE docs SET line = ?, word = ?, letter = ?, near = ?, done = ? WHERE id = ?',
+      line,
+      word,
+      letter,
+      near,
+      done,
+      id,
+    );
   },
   async setMinutes(id: string, minutes: number): Promise<void> {
     await (await database()).runAsync('UPDATE docs SET minutes = ? WHERE id = ?', minutes, id);
@@ -115,14 +129,17 @@ export const library = {
 
   async pages(doc: string): Promise<{ page: Page; reading: Reading }[]> {
     const db = await database();
-    const rows = await db.getAllAsync<{ data: string; reading: string }>(
-      'SELECT data, reading FROM pages WHERE doc = ? ORDER BY number',
+    const rows = await db.getAllAsync<{ number: number; data: string; reading: string }>(
+      'SELECT number, data, reading FROM pages WHERE doc = ? ORDER BY number',
       doc,
     );
-    return rows.map(({ data, reading }) => ({
-      page: JSON.parse(data) as Page,
-      reading: JSON.parse(reading) as Reading,
-    }));
+    const pages: { page: Page; reading: Reading }[] = [];
+    for (const { number, data, reading } of rows) {
+      // The first builds kept nothing of a page that didn't open.
+      while (pages.length < number) pages.push({ page: missingPage, reading: { areas: [], order: [] } });
+      pages.push({ page: JSON.parse(data) as Page, reading: JSON.parse(reading) as Reading });
+    }
+    return pages;
   },
   async addPage(doc: string, number: number, page: Page, reading: Reading): Promise<void> {
     const db = await database();
