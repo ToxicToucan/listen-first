@@ -18,6 +18,8 @@ from pathlib import Path
 app = Path(sys.argv[1])
 model = os.environ.get("TOUR_DEVICE") or "iPhone Duo"
 samples = Path(__file__).parent / "samples"
+# Only the checks with this in their names, to try one part again. All when it is empty.
+only = os.environ.get("ONLY", "")
 out = Path("screens")
 out.mkdir(exist_ok=True)
 info = plistlib.loads((app / "Info.plist").read_bytes())
@@ -122,11 +124,18 @@ def shot(name):
 
 def check(name):
     def wrap(go):
+        if only and name != "Opens" and not re.search(only, name):
+            return
         began = time.time()
         try:
             for _ in range(3):  # Each starts on Home, so one that fails doesn't stop the next.
                 if name.startswith("Goes back") or not find("Back"):
                     break
+                for _ in range(6):  # On a page that is scrolled down, the key is above the screen.
+                    if expect("Back")["y"] > 0:
+                        break
+                    ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
+                    time.sleep(1)
                 tap("Back")
             go()
             print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
