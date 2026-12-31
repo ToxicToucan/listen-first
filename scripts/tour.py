@@ -413,7 +413,6 @@ def _():
     tap("Text")
     print("comic:", [label for label, _ in elements() if "robot" in label.lower() or "maison" in label.lower()], flush=True)
     shot("comic-text")
-    tap("Pause")
 
 
 @check("Changes the colors")

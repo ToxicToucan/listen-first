@@ -9,6 +9,7 @@ expo-env.d.ts
 __pycache__/
 /pc/settings.json
 /pc/waiting/
+/pc/my-voices/
 .env*
 *.p8
 *.p12
