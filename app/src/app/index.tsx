@@ -13,7 +13,8 @@ import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteChoice, PasteKey } from '@/ui/paste';
-import { gap, useTheme } from '@/ui/theme';
+import { Swatch } from '@/ui/swatch';
+import { choiceName, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 
 async function pickFile() {
@@ -62,16 +63,16 @@ export default function Home() {
           />
           <Key label="Photo" icon="camera" onPress={() => void takePhoto()} style={styles.grow} />
         </View>
-        <Voice desk={desk} />
+        <Choices desk={desk} />
         <VoiceOffer />
         {desk.recent.length > 0 ? (
-          <Box title="Recent">
+          <Box title="Recent" isMain>
             {desk.recent.map((doc) => (
               <RecentRow key={doc.id} doc={doc} />
             ))}
           </Box>
         ) : (
-          <Words color={theme.muted}>
+          <Words color={theme.onBackgroundMuted}>
             Copy some text or a link anywhere, come back and tap Paste. It starts reading at once. You can
             also share a page or a document to this app.
           </Words>
@@ -83,7 +84,8 @@ export default function Home() {
   );
 }
 
-function Voice({ desk }: { desk: Desk }) {
+/** The voice and the colors, each with a page of its own. */
+function Choices({ desk }: { desk: Desk }) {
   const theme = useTheme();
   const isGone = desk.voice.from === 'pc' && (desk.pc?.state === 'gone' || desk.pc?.state === 'key');
   const where =
@@ -95,7 +97,7 @@ function Voice({ desk }: { desk: Desk }) {
           ? 'On your PC'
           : 'On this iPhone';
   return (
-    <Box title="Voice">
+    <Box title="Voice and colors">
       <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
         <Icon name="speaker" color={theme.accent} />
         <View style={styles.grow}>
@@ -104,6 +106,10 @@ function Voice({ desk }: { desk: Desk }) {
             {where}
           </Words>
         </View>
+      </Row>
+      <Row onPress={() => router.push('/colors')} says={`Colors: ${choiceName(desk.theme)}`}>
+        <Swatch theme={theme} />
+        <Words style={styles.grow}>{choiceName(desk.theme)}</Words>
       </Row>
     </Box>
   );

@@ -59,7 +59,7 @@ export default function Read() {
   );
   const tools = isPicking ? (
     <View style={styles.tools}>
-      <Words kind="small" color={theme.muted} style={styles.hint}>
+      <Words kind="small" color={theme.onBackgroundMuted} style={styles.hint}>
         {pages[picking].reading.order.length === 0
           ? 'Tap the columns in the order you want to hear them.'
           : 'What has no number is skipped.'}

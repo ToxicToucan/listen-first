@@ -273,6 +273,16 @@ def _():
     assert any("Hugh" in one for one in said), "another voice stood in"
 
 
+@check("Changes the colors")
+def _():
+    for name in ("Poster", "Beige"):
+        tap("Colors:")
+        tap(name)
+        shot(f"colors-{name}")
+        tap("Back")
+        shot(f"home-{name}")
+
+
 crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))
 for crash in crashes[:2]:
     print(crash.read_text()[:6000])

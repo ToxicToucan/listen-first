@@ -50,7 +50,7 @@ export default function Layout() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: theme.background },
-        statusBarStyle: theme.isDark ? 'light' : 'dark',
+        statusBarStyle: theme.statusBar,
       }}
     />
   );

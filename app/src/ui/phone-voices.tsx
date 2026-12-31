@@ -38,7 +38,7 @@ export function ByGroup<T extends SourceVoice>({ all, row }: { all: T[]; row: (o
           found.length > 0 && (
             <View key={group}>
               <View style={[styles.group, { backgroundColor: theme.background, borderColor: theme.line }]}>
-                <Words kind="small" accessibilityRole="header">
+                <Words kind="small" color={theme.onBackground} accessibilityRole="header">
                   {group}
                 </Words>
               </View>
@@ -66,7 +66,7 @@ export function PhoneVoices({ desk: { voice } }: { desk: Desk }) {
   const there = speakers.filter(({ from }) => states[from].kind !== 'none');
   if (there.length === 0) return null;
   return (
-    <Box title="On this iPhone">
+    <Box title="On this iPhone" isMain>
       <ByGroup
         all={there}
         row={(one) => {

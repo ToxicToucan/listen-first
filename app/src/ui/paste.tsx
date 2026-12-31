@@ -7,7 +7,7 @@ import { addTarget, setPasteMode, takeFile, takeText, tell } from '@/state/desk'
 
 import { Key, Words } from './parts';
 import { useDesk } from './use-desk';
-import { fonts, useTheme } from './theme';
+import { fonts, keyLook, useTheme } from './theme';
 
 async function pasteNow() {
   const text = await Clipboard.getStringAsync().catch(() => '');
@@ -33,9 +33,7 @@ export function PasteKey({ isLarge = false }: { isLarge?: boolean }) {
   return (
     <View
       style={{
-        borderWidth: 2,
-        borderColor: theme.edge,
-        boxShadow: `2px 2px 0 ${theme.keyShadow}`,
+        ...keyLook(theme),
         backgroundColor: theme.accent,
       }}>
       <Clipboard.ClipboardPasteButton
@@ -70,7 +68,7 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
   return (
     <View style={styles.choice}>
       {!isShort && (
-        <Words kind="small" color={theme.muted}>
+        <Words kind="small" color={theme.onBackgroundMuted}>
           Each paste
         </Words>
       )}
@@ -89,7 +87,11 @@ export function PasteChoice({ isShort = false }: { isShort?: boolean }) {
         />
       </View>
       {!isShort && (
-        <Words kind="small" color={theme.muted} numberOfLines={2} style={{ fontFamily: fonts.body }}>
+        <Words
+          kind="small"
+          color={theme.onBackgroundMuted}
+          numberOfLines={2}
+          style={{ fontFamily: fonts.body }}>
           {pasteMode === 'new'
             ? 'What you had open waits in Recent.'
             : target

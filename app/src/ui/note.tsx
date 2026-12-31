@@ -22,7 +22,7 @@ export function Note({ bottom }: { bottom: number }) {
           bottom,
           backgroundColor: theme.selected,
           borderColor: theme.edge,
-          boxShadow: `3px 3px 0 ${theme.keyShadow}`,
+          boxShadow: `3px 3px 0 ${theme.shadow}`,
         },
       ]}>
       <Words color={theme.onSelected} style={styles.words}>
