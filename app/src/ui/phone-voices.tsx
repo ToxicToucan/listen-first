@@ -4,12 +4,12 @@ import { router } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { dropPack, narrator, pickSpeaker, type Desk } from '@/state/desk';
+import { dropPack, narrator, pickSpeaker, turnFavorite, type Desk } from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
 import { firstSpeaker, isFrench, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
 import { stopSample, turnSample, useSample } from '@/voice/sample';
-import { groups, isFrenchGroup, type Group, type SourceVoice } from '@/voice/source';
+import { groups, isFrenchGroup, oneOf, type Group, type SourceVoice } from '@/voice/source';
 
 import { Box, Key, VoiceRow, Words } from './parts';
 import { gap, useTheme } from './theme';
@@ -28,19 +28,31 @@ function usePacks(): Record<PackId, PackState> {
   return { kokoro, phonon, pokka };
 }
 
-type ByGroupProps<T> = { all: T[]; isPicked: (one: T) => boolean; row: (one: T) => ReactNode };
+type ByGroupProps<T> = {
+  all: T[];
+  isPicked: (one: T) => boolean;
+  isFavorite: (one: T) => boolean;
+  /** `group` is for a row that isn't under the heading of its own group. */
+  row: (one: T, group?: Group) => ReactNode;
+};
+const favorites = 'Favorites';
+type Heading = Group | typeof favorites;
 
-/** Voices under the headings that every list of them has. Those with the picked voices start open, so the list stays short. */
-export function ByGroup<T extends SourceVoice>({ all, isPicked, row }: ByGroupProps<T>) {
-  const [turned, setTurned] = useState<Partial<Record<Group, boolean>>>({});
+/**
+ * Voices under the headings that every list of them has. Those with a star come first and stay in their own
+ * group too. Only they and the groups of the picked voices start open, so the list stays short.
+ */
+export function ByGroup<T extends SourceVoice>({ all, isPicked, isFavorite, row }: ByGroupProps<T>) {
+  const [turned, setTurned] = useState<Partial<Record<Heading, boolean>>>({});
   const others = all.filter(({ group }) => !group);
   return (
     <>
-      {groups.map((group) => {
-        const found = all.filter((one) => one.group === group);
+      {([favorites, ...groups] as const).map((group) => {
+        const isTop = group === favorites;
+        const found = all.filter((one) => (isTop ? isFavorite(one) : one.group === group));
         if (found.length === 0) return null;
         const picked = found.find(isPicked);
-        const isOpen = turned[group] ?? !!picked;
+        const isOpen = turned[group] ?? (isTop || (!!picked && !isFavorite(picked)));
         return (
           <View key={group}>
             <GroupHead
@@ -49,16 +61,30 @@ export function ByGroup<T extends SourceVoice>({ all, isPicked, row }: ByGroupPr
               isOpen={isOpen}
               onPress={() => setTurned({ ...turned, [group]: !isOpen })}
             />
-            {isOpen && found.map(row)}
+            {isOpen && found.map((one) => row(one, isTop ? one.group : undefined))}
           </View>
         );
       })}
-      {others.map(row)}
+      {others.map((one) => row(one))}
     </>
   );
 }
 
-type GroupHeadProps = { name: Group; side: string; isOpen: boolean; onPress: () => void };
+type StarProps = { desk: Desk; voice: string; name: string };
+/** The key that makes a voice a favorite. */
+export function Star({ desk, voice, name }: StarProps) {
+  const isOn = desk.favorites.includes(voice);
+  return (
+    <Key
+      icon={isOn ? 'starred' : 'star'}
+      isOn={isOn}
+      says={isOn ? `Take ${name} out of the favorites` : `Make ${name} a favorite`}
+      onPress={() => turnFavorite(voice)}
+    />
+  );
+}
+
+type GroupHeadProps = { name: Heading; side: string; isOpen: boolean; onPress: () => void };
 function GroupHead({ name, side, isOpen, onPress }: GroupHeadProps) {
   const theme = useTheme();
   return (
@@ -77,7 +103,7 @@ function GroupHead({ name, side, isOpen, onPress }: GroupHeadProps) {
       </Words>
       <View style={styles.grow}>
         <Words color={theme.onBackground}>{name}</Words>
-        {isFrenchGroup(name) && (
+        {name !== favorites && isFrenchGroup(name) && (
           <Words kind="small" color={theme.onBackgroundMuted}>
             Reads what is written in French
           </Words>
@@ -97,7 +123,8 @@ const progressOf = (state: PackState) =>
       ? 'Getting ready. Only needed once'
       : null;
 
-export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
+export function PhoneVoices({ desk }: { desk: Desk }) {
+  const { voice, french } = desk;
   const theme = useTheme();
   const states = usePacks();
   const heard = useSample();
@@ -113,9 +140,10 @@ export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
       <ByGroup
         all={there}
         isPicked={isPicked}
-        row={(one) => {
+        isFavorite={({ from, id }) => desk.favorites.includes(`${from}/${id}`)}
+        row={(one, group) => {
           const state = states[one.from];
-          const { name } = packs[one.from];
+          const name = [packs[one.from].name, group && oneOf(group)].filter(Boolean).join(', ');
           const isReady = state.kind === 'ready';
           return (
             <VoiceRow
@@ -133,6 +161,7 @@ export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
               }}
               side={
                 <View style={styles.side}>
+                  <Star desk={desk} voice={`${one.from}/${one.id}`} name={one.name} />
                   <Key
                     icon={heard === one.sample ? 'stop' : 'speaker'}
                     says={heard === one.sample ? `Stop ${one.name}` : `Hear ${one.name}`}
@@ -208,7 +237,7 @@ export function VoiceOffer() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  side: { paddingRight: gap.md },
+  side: { paddingRight: gap.md, flexDirection: 'row', gap: 6 },
   group: {
     minHeight: 48,
     paddingHorizontal: gap.md,

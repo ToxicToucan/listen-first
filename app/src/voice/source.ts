@@ -25,6 +25,9 @@ export const groups = [
 export type Group = (typeof groups)[number];
 export type SourceVoice = { id: string; name: string; accent: string; family: string; group?: Group };
 
+/** The one person of a group, such as "British woman". */
+export const oneOf = (group: Group) => group.replace(/men$/, 'man');
+
 /** Those that read French. The others read everything else. */
 export const isFrenchGroup = (group?: Group) => !!group?.startsWith('French');
 

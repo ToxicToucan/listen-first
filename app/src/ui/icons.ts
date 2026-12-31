@@ -5,6 +5,9 @@ export const icons = {
   play: 'M3 0h1v9h-1zM4 1h1v7h-1zM5 2h1v5h-1zM6 3h1v3h-1zM7 4h1v1h-1z',
   pause: 'M2 1h2v8h-2zM7 1h2v8h-2z',
   stop: 'M2 1h7v8h-7z',
+  star: 'M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h5v1h-5zM6 3h5v1h-5zM1 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM4 7h3v1h-3zM8 7h1v1h-1zM2 8h2v1h-2zM7 8h2v1h-2z',
+  starred:
+    'M5 0h1v1h-1zM4 1h3v1h-3zM4 2h3v1h-3zM0 3h11v1h-11zM1 4h9v1h-9zM2 5h7v1h-7zM2 6h7v1h-7zM2 7h7v1h-7zM2 8h2v1h-2zM7 8h2v1h-2z',
   rewind: 'M1 4h1v1h-1zM2 3h1v3h-1zM3 2h1v5h-1zM4 1h1v7h-1zM6 4h1v1h-1zM7 3h1v3h-1zM8 2h1v5h-1zM9 1h1v7h-1z',
   skip: 'M1 1h1v7h-1zM2 2h1v5h-1zM3 3h1v3h-1zM4 4h1v1h-1zM6 1h1v7h-1zM7 2h1v5h-1zM8 3h1v3h-1zM9 4h1v1h-1z',
   speaker:

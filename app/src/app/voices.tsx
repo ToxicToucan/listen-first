@@ -8,11 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { connectPc, forgetPc, lookForPc, pickVoice, tell, type Desk } from '@/state/desk';
 import { Note } from '@/ui/note';
-import { ByGroup, PhoneVoices } from '@/ui/phone-voices';
+import { ByGroup, PhoneVoices, Star } from '@/ui/phone-voices';
 import { Box, Key, VoiceRow, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk } from '@/ui/use-desk';
 import { phoneVoices, type PhoneVoice } from '@/voice/phone';
+import { oneOf } from '@/voice/source';
 
 const pasteLink = async () => {
   if (!(await connectPc(await Clipboard.getStringAsync().catch(() => ''))))
@@ -84,7 +85,8 @@ const accents: Record<string, string> = {
   'en-ZA': 'South African',
 };
 
-function PcBox({ desk: { pc, voice } }: { desk: Desk }) {
+function PcBox({ desk }: { desk: Desk }) {
+  const { pc, voice } = desk;
   const theme = useTheme();
   if (!pc) {
     return (
@@ -116,13 +118,21 @@ function PcBox({ desk: { pc, voice } }: { desk: Desk }) {
       <ByGroup
         all={pc.answer?.voices ?? []}
         isPicked={({ id }) => voice.from === 'pc' && voice.id === id}
-        row={({ id, name, family, accent, group }) => (
+        isFavorite={({ id }) => desk.favorites.includes(`pc/${id}`)}
+        row={({ id, name, family, accent, group }, away) => (
           <VoiceRow
             key={id}
             name={name}
-            says={group?.startsWith(accent) ? family : `${family}, ${accent}`}
+            says={
+              away ? `${family}, ${oneOf(away)}` : group?.startsWith(accent) ? family : `${family}, ${accent}`
+            }
             isOn={voice.from === 'pc' && voice.id === id}
             onPress={() => pickVoice({ from: 'pc', id })}
+            side={
+              <View style={styles.side}>
+                <Star desk={desk} voice={`pc/${id}`} name={name} />
+              </View>
+            }
           />
         )}
       />
@@ -137,5 +147,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
+  side: { paddingRight: gap.md },
   words: { padding: gap.md, gap: gap.md },
 });

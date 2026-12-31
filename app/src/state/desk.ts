@@ -41,6 +41,7 @@ import { getPack, packState, removePack } from '@/voice/on-phone/packs';
 import { phonon } from '@/voice/on-phone/phonon';
 import { pokka } from '@/voice/on-phone/pokka';
 import {
+  firstFavorites,
   firstFrench,
   firstSpeaker,
   isFrench,
@@ -72,6 +73,8 @@ export type Desk = {
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
   french: string;
+  /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
+  favorites: string[];
   textSize: number;
   /** Seconds of the two arrows. */
   skip: number;
@@ -100,6 +103,7 @@ let desk: Desk = {
   pasteMode: 'new',
   voice: { from: 'phone', id: '' },
   french: firstFrench.id,
+  favorites: firstFavorites,
   textSize: 1,
   skip: skipLengths[0],
   isAwake: false,
@@ -157,6 +161,7 @@ async function begin() {
     pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
     french: saved.french ?? firstFrench.id,
+    favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -229,6 +234,15 @@ export async function pickSpeaker({ from, id }: Speaker = firstSpeaker): Promise
   else pickVoice({ from, id });
 }
 let waiting: string | null = null;
+
+/** Gives a voice a star, or takes it away. */
+export function turnFavorite(name: string) {
+  const favorites = desk.favorites.includes(name)
+    ? desk.favorites.filter((one) => one !== name)
+    : [...desk.favorites, name];
+  set({ favorites });
+  void library.setSetting('favorites', JSON.stringify(favorites));
+}
 
 function pickFrench(french: string) {
   set({ french });
