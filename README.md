@@ -9,7 +9,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **For the evening.** A sleep timer lets the sentence end and keeps your place.
 - **Shortcuts.** "Go on listening", "Read what I copied" and "Read text aloud" work from the Action button and in Shortcuts.
 - **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
-- **Voices.** Twenty-six from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices. The iPhone's own voices are always there.
+- **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices. The iPhone's own voices are always there.
 
 Early work. Nothing is in a store.
 
@@ -47,4 +47,4 @@ What you read goes from the iPhone to that PC and nowhere else.
 
 ## License
 
-[PolyForm Strict 1.0.0](LICENSE.md). [THIRD-PARTY.md](THIRD-PARTY.md) lists the work of others.
+[PolyForm Strict 1.0.0](LICENSE.md), also for [our own voices](app/assets/voices/pokka/LICENSE.md). [THIRD-PARTY.md](THIRD-PARTY.md) lists the work of others.
