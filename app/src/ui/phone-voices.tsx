@@ -8,7 +8,7 @@ import { dropPack, narrator, pickSpeaker, type Desk } from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
 import { firstSpeaker, isFrench, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
-import { playSample, stopSample } from '@/voice/sample';
+import { stopSample, turnSample, useSample } from '@/voice/sample';
 import { groups, isFrenchGroup, type Group, type SourceVoice } from '@/voice/source';
 
 import { Box, Key, VoiceRow, Words } from './parts';
@@ -100,6 +100,7 @@ const progressOf = (state: PackState) =>
 export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
   const theme = useTheme();
   const states = usePacks();
+  const heard = useSample();
   useEffect(() => stopSample, []);
   const there = speakers.filter(({ from }) => states[from].kind !== 'none');
   if (there.length === 0) return null;
@@ -133,11 +134,11 @@ export function PhoneVoices({ desk: { voice, french } }: { desk: Desk }) {
               side={
                 <View style={styles.side}>
                   <Key
-                    icon="speaker"
-                    says={`Hear ${one.name}`}
+                    icon={heard === one.sample ? 'stop' : 'speaker'}
+                    says={heard === one.sample ? `Stop ${one.name}` : `Hear ${one.name}`}
                     onPress={() => {
                       narrator.pause();
-                      playSample(one.sample);
+                      turnSample(one.sample);
                     }}
                   />
                 </View>
