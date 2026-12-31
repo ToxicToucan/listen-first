@@ -36,8 +36,9 @@ const ahead = 3;
 /** Lines that stay, for a jump back. About 5 MB. */
 const behind = 12;
 const looks = 40;
-/** The iPhone's voice says nothing when it can't start, so after this many milliseconds it counts as gone. */
-const longestQuiet = 8000;
+/** The iPhone's voice says nothing when it can't start, so after this many milliseconds it counts as gone. The
+ * first time after the phone started can take a while. */
+const longestQuiet = 25_000;
 /** A letter lasts about this long, for what isn't made yet. */
 const letterSeconds = 1 / 15;
 
@@ -200,6 +201,7 @@ export class Narrator {
       this.phoneSpoke = true;
       const nothing = () => undefined;
       sayOnPhone(line.text, phoneVoice, this.state.speed, {
+        onStart: nothing,
         onWord: nothing,
         onDone: nothing,
         onError: nothing,
@@ -400,6 +402,7 @@ export class Narrator {
     if (this.quietTimer) clearTimeout(this.quietTimer);
     this.quietTimer = setTimeout(() => this.state.isWaiting && onError(), longestQuiet);
     sayOnPhone(text, this.choice.phoneVoice, speed, {
+      onStart: () => mine === this.run && this.set({ isWaiting: false }),
       onWord: (place) => {
         if (mine === this.run) this.set({ word: wordAt(place), isWaiting: false });
       },

@@ -91,6 +91,10 @@ def check(name):
     def wrap(go):
         began = time.time()
         try:
+            for _ in range(3):  # Each starts on Home, so one that fails doesn't stop the next.
+                if name.startswith("Goes back") or not find("Back"):
+                    break
+                tap("Back")
             go()
             print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
         except Exception as error:
@@ -167,9 +171,8 @@ def _():
 @check("Pastes and reads with the iPhone's voice")
 def _():
     paste(story)
-    listen(3, "iphone-voice")
-    tap("Pause")
-    tap("Back")
+    said = listen(3, "iphone-voice")
+    assert not any("No voice" in one for one in said), "it stayed quiet"
 
 
 @check("Gets Kokoro")
@@ -182,7 +185,6 @@ def _():
         time.sleep(3)
     print(f"Kokoro was there after {time.time() - began:.0f} s", flush=True)
     shot("kokoro-there")
-    tap("Back")
 
 
 @check("Reads with Kokoro")
@@ -205,7 +207,6 @@ def _():
 
 @check("Adds a section")
 def _():
-    tap("Back")
     tap("Adds a section")
     paste("A second paste comes here. It waits for its turn.")
     expect("Added as section 2")
