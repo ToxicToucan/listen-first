@@ -334,9 +334,13 @@ def _():
     assert any("Clara" in one for one in said), "another voice stood in"
 
 
-@check("Reads French with a French voice")
+@check("Picks a French voice")
 def _():
     get_voice("Marcel", "Pokka", "French men")
+
+
+@check("Reads French with a French voice")
+def _():
     paste(lesson)
     said = listen(10, "french")
     assert any("Marcel" in one for one in said), "another voice stood in"
