@@ -29,6 +29,12 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **Pocket TTS**, by Kyutai. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its voices Vera, Charles, Paul and Eve are from the CSTR VCTK Corpus of the University of Edinburgh and Alba from Kyutai, all CC BY 4.0. Caro, Peter and Bill are CC0. Its voices Cosette and Jean are not for commercial use and are never offered.
 - **wav2vec 2.0**, by Meta, through transformers. Apache License 2.0. It finds when each word is said.
 
+## Downloaded on the PC by `pc/drama.cmd`, only when asked
+
+- **Drama 3**, by Fish Audio, made smaller by the maker of faster-drama3. [Fish Audio Community License 1.0](https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE): free for personal use, and for a paid product below 500,000 US dollars a year. Offering it to others as a reading service needs a contract. Built with Fish Audio.
+- **faster-drama3**, by Creeper5261. MIT License.
+- **Recordings of four British speakers**, from the CSTR VCTK Corpus of the University of Edinburgh, cleaned by Kyutai. CC BY 4.0. Drama 3 copies their voices.
+
 The Apache License 2.0 is in [app/assets/voices/APACHE-2.0.txt](app/assets/voices/APACHE-2.0.txt).
 
 ## Theme colors
