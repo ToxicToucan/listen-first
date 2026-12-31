@@ -14,4 +14,6 @@ test -s "$share/ShareSheet"
 for key in CFBundleShortVersionString CFBundleVersion; do
   test "$(read_plist $key "$share")" = "$(read_plist $key "$inside")"
 done
+# The voice Pokka comes as a framework, and the app doesn't even open without it.
+test -s "$inside/Frameworks/Pokka.framework/Pokka"
 echo "id $(read_plist CFBundleIdentifier "$inside"), needs iOS $(read_plist MinimumOSVersion "$inside")"
