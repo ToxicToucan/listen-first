@@ -129,6 +129,16 @@ export const library = {
       doc,
     );
   },
+  /** Puts other words in a section, which keeps its place and its name inside the library. */
+  async setSection(doc: string, section: Section): Promise<void> {
+    const db = await database();
+    await db.runAsync(
+      "UPDATE sections SET data = ? WHERE doc = ? AND json_extract(data, '$.id') = ?",
+      JSON.stringify(section),
+      doc,
+      section.id,
+    );
+  },
   async removeSection(doc: string, id: string): Promise<void> {
     const db = await database();
     await db.runAsync("DELETE FROM sections WHERE doc = ? AND json_extract(data, '$.id') = ?", doc, id);

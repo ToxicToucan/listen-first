@@ -17,7 +17,9 @@ import {
   setPasteMode,
   takeFile,
   takeFiles,
+  takePage,
   takeText,
+  takeWritten,
   toggleNext,
   translateBegin,
   turnFavorite,
@@ -176,6 +178,23 @@ test('text goes at the end of the text that is open, only when that is asked for
   expect(getDesk().sections).toHaveLength(2);
   await takeText('Something else.');
   expect(getDesk().doc?.id).not.toBe(first);
+  narrator.pause();
+});
+
+test('what was written is changed in place, and a heard page is an article', async () => {
+  mockLibrary.recent = () => Promise.resolve([getDesk().doc]);
+  const id = await takeWritten({ text: 'My first words.', doc: null });
+  expect(id).toBe(getDesk().doc?.id);
+  expect(await takeWritten({ text: 'My other words. And more.', doc: id })).toBe(id);
+  expect(texts()).toEqual(['My other words.', 'And more.']);
+  expect(getDesk().doc?.title).toBe('My other words. And more');
+  expect(await takeWritten({ text: 'A new sheet.', doc: null })).not.toBe(id);
+  delete mockLibrary.recent;
+
+  await takePage(
+    '<h1>The lamp</h1><p data-unseen>Subscribe now.</p><p>It is wound every evening by hand.</p>',
+  );
+  expect(texts()).toEqual(['The lamp', 'It is wound every evening by hand.']);
   narrator.pause();
 });
 

@@ -1,0 +1,171 @@
+/** A small browser. Listen reads the article of the page that is shown. */
+
+import { randomUUID } from 'expo-crypto';
+import { useLocalSearchParams, Stack } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+
+import { mayOpen, pageFor, shortAddress } from '@/domain/address';
+import { takePage, tell } from '@/state/desk';
+import { Field } from '@/ui/field';
+import { Note } from '@/ui/note';
+import { goBack } from '@/ui/page';
+import { pageIn, pageScript } from '@/ui/page-script';
+import { Key, Words } from '@/ui/parts';
+import { gap, useTheme } from '@/ui/theme';
+
+/** How long a page may take to answer. */
+const longestAnswer = 6000;
+/** The page that was shown last, for the next time while the app is open. */
+let last: string | null = null;
+
+export default function Web() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { address } = useLocalSearchParams<{ address?: string }>();
+  const [start, setStart] = useState(() => pageFor(address ?? '') ?? last);
+  const [asked, setAsked] = useState(address);
+  // A link that didn't open by itself comes here while the browser may be open already.
+  if (address !== asked) {
+    setAsked(address);
+    setStart(pageFor(address ?? '') ?? start);
+  }
+  const [shown, setShown] = useState(start ?? '');
+  /** What is being written in the bar, or null while nobody writes. */
+  const [written, setWritten] = useState<string | null>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [isAsking, setAsking] = useState(false);
+  const page = useRef<WebView<object>>(null);
+  const ask = useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const stopAsking = () => {
+    clearTimeout(ask.current?.timer);
+    ask.current = null;
+  };
+  useEffect(() => stopAsking, []);
+
+  const go = () => {
+    const next = pageFor(written ?? '');
+    setWritten(null);
+    if (!next) return;
+    // The same address again has to load again too.
+    if (next === start) page.current?.injectJavaScript(`location.href = ${JSON.stringify(next)}; true;`);
+    setStart(next);
+  };
+  const listen = () => {
+    stopAsking();
+    const key = randomUUID();
+    setAsking(true);
+    const timer = setTimeout(() => {
+      stopAsking();
+      setAsking(false);
+      tell('The page didn’t answer. Wait until it has loaded, and try again.');
+    }, longestAnswer);
+    ask.current = { key, timer };
+    page.current?.injectJavaScript(pageScript(key));
+  };
+  const hear = ({ nativeEvent }: WebViewMessageEvent) => {
+    const html = ask.current && pageIn(nativeEvent.data, ask.current.key);
+    if (html === null) return;
+    stopAsking();
+    setAsking(false);
+    void takePage(html);
+  };
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { paddingTop: Math.max(insets.top, 20) }]}>
+      {/* A swipe from the edge goes to the page before, as in any browser. */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
+      <View style={[styles.bar, { paddingLeft: gap.lg + insets.left, paddingRight: gap.lg + insets.right }]}>
+        <Key icon="close" says="Close the browser" onPress={goBack} />
+        <Field
+          label="Address or search"
+          value={written ?? shortAddress(shown)}
+          onFocus={() => setWritten(shown)}
+          onBlur={() => setWritten(null)}
+          onChangeText={setWritten}
+          onSubmitEditing={go}
+          autoFocus={!start}
+          selectTextOnFocus
+          autoCorrect={false}
+          autoCapitalize="none"
+          keyboardType="web-search"
+          returnKeyType="go"
+          style={styles.fill}
+        />
+      </View>
+      {start ? (
+        <WebView
+          ref={page}
+          source={{ uri: start }}
+          style={styles.paper}
+          // Anything that isn't in the list would open another app, so everything is, and `mayOpen` decides.
+          originWhitelist={['*']}
+          onShouldStartLoadWithRequest={({ url, isTopFrame }) => {
+            if (mayOpen(url)) return true;
+            // An old link without the safe `https`.
+            if (isTopFrame && /^http:/i.test(url)) setStart(pageFor(url));
+            return false;
+          }}
+          onNavigationStateChange={({ url, canGoBack: can }) => {
+            setCanGoBack(can);
+            if (!/^https:/i.test(url)) return;
+            setShown(url);
+            last = url;
+          }}
+          onMessage={hear}
+          onError={() => tell('That page didn’t open.')}
+          // The phone lets go of a page when memory runs low, and the screen would stay white.
+          onContentProcessDidTerminate={() => page.current?.reload()}
+          allowsBackForwardNavigationGestures
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction
+          mediaCapturePermissionGrantType="deny"
+        />
+      ) : (
+        <View style={[styles.fill, styles.empty]}>
+          <Words color={theme.onBackgroundMuted}>
+            Write an address or what you are looking for. Listen reads the article of the page you see.
+          </Words>
+        </View>
+      )}
+      <View
+        style={[
+          styles.bar,
+          {
+            paddingTop: gap.md,
+            paddingBottom: Math.max(14, insets.bottom),
+            paddingLeft: gap.lg + insets.left,
+            paddingRight: gap.lg + insets.right,
+          },
+        ]}>
+        <Key
+          icon="back"
+          says="The page before"
+          isDisabled={!canGoBack}
+          onPress={() => page.current?.goBack()}
+        />
+        <Key
+          label={isAsking ? 'Reading the page…' : 'Listen'}
+          says="Listen to this page"
+          icon="play"
+          isMain
+          isDisabled={!start || isAsking}
+          onPress={listen}
+          style={styles.fill}
+        />
+      </View>
+      <Note bottom={insets.bottom + 90} />
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingBottom: gap.md },
+  empty: { padding: gap.lg },
+  /** A site that names no color of its own counts on white. */
+  paper: { flex: 1, backgroundColor: '#ffffff' },
+});

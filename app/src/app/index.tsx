@@ -64,6 +64,20 @@ export default function Home() {
             style={styles.way}
           />
           <Key says="Open a file" icon="file" isTall onPress={() => void pickFile()} style={styles.way} />
+          <Key
+            says="Open a website"
+            icon="web"
+            isTall
+            onPress={() => router.push('/web')}
+            style={styles.way}
+          />
+          <Key
+            says="Write something to hear"
+            icon="write"
+            isTall
+            onPress={() => router.push('/write')}
+            style={styles.way}
+          />
         </View>
         <French />
         <VoiceOffer />

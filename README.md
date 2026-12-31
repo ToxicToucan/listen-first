@@ -4,6 +4,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 
 - **Paste and go.** One key reads what you copied: text, or the article behind a link. Everything on Home starts something new. The Add key of an open text puts the next section in it, like chapters.
 - **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them, once for all pages. You can draw a box around what it should read, and two fingers make the page larger. Headers and page numbers that come back on every page are left out, and a tap reads one anyway.
+- **Web and Write.** A small browser with a Listen key, for pages that need a sign-in or load late, and a sheet for words of your own.
 - **Comics.** A key of their own on Home. The pages are read bubble by bubble, in rows of panels, or from the right for manga. A picture that came in as the wrong thing is changed under Order.
 - **Find and keep.** Find looks for words, lists headings and pages, and has your marks with their notes. A paste can wait until what you hear is over, and Up next goes on by itself.
 - **Tap a word to go there.** One key takes a wrong tap back. The arrows skip 5, 10, 15 or 30 seconds, there are six speeds, and the same keys are on the lock screen.

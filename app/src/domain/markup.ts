@@ -23,7 +23,9 @@ const tidy = (text: string) => text.replace(/[\s\u00a0]+/g, ' ').trim();
 
 function isSkipped(tag: Element): boolean {
   if (skipped.has(tag.name)) return true;
-  if ('hidden' in tag.attribs || tag.attribs['aria-hidden'] === 'true') return true;
+  // `data-unseen` is what our own browser says isn't shown.
+  if ('hidden' in tag.attribs || 'data-unseen' in tag.attribs || tag.attribs['aria-hidden'] === 'true')
+    return true;
   if (['body', 'html', 'article', 'main'].includes(tag.name)) return false;
   return unwanted.test(`${tag.attribs.class ?? ''} ${tag.attribs.id ?? ''}`.replace(/_/g, ' '));
 }

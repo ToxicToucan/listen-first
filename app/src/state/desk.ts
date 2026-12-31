@@ -156,7 +156,8 @@ function set(change: Partial<Desk>) {
 }
 
 /** Which page of the app should show. The layout goes there, as soon as it can. */
-let wanted: '/read' | '/voices' | null = null;
+type Wanted = '/read' | '/voices' | { pathname: '/web'; params: { address: string } };
+let wanted: Wanted | null = null;
 const openers = new Listeners();
 export const onWanted = openers.add;
 export function takeWanted() {
@@ -164,7 +165,7 @@ export function takeWanted() {
   wanted = null;
   return page;
 }
-function show(page: '/read' | '/voices') {
+function show(page: Wanted) {
   wanted = page;
   openers.tell();
 }
@@ -193,6 +194,7 @@ async function begin() {
   for (const [name, value] of Object.entries(saved))
     if (name.startsWith(neverKey('')))
       never.set(name.slice(neverKey('').length), read<string[]>(value) ?? []);
+  draft = read<Draft>(saved.draft) ?? draft;
   narrator.setPractice(practiceNow());
   const link = read<PcLink>(saved.pc);
   const pc = link ? new Pc(link) : null;
@@ -642,6 +644,45 @@ export async function takeText(text: string, title?: string, isAdding = false): 
   await takeParagraphs([paragraphs], title, isAdding, { text, ending: 'txt' });
 }
 
+/** What is being written, and the text in Recent it is, once it was heard. */
+export type Draft = { text: string; doc: string | null };
+let draft: Draft = { text: '', doc: null };
+export const lastDraft = () => draft;
+export function keepDraft(next: Draft) {
+  if (next.text === draft.text && next.doc === draft.doc) return;
+  draft = next;
+  void library.setSetting('draft', JSON.stringify(next)).catch(() => undefined);
+}
+
+/** Reads what was written. Heard before, it is the same text with other words. Returns its ID. */
+export async function takeWritten({ text, doc: id }: Draft): Promise<string | null> {
+  const isThere = !!id && desk.recent.some((doc) => doc.id === id) && (await openDoc(id, false));
+  const paragraphs = paragraphsOf(text);
+  if (!isThere || desk.sections.length !== 1 || paragraphs.length === 0) {
+    const before = desk.doc?.id;
+    await takeText(text);
+    return desk.doc && desk.doc.id !== before && desk.doc.kind === 'text' ? desk.doc.id : null;
+  }
+  const section = { ...desk.sections[0], title: titleOf(paragraphs), paragraphs };
+  const isSame = JSON.stringify(section) === JSON.stringify(desk.sections[0]);
+  if (!isSame) {
+    const lines = asSaid(sectionLines(section), id);
+    const minutes = minutesOf(text.length);
+    const doc = { ...desk.doc!, title: section.title, minutes };
+    set({ doc, sections: [section], lines, before: null, selected: null });
+    narrator.open(lines, doc.title);
+  }
+  narrator.play();
+  show('/read');
+  if (isSame) return id;
+  await library.setSection(id, section);
+  await library.rename(id, section.title);
+  await library.setMinutes(id, minutesOf(text.length));
+  keepOrigin(id, section.id, { text, ending: 'txt' });
+  await refresh();
+  return id;
+}
+
 /** The file or the text that something was taken from. */
 type Origin = { ending: string } & ({ file: string } | { text: string });
 function keepOrigin(doc: string, section: string, origin: Origin) {
@@ -737,6 +778,17 @@ export async function removeSection(id: string): Promise<void> {
 const longestFetch = 20_000;
 const largestPage = 8_000_000;
 
+/** The page that is shown in the browser. */
+export async function takePage(html: string): Promise<void> {
+  const { title, paragraphs } = articleIn(html);
+  if (paragraphs.length === 0) return tell('There is no text to read on this page.');
+  await takeParagraphs([paragraphs], title, false, { text: html, ending: 'html' });
+}
+
+/** A page whose text only comes in a browser, or after a sign-in, can still be heard from there. */
+const offerBrowser = (why: string, address: string) =>
+  tell(why, () => show({ pathname: '/web', params: { address } }), 'Open it here');
+
 export async function takeAddress(address: string, isAdding = false): Promise<void> {
   await start();
   const mine = ++turn;
@@ -759,10 +811,10 @@ export async function takeAddress(address: string, isAdding = false): Promise<vo
     const { title, paragraphs } = isPlainText
       ? { title: '', paragraphs: paragraphsOf(html) }
       : articleIn(html.slice(0, largestPage));
-    if (paragraphs.length === 0) return tell('There is no text to read on that page.');
+    if (paragraphs.length === 0) return offerBrowser('No text came with that page.', address);
     await takeParagraphs([paragraphs], title, isAdding, { text: html, ending: isPlainText ? 'txt' : 'html' });
   } catch {
-    if (mine === turn) tell('That page didn’t open. Copy its text and paste that.');
+    if (mine === turn) offerBrowser('That page didn’t come through.', address);
   } finally {
     clearTimeout(timer);
     if (mine === turn) set({ busy: null });

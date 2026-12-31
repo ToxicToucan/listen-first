@@ -82,6 +82,14 @@ def tap(label, seconds=15):
     time.sleep(1)
 
 
+def write(text, isGoing=False):
+    """Types where the keyboard is, and taps its Go key when asked."""
+    ui("text", text)
+    if isGoing:
+        ui("key", "40")
+    time.sleep(1)
+
+
 def scroll_to(label):
     """Brings a row of a long page into view."""
     for _ in range(8):
@@ -454,6 +462,31 @@ def _():
     tap("Back")
     expect("Pause")
     tap("Pause")
+
+
+@check("Reads a website from the browser")
+def _():
+    tap("Open a website")
+    write("example.com", isGoing=True)
+    time.sleep(6)
+    shot("web")
+    tap("Listen to this page")
+    listen(1, "web-heard")
+    tap("Pause")
+    tap("Back")
+    tap("Close the browser")
+
+
+@check("Reads what was written, and changes it")
+def _():
+    tap("Write something to hear")
+    write("My own words. ")
+    shot("write")
+    tap("Listen")
+    listen(1, "write-heard")
+    tap("Back")
+    expect("Your text")
+    tap("Back")
 
 
 @check("Reads a comic in the order of its panels")
