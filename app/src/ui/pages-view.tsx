@@ -12,6 +12,7 @@ import { Words } from './parts';
 import { useDesk, useNarrationPart } from './use-desk';
 
 const edge = 8;
+const tagSize = 22;
 
 export function PagesView({ zoom }: { zoom: number }) {
   const { pages, lines } = useDesk();
@@ -163,8 +164,9 @@ export function PickView({ number }: { number: number }) {
                 onPress={() => pickArea(at)}
                 style={[styles.area, place >= 0 && styles.picked, placeOf(area, scale, 4)]}>
                 {place >= 0 && (
-                  <View style={styles.tag}>
-                    <Words kind="head" color="#ffffff">
+                  // Beside the column, so it never covers the words. At the edge of the page it moves in.
+                  <View style={[styles.tag, { left: Math.max(-tagSize, -4 - area.x * scale) }]}>
+                    <Words kind="small" color="#ffffff">
                       {place + 1}
                     </Words>
                   </View>
@@ -191,10 +193,9 @@ const styles = StyleSheet.create({
   picked: { borderWidth: 3, borderStyle: 'solid', borderColor: '#1f5fae', backgroundColor: '#4d8fe65c' },
   tag: {
     position: 'absolute',
-    left: -14,
-    top: -10,
-    width: 28,
-    height: 28,
+    top: -3,
+    width: tagSize,
+    height: tagSize,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#1f5fae',
