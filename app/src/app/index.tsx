@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Doc } from '@/domain/doc';
 import { openDoc, removeDoc, takeFile, type Desk } from '@/state/desk';
 import { Dock, voiceName } from '@/ui/dock';
-import { KokoroBox } from '@/ui/kokoro-box';
+import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteChoice, PasteKey } from '@/ui/paste';
@@ -63,7 +63,7 @@ export default function Home() {
           <Key label="Photo" icon="camera" onPress={() => void takePhoto()} style={styles.grow} />
         </View>
         <Voice desk={desk} />
-        <KokoroBox desk={desk} isOffer />
+        <VoiceOffer />
         {desk.recent.length > 0 ? (
           <Box title="Recent">
             {desk.recent.map((doc) => (

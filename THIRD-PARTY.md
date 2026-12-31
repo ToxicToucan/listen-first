@@ -9,6 +9,8 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **PDF.js**, by Mozilla. Apache License 2.0. `app/public/pdf.worker.min.mjs` is a copy from the package, for the browser preview.
 - **expo-speech**, copyright 650 Industries. MIT License. `app/patches` has our change.
 - **kokoro-coreml**, by Matt Mireles. Apache License 2.0. `app/pods/KokoroVoice.podspec` says which parts are used.
+- **PhononCore** 0.10.2, by Gradium, from [xn-ptts](https://github.com/gradium-ai/xn-ptts). MIT License or Apache License 2.0. It runs the Phonon voice. What it is made of is in [licenses/phonon-core.json](licenses/phonon-core.json), with every license.
+- **Short samples** made with Kokoro-82M and Phonon 31M, in `app/assets/voices/samples`.
 - **CMU Pronouncing Dictionary**, copyright 1993-2015 Carnegie Mellon University. Its license is in [app/assets/voices/CMUDICT-LICENSE.txt](app/assets/voices/CMUDICT-LICENSE.txt). The first way to say each word is kept, in `words.txt`.
 - **g2p_en**, by Kyubyong Park and Jongseok Park. Apache License 2.0. Its small network guesses how names sound. Its numbers are stored in fewer bits, in `letters.bin`.
 - **The styles of six speakers of Kokoro-82M**, by hexgrad. Apache License 2.0. Stored in fewer bits.
@@ -16,6 +18,7 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 ## Downloaded by the app when asked
 
 - **Kokoro-82M** 1.0, by hexgrad, converted to Core ML by Matt Mireles. Apache License 2.0.
+- **Phonon 31M** for English, by Gradium, with eight of its speakers. Apache License 2.0. Its larger sizes are not for commercial use, so they are not used.
 
 ## Downloaded on the PC by `pc/start.cmd`
 

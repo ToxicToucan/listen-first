@@ -1,4 +1,4 @@
-/** Which voice reads: Kokoro on the iPhone, those on a PC once it is connected, and the ones iOS has. */
+/** Which voice reads: those that run on the iPhone, those on a PC once it is connected, and the ones iOS has. */
 
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { connectPc, forgetPc, lookForPc, pickVoice, tell, type Desk } from '@/state/desk';
 import { Note } from '@/ui/note';
-import { KokoroBox } from '@/ui/kokoro-box';
+import { ByGroup, PhoneVoices } from '@/ui/phone-voices';
 import { Box, Key, VoiceRow, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk } from '@/ui/use-desk';
@@ -50,7 +50,7 @@ export default function Voices() {
             Voices
           </Words>
         </View>
-        <KokoroBox desk={desk} />
+        <PhoneVoices desk={desk} />
         <PcBox desk={desk} />
         <Box title="The iPhone’s own voices">
           <VoiceRow
@@ -113,15 +113,18 @@ function PcBox({ desk: { pc, voice } }: { desk: Desk }) {
           {said}
         </Words>
       </View>
-      {pc.answer?.voices.map(({ id, name, accent, family }) => (
-        <VoiceRow
-          key={id}
-          name={name}
-          says={`${accent}, ${family}`}
-          isOn={voice.from === 'pc' && voice.id === id}
-          onPress={() => pickVoice({ from: 'pc', id })}
-        />
-      ))}
+      <ByGroup
+        all={pc.answer?.voices ?? []}
+        row={({ id, name, family, accent, group }) => (
+          <VoiceRow
+            key={id}
+            name={name}
+            says={group?.startsWith(accent) ? family : `${family}, ${accent}`}
+            isOn={voice.from === 'pc' && voice.id === id}
+            onPress={() => pickVoice({ from: 'pc', id })}
+          />
+        )}
+      />
       <View style={styles.words}>
         <Key label="Forget this PC" onPress={forgetPc} />
       </View>

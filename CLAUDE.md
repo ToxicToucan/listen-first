@@ -14,6 +14,8 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - `narrator.ts` is the only thing that knows what is being said. Pages ask it. `in-turn.ts` keeps lines in the order they were asked for.
 - No voice may need the graphics chip on the iPhone, because it stops when the phone is locked.
 - No espeak or its word lists in the app: they are GPL. Never offer Pocket's voices Cosette and Jean.
+- The voices on the iPhone are in `app/src/voice/on-phone`: Kokoro and Phonon, each one download. Every list of voices has the same four groups (`groups` in `source.ts`), across engines.
+- Phonon doesn't tell when it says a word. `word-light.ts` works it out from the sound: half of the words within 0.04 s and 97 of 100 within 0.16 s, over 64 recordings. Kokoro is exact.
 - Kokoro counts in steps of 25 ms (`wordTimes`). The word a sound belongs to goes along from `readAloud` on.
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
 - A paste starts new, or adds a section when that is picked. What was open waits in Recent.

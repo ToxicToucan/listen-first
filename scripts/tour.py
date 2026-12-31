@@ -1,6 +1,6 @@
 """Taps through the built app on a simulator: python3 scripts/tour.py "Alter Vox.app"
 
-It pastes, listens with the iPhone's voice, gets Kokoro, listens with that, and opens a PDF and a photo.
+It pastes, listens with the iPhone's voice, gets Kokoro and Phonon, listens with those, and opens PDFs and a photo.
 Screens go to `screens`. It needs idb, which .github/workflows/iphone.yml installs.
 """
 
@@ -78,6 +78,33 @@ def tap(label, seconds=15):
     frame = expect(label, seconds)
     ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
     time.sleep(1)
+
+
+def scroll_to(label):
+    """Brings a row of a long page into view."""
+    for _ in range(8):
+        height = max((f["height"] for _, f in elements()), default=800)
+        frame = find(label)
+        if frame and frame["y"] + frame["height"] < height - 20:
+            return
+        ui("swipe", 120, int(height * 0.7), 120, int(height * 0.4), "--duration", "0.4")
+        time.sleep(1)
+
+
+def get_voice(name, engine):
+    """Taps a voice on the page of voices, and waits until its download is there and it is picked."""
+    tap("Voice:")
+    expect("Hear George")
+    scroll_to(f"{name}, {engine}")
+    shot(f"voices-before-{name}")
+    tap(f"Hear {name}")
+    tap(f"{name}, {engine}")
+    began = time.time()
+    while f"{name}, {engine}" not in [label for label, _ in elements()]:
+        assert time.time() - began < 420, f"still: {[label[:80] for label, _ in elements()][:20]}"
+        time.sleep(3)
+    print(f"{engine} was there after {time.time() - began:.0f} s", flush=True)
+    shot(f"voices-with-{name}")
 
 
 def shot(name):
@@ -177,14 +204,7 @@ def _():
 
 @check("Gets Kokoro")
 def _():
-    tap("Voice:")
-    tap("Download")
-    began = time.time()
-    while not find("Remove ("):
-        assert time.time() - began < 420, f"still: {[name[:80] for name, _ in elements()][:20]}"
-        time.sleep(3)
-    print(f"Kokoro was there after {time.time() - began:.0f} s", flush=True)
-    shot("kokoro-there")
+    get_voice("Emma", "Kokoro")
 
 
 @check("Reads with Kokoro")
@@ -239,6 +259,18 @@ def _():
     run("sips", "-s", "format", "png", "-Z", 2000, samples / "plain.pdf", "--out", photo)
     share(photo, "Photo.png")
     listen(3, "photo")
+
+
+@check("Gets Phonon")
+def _():
+    get_voice("Hugh", "Phonon")
+
+
+@check("Reads with Phonon")
+def _():
+    paste(story)
+    said = listen(14, "phonon")
+    assert any("Hugh" in one for one in said), "another voice stood in"
 
 
 crashes = list((Path.home() / "Library/Logs/DiagnosticReports").glob("Alter*"))

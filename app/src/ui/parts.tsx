@@ -130,21 +130,13 @@ export function Row({ onPress, children, says, isOn, side }: RowProps) {
   );
 }
 
+type VoiceRowProps = { name: string; says: string; isOn: boolean; onPress: () => void; side?: ReactNode };
+
 /** A voice to pick. */
-export function VoiceRow({
-  name,
-  says,
-  isOn,
-  onPress,
-}: {
-  name: string;
-  says: string;
-  isOn: boolean;
-  onPress: () => void;
-}) {
+export function VoiceRow({ name, says, isOn, onPress, side }: VoiceRowProps) {
   const theme = useTheme();
   return (
-    <Row onPress={onPress} isOn={isOn} says={`${name}, ${says}`}>
+    <Row onPress={onPress} isOn={isOn} says={`${name}, ${says}`} side={side}>
       <View style={styles.grow}>
         <Words>{name}</Words>
         <Words kind="small" color={theme.muted}>

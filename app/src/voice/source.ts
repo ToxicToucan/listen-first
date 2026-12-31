@@ -14,7 +14,9 @@ export type VoiceSource = {
   prepare(voice: string): Promise<void>;
 };
 
-export type SourceVoice = { id: string; name: string; accent: string; family: string };
+export const groups = ['British men', 'British women', 'American men', 'American women'] as const;
+export type Group = (typeof groups)[number];
+export type SourceVoice = { id: string; name: string; accent: string; family: string; group?: Group };
 
 /** A line that this voice has no sounds for, such as Japanese. Another voice says only that line. */
 export class CantSay extends Error {}

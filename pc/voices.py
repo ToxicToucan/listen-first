@@ -25,12 +25,12 @@ class Kokoro:
 
     name = "Kokoro"
     speakers = {
-        "bf_emma": ("Emma", "British"),
-        "bf_isabella": ("Isabella", "British"),
-        "bm_george": ("George", "British"),
-        "bm_fable": ("Fable", "British"),
-        "af_heart": ("Heart", "American"),
-        "am_michael": ("Michael", "American"),
+        "bf_emma": ("Emma", "British", "British women"),
+        "bf_isabella": ("Isabella", "British", "British women"),
+        "bm_george": ("George", "British", "British men"),
+        "bm_fable": ("Fable", "British", "British men"),
+        "af_heart": ("Heart", "American", "American women"),
+        "am_michael": ("Michael", "American", "American men"),
     }
 
     def __init__(self):
@@ -84,14 +84,14 @@ class Pocket:
     name = "Pocket"
     # Never Cosette or Jean: they are not for commercial use.
     speakers = {
-        "vera": ("Vera", "British"),
-        "charles": ("Charles", "British"),
-        "paul": ("Paul", "British"),
-        "eve": ("Eve", "British"),
-        "peter_yearsley": ("Peter", "British"),
-        "caro_davy": ("Caro", "British"),
-        "bill_boerst": ("Bill", "American"),
-        "alba": ("Alba", "Scottish"),
+        "vera": ("Vera", "British", "British women"),
+        "charles": ("Charles", "British", "British men"),
+        "paul": ("Paul", "British", "British men"),
+        "eve": ("Eve", "British", "British women"),
+        "peter_yearsley": ("Peter", "British", "British men"),
+        "caro_davy": ("Caro", "British", "British women"),
+        "bill_boerst": ("Bill", "American", "American men"),
+        "alba": ("Alba", "Scottish", "British women"),
     }
 
     def __init__(self):

@@ -17,10 +17,11 @@ import type { OpenedPages } from '@/files/page-reader.types';
 import { dropFolder, folderOf } from '@/files/pictures';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
-import { kokoro } from '@/voice/kokoro';
-import { getKokoro, kokoroState, removeKokoro } from '@/voice/kokoro/files';
-import { speakers } from '@/voice/kokoro/speakers';
 import { Narrator, type Choice } from '@/voice/narrator';
+import { kokoro } from '@/voice/on-phone/kokoro';
+import { getPack, packState, removePack } from '@/voice/on-phone/packs';
+import { phonon } from '@/voice/on-phone/phonon';
+import { firstSpeaker, speakerOf, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
 export type OpenPage = { page: Page; reading: Reading };
@@ -39,7 +40,7 @@ export type Desk = {
   /** Something to tell, with Undo when that is possible. */
   note: { text: string; undo?: () => void } | null;
   pasteMode: PasteMode;
-  voice: { from: 'kokoro' | 'pc' | 'phone'; id: string };
+  voice: { from: PackId | 'pc' | 'phone'; id: string };
   textSize: number;
   pc: { link: PcLink; answer: PcAnswer | null; state: 'looking' | 'here' | 'gone' | 'key' } | null;
 };
@@ -116,7 +117,9 @@ async function begin() {
   });
   narrator.setSpeed(Number(saved.speed) || 1);
   applyVoice();
-  if (desk.voice.from === 'kokoro') kokoro.prepare(desk.voice.id).catch(() => undefined);
+  sourceOf(desk.voice.from)
+    ?.prepare(desk.voice.id)
+    .catch(() => undefined);
   void lookForPc();
   library.sweep().then(
     (old) => old.forEach(dropFolder),
@@ -136,29 +139,44 @@ function read<T>(saved: string | undefined): T | null {
 
 let source: Pc | null = null;
 
+const onPhone = { kokoro, phonon };
+const sourceOf = (from: Desk['voice']['from']) =>
+  from === 'phone' ? null : from === 'pc' ? source : onPhone[from];
+
 function applyVoice() {
   const { from, id } = desk.voice;
   const voices: Choice['voices'] = [];
   // A PC that is known to be gone isn't waited for.
   const isPcThere = desk.pc?.state !== 'gone' && desk.pc?.state !== 'key';
   if (from === 'pc' && source && isPcThere) voices.push({ source, voice: id });
-  // Kokoro on the iPhone steps in for the PC.
-  if (from !== 'phone' && kokoroState().kind === 'ready') {
-    voices.push({ source: kokoro, voice: from === 'kokoro' ? id : speakers[0].id });
+  const isReady = (one: PackId) => packState(one).kind === 'ready';
+  if (from !== 'phone' && from !== 'pc' && isReady(from)) voices.push({ source: onPhone[from], voice: id });
+  if (from !== 'phone') {
+    // Another downloaded voice steps in, of the same group if there is one.
+    const group =
+      from === 'pc' ? desk.pc?.answer?.voices.find((one) => one.id === id)?.group : speakerOf(id)?.group;
+    const others = speakers.filter((one) => one.from !== from && isReady(one.from));
+    const other = others.find((one) => one.group === group) ?? others[0];
+    if (other) voices.push({ source: onPhone[other.from], voice: other.id });
   }
   narrator.choose({ voices, phoneVoice: from === 'phone' ? id || null : null });
 }
 
-/** Fetches Kokoro, and reads with it from then on. */
-export async function addKokoro(): Promise<void> {
-  if (!(await getKokoro())) return;
-  if (desk.voice.from === 'phone') pickVoice({ from: 'kokoro', id: speakers[0].id });
+/** Picks a voice on the iPhone. The first time it fetches it, and what reads now goes on until it is there. */
+export async function pickSpeaker({ from, id }: Speaker = firstSpeaker): Promise<void> {
+  waiting = id;
+  if (packState(from).kind !== 'ready' && !(await getPack(from))) return;
+  // Someone may have picked another one meanwhile.
+  if (waiting === id) pickVoice({ from, id });
   else applyVoice();
 }
-export function dropKokoro() {
-  removeKokoro();
-  if (desk.voice.from === 'kokoro') pickVoice({ from: 'phone', id: '' }, false);
-  else applyVoice();
+let waiting: string | null = null;
+
+export function dropPack(pack: PackId) {
+  removePack(pack);
+  if (desk.voice.from !== pack) return applyVoice();
+  const other = speakers.find(({ from }) => packState(from).kind === 'ready');
+  pickVoice(other ? { from: other.from, id: other.id } : { from: 'phone', id: '' }, false);
 }
 
 export async function lookForPc(): Promise<void> {
@@ -205,8 +223,10 @@ const example = 'The path behind the church ends at the bakery, and the back doo
 export function pickVoice(voice: Desk['voice'], isHeard = true) {
   set({ voice });
   void library.setSetting('voice', JSON.stringify(voice));
-  if (voice.from !== 'phone')
-    (voice.from === 'pc' ? source : kokoro)?.prepare(voice.id).catch(() => undefined);
+  waiting = voice.id;
+  sourceOf(voice.from)
+    ?.prepare(voice.id)
+    .catch(() => undefined);
   applyVoice();
   if (isHeard && narrator.now.status !== 'playing') {
     narrator.preview(linesOf([{ text: example, isHead: false }], 'example')[0]);

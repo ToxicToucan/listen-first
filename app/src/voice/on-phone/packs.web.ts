@@ -1,0 +1,15 @@
+/** A browser can't run these voices the way the iPhone does. `?voices` in the address shows the list as if it could, to look at it. */
+import type { PackState } from './pack-state';
+import type { PackId } from './speakers';
+
+const isShown = typeof location !== 'undefined' && location.search.includes('voices');
+const states: Record<PackId, PackState> = isShown
+  ? { kokoro: { kind: 'ready' }, phonon: { kind: 'loading', done: 0.43 } }
+  : { kokoro: { kind: 'none' }, phonon: { kind: 'none' } };
+export const megabytesOf = (id: PackId) => (id === 'kokoro' ? 168 : 96);
+export const onPacks = () => () => undefined;
+export const packState = (id: PackId) => states[id];
+export const packFolder = (): string | null => null;
+export const stopPack = () => undefined;
+export const getPack = () => Promise.resolve(false);
+export const removePack = () => undefined;

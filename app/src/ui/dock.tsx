@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { narrator, setSpeed, type Desk } from '@/state/desk';
-import { speakers } from '@/voice/kokoro/speakers';
+import { speakerOf } from '@/voice/on-phone/speakers';
 import { skipSeconds, speeds } from '@/voice/narrator';
 
 import { Key, Words } from './parts';
@@ -14,8 +14,7 @@ import { useDesk, useNarration } from './use-desk';
 /** The voice that is used, in a word or two. */
 export function voiceName({ voice, pc }: Desk): string {
   if (voice.from === 'pc') return pc?.answer?.voices.find(({ id }) => id === voice.id)?.name ?? 'PC voice';
-  if (voice.from === 'kokoro') return speakers.find(({ id }) => id === voice.id)?.name ?? 'Kokoro';
-  return 'iPhone';
+  return speakerOf(voice.id)?.name ?? 'iPhone';
 }
 
 type Edges = { bottom: number; left?: number; right?: number };
