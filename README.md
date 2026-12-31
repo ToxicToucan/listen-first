@@ -36,6 +36,8 @@ npm run web
 2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
 3. Allow private networks if Windows asks.
 
+`drama.cmd` adds Drama 3, a much larger voice, for a PC with a big NVIDIA card. It downloads another 24.6 GB.
+
 What you read goes from the iPhone to that PC and nowhere else.
 
 ## License
