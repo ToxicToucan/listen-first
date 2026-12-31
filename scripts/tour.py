@@ -360,8 +360,44 @@ def _():
 @check("Reads French with a French voice")
 def _():
     paste(lesson)
-    said = listen(10, "french")
+    # The text is short, and once it has ended the bar no longer names the voice.
+    said = listen(4, "french")
     assert any("Marcel" in one for one in said), "another voice stood in"
+
+
+def voice_file():
+    """A voice file as a player could have one: a French man of Pokka's who has to speak English, with calm pauses."""
+    source = (Path(__file__).parent.parent / "app/assets/voices/pokka/fr-m1.bin").read_bytes()
+    size = int.from_bytes(source[:8], "little")
+    head = json.loads(source[8 : 8 + size])
+    head["__metadata__"] = {
+        "name": "Test voice", "accent": "en-GB", "temperature": "0.25", "low_cut_hz": "62", "low_cut_order": "3",
+        "low_shelf_hz": "135", "low_shelf_db": "-3", "pause_comma": "0.25", "pause_comma_most": "0.40",
+        "pause_stop": "0.75", "pause_stop_most": "1.00",
+    }  # fmt: skip
+    said = json.dumps(head).encode()
+    file = Path("test-voice.safetensors")
+    file.write_bytes(len(said).to_bytes(8, "little") + said + source[8 + size :])
+    return file
+
+
+@check("Adds a voice from a file")
+def _():
+    share(voice_file(), "Test voice.safetensors")
+    expect("Voice: Test voice", 60)
+    tap("Voice:")
+    scroll_to("Test voice, Pokka")
+    shot("own-voice")
+    tap("Change Test voice")
+    shot("own-voice-change")
+    tap("Keep the name")
+
+
+@check("Reads with a voice from a file")
+def _():
+    paste(story)
+    said = listen(8, "own")
+    assert any("Test voice" in one for one in said), "another voice stood in"
 
 
 @check("Selects a word the iPhone's way")

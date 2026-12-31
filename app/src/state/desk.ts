@@ -41,6 +41,7 @@ import {
   type PageLine,
   type Reading,
 } from '@/domain/pages';
+import { NotAVoice, readOwnVoice, type OwnVoice } from '@/domain/own-voice';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
 import { dropFetched, fetchFile } from '@/files/fetched';
@@ -53,7 +54,8 @@ import { library } from '@/storage/library';
 import { lockScreen } from '@/voice/lock-screen';
 import { Narrator, skipLengths, type Choice } from '@/voice/narrator';
 import { kokoro } from '@/voice/on-phone/kokoro';
-import { getPack, packState, removePack } from '@/voice/on-phone/packs';
+import { keepVoice, openVoiceFile } from '@/voice/on-phone/own';
+import { dropOwnVoice, getPack, packState, placeOwnVoices, removePack } from '@/voice/on-phone/packs';
 import { phonon } from '@/voice/on-phone/phonon';
 import { pokka } from '@/voice/on-phone/pokka';
 import {
@@ -61,6 +63,8 @@ import {
   firstFrench,
   firstSpeaker,
   isFrench,
+  ownSpeaker,
+  setOwnVoices,
   speakerOf,
   speakers,
   type PackId,
@@ -99,6 +103,8 @@ export type Desk = {
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
   french: string;
+  /** Voices from files of the player's own. */
+  ownVoices: OwnVoice[];
   /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
   favorites: string[];
   textSize: number;
@@ -132,6 +138,7 @@ let desk: Desk = {
   next: [],
   voice: { from: 'phone', id: '' },
   french: firstFrench.id,
+  ownVoices: [],
   favorites: firstFavorites,
   textSize: 1,
   skip: skipLengths[0],
@@ -190,6 +197,9 @@ async function begin() {
   const link = read<PcLink>(saved.pc);
   const pc = link ? new Pc(link) : null;
   source = pc;
+  const ownVoices = read<OwnVoice[]>(saved.ownVoices) ?? [];
+  setOwnVoices(ownVoices);
+  await placeOwnVoices(ownVoices).catch(() => undefined);
   set({
     isReady: true,
     recent,
@@ -197,6 +207,7 @@ async function begin() {
     next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
     french: saved.french ?? firstFrench.id,
+    ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
@@ -270,13 +281,70 @@ function applyVoice() {
 /** Picks a voice on the iPhone. The first time it fetches it, and what reads now goes on until it is there. */
 export async function pickSpeaker({ from, id }: Speaker = firstSpeaker): Promise<void> {
   waiting = id;
-  if (packState(from).kind !== 'ready' && !(await getPack(from))) return;
+  if (packState(from).kind !== 'ready') {
+    if (!(await getPack(from))) return;
+    await placeOwnVoices(desk.ownVoices);
+  }
   // Someone may have picked another one meanwhile.
   if (waiting !== id) applyVoice();
   else if (isFrench(speakerOf(id)!)) pickFrench(id);
   else pickVoice({ from, id });
 }
 let waiting: string | null = null;
+
+function setOwn(ownVoices: OwnVoice[]) {
+  setOwnVoices(ownVoices);
+  set({ ownVoices });
+  void library.setSetting('ownVoices', JSON.stringify(ownVoices));
+}
+
+/** Adds a voice from a file, made for Pokka, and says something with it. */
+export async function takeVoice(file: string, name: string): Promise<void> {
+  if (packState('pokka').kind === 'none') return tell('Voices from a file need an iPhone with iOS 18.');
+  try {
+    const bytes = await openVoiceFile(file);
+    const voice = { ...readOwnVoice(bytes, name), id: `own-${randomUUID().slice(0, 8).toLowerCase()}` };
+    // The same name again is a newer file of the same voice.
+    const before = desk.ownVoices.find((one) => one.name === voice.name);
+    keepVoice(voice.id, bytes);
+    setOwn([...desk.ownVoices.filter((one) => one !== before), voice]);
+    if (before) {
+      if (desk.favorites.includes(`pokka/${before.id}`)) {
+        turnFavorite(`pokka/${before.id}`);
+        turnFavorite(`pokka/${voice.id}`);
+      }
+      await dropOwnVoice(before);
+    }
+    await placeOwnVoices(desk.ownVoices);
+    if (packState('pokka').kind !== 'ready')
+      return tell(`${voice.name} is added. Tap it under Voices to get Pokka, which speaks with it.`);
+    tell(before ? `${voice.name} is replaced.` : `${voice.name} is one of your voices now.`);
+    await pickSpeaker(ownSpeaker(voice));
+  } catch (error) {
+    tell(error instanceof NotAVoice ? error.message : 'That voice file didn’t open.');
+  }
+}
+
+export function renameVoice(id: string, name: string): void {
+  if (!name.trim()) return;
+  setOwn(desk.ownVoices.map((one) => (one.id === id ? { ...one, name: name.trim() } : one)));
+}
+
+export async function removeVoice(voice: OwnVoice): Promise<void> {
+  const isUsed = desk.voice.id === voice.id;
+  setOwn(desk.ownVoices.filter(({ id }) => id !== voice.id));
+  if (isUsed) pickAnother();
+  const bytes = await dropOwnVoice(voice);
+  tell(`${voice.name} is deleted`, () => {
+    tell(null);
+    if (!bytes) return;
+    keepVoice(voice.id, bytes);
+    setOwn([...desk.ownVoices, voice]);
+    void placeOwnVoices(desk.ownVoices).then(() => {
+      if (isUsed) pickVoice({ from: 'pokka', id: voice.id }, false);
+    });
+  });
+}
 
 /** Gives a voice a star, or takes it away. */
 export function turnFavorite(name: string) {
@@ -297,6 +365,11 @@ function pickFrench(french: string) {
 export function dropPack(pack: PackId) {
   removePack(pack);
   if (desk.voice.from !== pack) return applyVoice();
+  pickAnother();
+}
+
+/** When the voice that was used is gone. */
+function pickAnother() {
   const other = speakers.find((one) => !isFrench(one) && packState(one.from).kind === 'ready');
   pickVoice(other ? { from: other.from, id: other.id } : { from: 'phone', id: '' }, false);
 }
@@ -702,11 +775,13 @@ const nameOnly = (name: string) =>
     .replace(/[_]+/g, ' ')
     .trim();
 
-/** A file or a photo. It always gets a place of its own in Recent. */
+const voiceEnding = 'safetensors';
+/** A file or a photo. It always gets a place of its own in Recent. A voice goes to the others. */
 export async function takeFile(file: string, name: string, type = ''): Promise<void> {
   await start();
-  const mine = ++turn;
   const ending = endingOf(name) || endingOf(file.split('?')[0]);
+  if (ending === voiceEnding) return takeVoice(file, name);
+  const mine = ++turn;
   set({ busy: 'Opening it…' });
   try {
     if (ending === 'pdf' || /pdf/.test(type)) return await takePages(file, name, mine);

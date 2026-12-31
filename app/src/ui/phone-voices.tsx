@@ -1,16 +1,35 @@
 /** The voices that run on the iPhone itself: hearing them, getting them, picking one and making room again. */
 
+import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { dropPack, narrator, pickSpeaker, turnFavorite, type Desk } from '@/state/desk';
+import type { OwnVoice } from '@/domain/own-voice';
+import {
+  dropPack,
+  narrator,
+  pickSpeaker,
+  removeVoice,
+  renameVoice,
+  takeVoice,
+  turnFavorite,
+  type Desk,
+} from '@/state/desk';
 import type { PackState } from '@/voice/on-phone/pack-state';
 import { megabytesOf, onPacks, packState, stopPack } from '@/voice/on-phone/packs';
-import { firstSpeaker, isFrench, speakers, type PackId, type Speaker } from '@/voice/on-phone/speakers';
+import {
+  firstSpeaker,
+  isFrench,
+  ownSpeaker,
+  speakers,
+  type PackId,
+  type Speaker,
+} from '@/voice/on-phone/speakers';
 import { stopSample, turnSample, useSample } from '@/voice/sample';
 import { groups, isFrenchGroup, oneOf, type Group, type SourceVoice } from '@/voice/source';
 
+import { Field } from './field';
 import { Box, Key, VoiceRow, Words } from './parts';
 import { gap, useTheme } from './theme';
 
@@ -129,7 +148,10 @@ export function PhoneVoices({ desk }: { desk: Desk }) {
   const states = usePacks();
   const heard = useSample();
   useEffect(() => stopSample, []);
-  const there = speakers.filter(({ from }) => states[from].kind !== 'none');
+  const [changing, setChanging] = useState<string | null>(null);
+  const there = [...desk.ownVoices.map(ownSpeaker), ...speakers].filter(
+    ({ from }) => states[from].kind !== 'none',
+  );
   if (there.length === 0) return null;
   const isPicked = (one: Speaker) =>
     isFrench(one)
@@ -145,6 +167,11 @@ export function PhoneVoices({ desk }: { desk: Desk }) {
           const state = states[one.from];
           const name = [packs[one.from].name, group && oneOf(group)].filter(Boolean).join(', ');
           const isReady = state.kind === 'ready';
+          const { sample } = one;
+          const own = desk.ownVoices.find(({ id }) => id === one.id);
+          // In its own group, so that a favorite doesn't open twice.
+          if (own && changing === own.id && !group)
+            return <OwnVoiceBox key={own.id} voice={own} onDone={() => setChanging(null)} />;
           return (
             <VoiceRow
               key={one.id}
@@ -162,14 +189,19 @@ export function PhoneVoices({ desk }: { desk: Desk }) {
               side={
                 <View style={styles.side}>
                   <Star desk={desk} voice={`${one.from}/${one.id}`} name={one.name} />
-                  <Key
-                    icon={heard === one.sample ? 'stop' : 'speaker'}
-                    says={heard === one.sample ? `Stop ${one.name}` : `Hear ${one.name}`}
-                    onPress={() => {
-                      narrator.pause();
-                      turnSample(one.sample);
-                    }}
-                  />
+                  {sample !== undefined && (
+                    <Key
+                      icon={heard === sample ? 'stop' : 'speaker'}
+                      says={heard === sample ? `Stop ${one.name}` : `Hear ${one.name}`}
+                      onPress={() => {
+                        narrator.pause();
+                        turnSample(sample);
+                      }}
+                    />
+                  )}
+                  {own && !group && (
+                    <Key icon="pen" says={`Change ${one.name}`} onPress={() => setChanging(own.id)} />
+                  )}
                 </View>
               }
             />
@@ -192,7 +224,56 @@ export function PhoneVoices({ desk }: { desk: Desk }) {
             {states[id].kind === 'loading' && <Key label="Stop" onPress={() => stopPack(id)} />}
           </View>
         ))}
+      {states.pokka.kind !== 'none' && (
+        <View style={[styles.pack, { borderColor: theme.line }]}>
+          <View style={styles.grow}>
+            <Words>A voice of your own</Words>
+            <Words kind="small" color={theme.muted}>
+              From a voice file made for Pokka. It stays on this iPhone.
+            </Words>
+          </View>
+          <Key label="Add" says="Add a voice from a file" onPress={() => void pickVoiceFile()} />
+        </View>
+      )}
     </Box>
+  );
+}
+
+async function pickVoiceFile() {
+  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+  if (assets?.[0]) await takeVoice(assets[0].uri, assets[0].name);
+}
+
+/** Changes the name of a voice from a file, or deletes it. */
+function OwnVoiceBox({ voice, onDone }: { voice: OwnVoice; onDone: () => void }) {
+  const theme = useTheme();
+  const [name, setName] = useState(voice.name);
+  const done = () => {
+    renameVoice(voice.id, name);
+    onDone();
+  };
+  return (
+    <View style={[styles.pack, { borderColor: theme.line }]}>
+      <Field
+        label="Name of the voice"
+        value={name}
+        onChangeText={setName}
+        onSubmitEditing={done}
+        returnKeyType="done"
+        maxLength={40}
+        autoFocus
+        style={styles.grow}
+      />
+      <Key icon="done" says="Keep the name" isMain onPress={done} />
+      <Key
+        icon="bin"
+        says={`Delete ${voice.name}`}
+        onPress={() => {
+          onDone();
+          void removeVoice(voice);
+        }}
+      />
+    </View>
   );
 }
 

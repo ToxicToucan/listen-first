@@ -1,9 +1,12 @@
 /** Who can talk on the iPhone itself, in the four groups that every list of voices has. */
 
-import { isFrenchGroup, type Group, type SourceVoice } from '../source';
+import type { OwnVoice } from '@/domain/own-voice';
+
+import { isFrenchGroup, ownGroup, type Group, type SourceVoice } from '../source';
 
 export type PackId = 'kokoro' | 'phonon' | 'pokka';
-export type Speaker = SourceVoice & { id: string; from: PackId; group: Group; sample: number };
+/** Voices of the player's own have no sample. */
+export type Speaker = SourceVoice & { id: string; from: PackId; group: Group; sample?: number };
 
 /** The names that Pokka's own files have. Its French men aren't in its download, so they are in the app. */
 export const presets: Record<string, { file: string; own?: number }> = {
@@ -80,6 +83,21 @@ export const speakers: Speaker[] = [
 ];
 /** The one to start with. */
 export const firstSpeaker = speakers.find(({ id }) => id === 'emma')!;
-export const speakerOf = (id: string): Speaker | undefined => speakers.find((one) => one.id === id);
+let own: OwnVoice[] = [];
+/** The voices of the player's own, which Pokka says. The desk keeps the list. */
+export const setOwnVoices = (voices: OwnVoice[]) => void (own = voices);
+export const ownVoiceOf = (id: string) => own.find((one) => one.id === id);
+export const ownSpeaker = ({ id, name, accent }: OwnVoice): Speaker => ({
+  id,
+  name,
+  accent,
+  from: 'pokka',
+  family: 'Pokka',
+  group: ownGroup,
+});
+export const speakerOf = (id: string): Speaker | undefined => {
+  const mine = ownVoiceOf(id);
+  return mine ? ownSpeaker(mine) : speakers.find((one) => one.id === id);
+};
 export const isFrench = ({ group }: Speaker) => isFrenchGroup(group);
 export const firstFrench = speakers.find(isFrench)!;

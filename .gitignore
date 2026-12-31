@@ -17,3 +17,4 @@ __pycache__/
 .DS_Store
 /app/modules/pokka/ios/Pokka.xcframework/
 /pokka/target/
+test-voice.safetensors
