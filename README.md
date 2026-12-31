@@ -47,6 +47,8 @@ npm run web
 2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
 3. Allow private networks if Windows asks.
 
+`drama.cmd` adds Drama 3, a much larger voice, for a PC with a big NVIDIA card. It downloads another 24.6 GB. It also speaks in a voice of your own: put a short recording in `pc/my-voices` as `Name.wav`, and what is said in it as `Name.txt`. Only use a voice you have the right to use.
+
 The same page on the PC has a box for files, texts and links. They wait on the PC until you open Alter Vox on the same Wi-Fi, and then go to the phone. If something is being read, they come after it.
 
 What you read goes between the iPhone and that PC and nowhere else.

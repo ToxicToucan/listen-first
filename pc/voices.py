@@ -13,6 +13,7 @@ import threading
 import numpy as np
 import torch
 
+import drama
 from listener import Listener, fill_gaps, place_words
 from words import cut_first, letters_of, words_of
 
@@ -121,6 +122,8 @@ class Pocket:
 
 
 families = {"pocket": Pocket, "kokoro": Kokoro}
+if device == "cuda" and drama.is_here():
+    families["drama"] = drama.Drama
 
 _listener = None
 
