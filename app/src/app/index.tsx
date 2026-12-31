@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFiles, tell, type Desk } from '@/state/desk';
+import { openDoc, removeDoc, takeFiles, tell, toggleNext, type Desk } from '@/state/desk';
 import { Dock, voiceName } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
@@ -87,10 +87,15 @@ export default function Home() {
         <Choices desk={desk} />
         <French />
         <VoiceOffer />
+        <UpNext desk={desk} />
         {desk.recent.length > 0 ? (
           <Box title="Recent" isMain>
             {desk.recent.map((doc) => (
-              <RecentRow key={doc.id} doc={doc} />
+              <RecentRow
+                key={doc.id}
+                doc={doc}
+                isNext={desk.doc?.id === doc.id ? null : desk.next.includes(doc.id)}
+              />
             ))}
           </Box>
         ) : (
@@ -158,7 +163,40 @@ function French() {
   );
 }
 
-function RecentRow({ doc }: { doc: Doc }) {
+/** What is read after this one, by itself. */
+function UpNext({ desk: { next, recent } }: { desk: Desk }) {
+  const theme = useTheme();
+  const docs = next.flatMap((id) => recent.find((doc) => doc.id === id) ?? []);
+  if (docs.length === 0) return null;
+  return (
+    <Box title="Up next">
+      {docs.map((doc, at) => (
+        <Row
+          key={doc.id}
+          onPress={() => void openDoc(doc.id)}
+          says={`Number ${at + 1}, ${doc.title}`}
+          side={
+            <View style={styles.side}>
+              <Key
+                icon="close"
+                says={`Take ${doc.title} out of up next`}
+                onPress={() => toggleNext(doc.id)}
+              />
+            </View>
+          }>
+          <Words kind="head" color={theme.accent}>
+            {at + 1}
+          </Words>
+          <Words numberOfLines={2} style={styles.grow}>
+            {doc.title}
+          </Words>
+        </Row>
+      ))}
+    </Box>
+  );
+}
+
+function RecentRow({ doc, isNext }: { doc: Doc; isNext: boolean | null }) {
   const theme = useTheme();
   const left = Math.max(1, Math.round(doc.minutes * (1 - doc.done)));
   const said = doc.done >= 1 ? 'Heard to the end' : doc.done > 0 ? `${left} min left` : `${doc.minutes} min`;
@@ -168,6 +206,14 @@ function RecentRow({ doc }: { doc: Doc }) {
       says={`${doc.title}. ${said}`}
       side={
         <View style={styles.side}>
+          {isNext !== null && (
+            <Key
+              icon="next"
+              says={isNext ? `Take ${doc.title} out of up next` : `Read ${doc.title} next`}
+              isOn={isNext}
+              onPress={() => toggleNext(doc.id)}
+            />
+          )}
           <Key icon="bin" says={`Delete ${doc.title}`} onPress={() => void removeDoc(doc)} />
         </View>
       }>
@@ -186,7 +232,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
   way: { flex: 1, paddingHorizontal: 2 },
-  side: { paddingRight: gap.md },
+  side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   keys: { flexDirection: 'row', gap: gap.sm },
 });

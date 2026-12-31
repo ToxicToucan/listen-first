@@ -9,6 +9,7 @@ import { randomUUID } from 'expo-crypto';
 import {
   addressIn,
   findPlace,
+  pasteModes,
   placeAt,
   sectionLines,
   type Doc,
@@ -42,6 +43,7 @@ import {
 } from '@/domain/pages';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
+import { dropFetched, fetchFile } from '@/files/fetched';
 import { keepFile, keepText, keptFile } from '@/files/keep';
 import { pageReader } from '@/files/page-reader';
 import type { OpenedPages } from '@/files/page-reader.types';
@@ -91,6 +93,8 @@ export type Desk = {
   /** Something to tell, with Undo when that is possible. */
   note: { text: string; undo?: () => void; label?: string } | null;
   pasteMode: PasteMode;
+  /** What is read after this, by its ID. */
+  next: string[];
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
   french: string;
@@ -122,6 +126,7 @@ let desk: Desk = {
   busy: null,
   note: null,
   pasteMode: 'new',
+  next: [],
   voice: { from: 'phone', id: '' },
   french: firstFrench.id,
   textSize: 1,
@@ -184,7 +189,8 @@ async function begin() {
   set({
     isReady: true,
     recent,
-    pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
+    pasteMode: pasteModes.find((one) => one === saved.pasteMode) ?? 'new',
+    next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
     french: saved.french ?? firstFrench.id,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
@@ -295,6 +301,52 @@ export async function lookForPc(): Promise<void> {
   set({ pc: { ...desk.pc, ...found } });
   // What is being read isn't torn away from the voice it has.
   if (narrator.now.status !== 'playing') applyVoice();
+  if (found.state === 'here' && found.answer?.waiting) await takeSent(mine);
+}
+
+/** True while files from the PC come in. They never cut off what is being read. */
+let isSending = false;
+/** Set once one of them has opened, so the others wait behind it. */
+let hasOpened = false;
+
+/** What was sent from the page on the PC. Pictures that were sent together are one document. */
+async function takeSent(pc: Pc): Promise<void> {
+  if (isSending) return;
+  isSending = true;
+  hasOpened = false;
+  try {
+    const sent = await pc.waiting();
+    type Sent = { id: string; file: string; name: string };
+    let pictures: Sent[] = [];
+    const open = async (files: Sent[]) => {
+      if (files.length === 0) return;
+      const isText = files.length === 1 && endingOf(files[0].name) === 'txt';
+      const text = isText ? new TextDecoder().decode(await bytesOf(files[0].file)) : '';
+      // A link that was sent is the page behind it.
+      if (addressIn(text)) await takeAddress(text.trim());
+      else await takeFiles(files);
+      hasOpened = true;
+      // Only now, so a file that comes in while the app is closed isn't lost.
+      for (const { id, file } of files) {
+        await pc.drop(id);
+        dropFetched(file);
+      }
+    };
+    for (const { id, name, url, headers } of sent) {
+      const file = await fetchFile(url, headers, `${id}.${endingOf(name) || 'txt'}`);
+      if (pictureEnding.test(endingOf(name))) pictures.push({ id, file, name });
+      else {
+        await open(pictures);
+        pictures = [];
+        await open([{ id, file, name }]);
+      }
+    }
+    await open(pictures);
+  } catch {
+    tell('What you sent from the PC didn’t come through. It is still there.');
+  } finally {
+    isSending = false;
+  }
 }
 
 /** From the code on the PC's screen. */
@@ -525,7 +577,7 @@ async function takeParagraphs(
   const target = desk.pasteMode === 'add' && !isOwn ? addTarget(desk) : null;
   const isFull = target ? await addTo(target, sections) : false;
   if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
-  turn += 1;
+  if (!isLater()) turn += 1;
   const letters = sections.flatMap((one) => one.paragraphs).reduce((sum, { text }) => sum + text.length, 0);
   const doc: Doc = {
     id: randomUUID(),
@@ -538,7 +590,13 @@ async function takeParagraphs(
     total: 0,
     source: null,
   };
-  const lines = asSaid(sections.flatMap(sectionLines));
+  if (isLater()) {
+    await library.addDoc(doc);
+    for (const section of sections) await library.addSection(doc.id, section);
+    keepOrigin(doc.id, sections[0].id, origin);
+    return addNext(doc);
+  }
+  const lines = asSaid(sections.flatMap(sectionLines), doc.id);
   // It is read before it is saved, so nothing waits for the storage.
   set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
@@ -712,9 +770,10 @@ async function showPages(
   source: string | null,
 ): Promise<void> {
   const isComic = !!reading.comic;
-  const isClear = !isComic && isPlain(reading);
+  // What waits can't ask, so its order is guessed.
+  const isWaiting = isLater();
+  const isClear = !isComic && (isWaiting || isPlain(reading));
   const pages = [{ page, reading: isClear || isComic ? reading : { ...reading, order: [] } }];
-  const lines = asSaid(linesOfPages(pages));
   const doc: Doc = {
     id,
     kind: 'pages',
@@ -726,6 +785,17 @@ async function showPages(
     total: opened.count,
     source,
   };
+  if (isWaiting) {
+    await library.addDoc(doc);
+    await library.addPage(id, 0, page, reading);
+    // A PDF reads the others in when its turn comes. Pictures have to be read now.
+    for (let number = 1; !source && number < opened.count; number++) {
+      const other = await opened.read(number).catch(() => missingPage);
+      await library.addPage(id, number, other, opened.readingOf?.(other) ?? readingOf(other));
+    }
+    return addNext(doc);
+  }
+  const lines = asSaid(linesOfPages(pages), id);
   // With one column there is nothing to ask, so it reads at once.
   set({
     doc,
@@ -1049,6 +1119,44 @@ function keepPicks() {
   pages.forEach((one, number) => one !== old[number] && keep(doc.id, number, one));
 }
 
+// ---- Up next
+
+/** True when what comes in now has to wait for what is being read. */
+const isLater = () =>
+  !!desk.doc &&
+  ((isSending && hasOpened) ||
+    ((isSending || desk.pasteMode === 'next') && narrator.now.status === 'playing'));
+
+function setNext(next: string[]) {
+  set({ next });
+  void library.setSetting('next', JSON.stringify(next));
+}
+async function addNext(doc: Doc) {
+  set({ busy: null });
+  setNext([...desk.next, doc.id]);
+  await refresh();
+  tell(`“${doc.title}” is up next${desk.next.length > 1 ? `, as number ${desk.next.length}` : ''}`, () =>
+    setNext(desk.next.filter((id) => id !== doc.id)),
+  );
+}
+/** Puts something from Recent at the end of what is up next, or takes it out. */
+export const toggleNext = (id: string) =>
+  setNext(desk.next.includes(id) ? desk.next.filter((one) => one !== id) : [...desk.next, id]);
+
+/** The next one that is still there begins by itself. */
+narrator.onEnd = () => {
+  const next = desk.next.filter((id) => desk.recent.some((doc) => doc.id === id) && id !== desk.doc?.id);
+  if (next.length === 0) return null;
+  const [first, ...rest] = next;
+  setNext(rest);
+  return openDoc(first, false).then((isOpen) => {
+    // One whose columns weren't tapped yet has to wait for that.
+    if (!isOpen || desk.picking !== null) return false;
+    narrator.play();
+    return true;
+  });
+};
+
 // ---- Recent
 
 /** Opens something from Recent at the word it stopped at. */
@@ -1064,16 +1172,20 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
     library.pages(id),
   ]);
   if (!doc) return false;
+  if (desk.next.includes(id)) setNext(desk.next.filter((one) => one !== id));
   const lines = linesNow({ ...desk, doc, sections, pages });
   const isUnpicked =
     doc.kind === 'pages' && pages[0]?.reading.order.length === 0 && pages[0].reading.areas.length > 0;
   set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null, before: null, selected: null });
   const place = findPlace(lines, doc.place, doc.done);
   narrator.open(lines, doc.title, place.line, place.word);
+  // It isn't over after the pages there are, when more have to be read in.
+  const isMore = !!doc.source && pages.length < doc.total;
+  if (isMore) narrator.extend(lines, true);
   if (isShown) show('/read');
   await library.touch(id);
   await refresh();
-  if (doc.source && pages.length < doc.total) void finishReading(doc, pages.length);
+  if (isMore) void finishReading(doc, pages.length);
   return true;
 }
 
@@ -1081,9 +1193,9 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
 async function finishReading({ id, source: name }: Doc, from: number) {
   const folder = folderOf(id);
   const file = keptFile(folder, name!);
-  if (!file) return;
-  const opened = await pageReader.openPdf(file, folder).catch(() => null);
+  const opened = file ? await pageReader.openPdf(file, folder).catch(() => null) : null;
   if (opened) await readOn(id, opened, from);
+  else if (desk.doc?.id === id) narrator.extend(desk.lines);
 }
 
 export async function renameDoc(id: string, name: string): Promise<void> {

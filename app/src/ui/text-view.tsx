@@ -6,13 +6,14 @@ import { FlatList, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-
 import type { Section } from '@/domain/doc';
 import type { Line } from '@/domain/text';
 import { jumpTo, removeSection, reselect, select, setNever, tell, textSizes, unselect } from '@/state/desk';
+import { placed } from '@/state/marks';
 
 import { BackKeys } from './back-keys';
 import { Key, Words } from './parts';
 import { SelectText } from './select-text';
 import { fonts, gap, useTheme, widestText } from './theme';
 import { useDesk, useNarrationPart } from './use-desk';
-import { useExtras } from './use-store';
+import { useExtras, useMarks } from './use-store';
 
 type Item = { key: string; from: number; lines: Line[]; section?: { section: Section; number: number } };
 
@@ -42,6 +43,8 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
   const theme = useTheme();
   const { lines, sections, textSize, selected } = useDesk();
   const { french, isHiding } = useExtras();
+  const { all } = useMarks();
+  const marked = useMemo(() => new Set(placed(all, lines).map((one) => one.line)), [all, lines]);
   const items = useMemo(() => itemsOf(lines, sections), [lines, sections]);
   const line = useNarrationPart((now) => now.line);
   const list = useRef<FlatList<Item>>(null);
@@ -81,7 +84,7 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
       <FlatList
         ref={list}
         data={items}
-        extraData={[active, held, isHiding]}
+        extraData={[active, held, isHiding, marked]}
         keyExtractor={({ key }) => key}
         ListHeaderComponent={top}
         contentContainerStyle={styles.content}
@@ -102,6 +105,7 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
               at={index === active ? line - item.from : -1}
               size={textSizes[textSize]}
               isHeld={index === held}
+              marked={marked}
               hides={
                 french && isHiding ? (index === active ? 'rest' : index > active ? 'all' : 'none') : 'none'
               }
@@ -121,6 +125,7 @@ const Paragraph = memo(
     at,
     size,
     isHeld,
+    marked,
     hides,
     onHeight,
   }: {
@@ -128,6 +133,8 @@ const Paragraph = memo(
     at: number;
     size: number;
     isHeld: boolean;
+    /** Lines with a mark. */
+    marked: Set<number>;
     /** What wasn't heard yet stays covered: all of it, or what comes after this line. */
     hides: 'none' | 'rest' | 'all';
     onHeight: (height: number) => void;
@@ -148,7 +155,14 @@ const Paragraph = memo(
           isHeld && styles.under,
         ]}>
         {item.lines.map((line, number) => (
-          <Text key={line.id}>
+          <Text
+            key={line.id}
+            style={
+              marked.has(item.from + number) && {
+                textDecorationLine: 'underline',
+                textDecorationColor: theme.accent,
+              }
+            }>
             {number > 0 && ' '}
             {number === at ? (
               <LitLine
@@ -172,7 +186,12 @@ const Paragraph = memo(
     );
   },
   (a, b) =>
-    a.item === b.item && a.at === b.at && a.size === b.size && a.isHeld === b.isHeld && a.hides === b.hides,
+    a.item === b.item &&
+    a.at === b.at &&
+    a.size === b.size &&
+    a.isHeld === b.isHeld &&
+    a.hides === b.hides &&
+    a.marked === b.marked,
 );
 
 /** The same paragraph, with the iPhone's own handles and menu. */

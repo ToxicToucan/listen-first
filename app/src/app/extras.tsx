@@ -29,7 +29,7 @@ const all: {
   {
     id: 'comics',
     name: 'Comics',
-    says: 'Pictures are read bubble by bubble, in rows of panels. With “Adds a section” a pasted picture is the next page.',
+    says: 'Pictures are read bubble by bubble, in rows of panels. With “Adds” a pasted picture is the next page.',
   },
   {
     id: 'sayings',

@@ -3,13 +3,14 @@
 An iPhone app that reads to you. Paste some text, a link or a document, or share it to the app, and it starts reading at once with the word it is at lit up.
 
 - **Paste and go.** One key reads what you copied: text, or the article behind a link. Each paste starts new, or adds the next section, like chapters.
-- **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them.
+- **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them, once for all pages. You can draw a box around what it should read, and two fingers make the page larger. Headers and page numbers that come back on every page are left out, and a tap reads one anyway.
+- **Find and keep.** Find looks for words, lists headings and pages, and has your marks with their notes. A paste can wait until what you hear is over, and Up next goes on by itself.
 - **Tap a word to go there.** One key takes a wrong tap back. The arrows skip 5, 10, 15 or 30 seconds, there are six speeds, and the same keys are on the lock screen.
 - **Says what is meant.** Money, dates, units and short forms are read as people say them, and "read", "wind" or "live" by what stands around them.
 - **For the evening.** A sleep timer lets the sentence end and keeps your place.
 - **Shortcuts.** "Go on listening", "Read what I copied" and "Read text aloud" work from the Action button and in Shortcuts.
 - **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
-- **Voices.** Twenty-six from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices. The iPhone's own voices are always there.
+- **Voices.** Twenty-six from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there.
 - **Extras.** All off until you switch them on.
   - *French*: a sentence in English with matching colors and word by word, a list of words to practice that goes to Anki, and French said two or three times, with a gap to say it yourself, or hidden until it is heard.
   - *Comics*: pictures become one comic, read in rows of panels, and a bubble can be turned to English.
@@ -46,7 +47,9 @@ npm run web
 2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
 3. Allow private networks if Windows asks.
 
-What you read goes from the iPhone to that PC and nowhere else.
+The same page on the PC has a box for files, texts and links. They wait on the PC until you open Alter Vox on the same Wi-Fi, and then go to the phone. If something is being read, they come after it.
+
+What you read goes between the iPhone and that PC and nowhere else.
 
 ## License
 

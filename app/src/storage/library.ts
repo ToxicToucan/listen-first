@@ -2,7 +2,7 @@
 
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-import type { Doc, Place, Section } from '@/domain/doc';
+import type { Doc, Mark, Place, Section } from '@/domain/doc';
 import { missingPage, type Page, type Reading } from '@/domain/pages';
 import type { StudyWord } from '@/domain/study';
 
@@ -20,6 +20,9 @@ const steps = [
    ALTER TABLE docs ADD COLUMN near TEXT;`,
   // Words that are kept for learning.
   `CREATE TABLE study (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);`,
+  // Lines that were marked.
+  `CREATE TABLE marks (id TEXT PRIMARY KEY, doc TEXT NOT NULL, data TEXT NOT NULL);
+   CREATE INDEX marks_of ON marks (doc);`,
 ];
 
 let opening: Promise<SQLiteDatabase> | null = null;
@@ -103,6 +106,7 @@ export const library = {
     for (const { id } of old) {
       await db.runAsync('DELETE FROM sections WHERE doc = ?', id);
       await db.runAsync('DELETE FROM pages WHERE doc = ?', id);
+      await db.runAsync('DELETE FROM marks WHERE doc = ?', id);
       await db.runAsync('DELETE FROM docs WHERE id = ?', id);
     }
     return old.map(({ id }) => id);
@@ -179,6 +183,24 @@ export const library = {
         );
       await db.runAsync('UPDATE docs SET total = ? WHERE id = ?', pages.length, doc);
     });
+  },
+
+  async marks(doc: string): Promise<Mark[]> {
+    const db = await database();
+    const rows = await db.getAllAsync<{ data: string }>('SELECT data FROM marks WHERE doc = ?', doc);
+    return rows.map(({ data }) => JSON.parse(data) as Mark);
+  },
+  async setMark(mark: Mark): Promise<void> {
+    const db = await database();
+    await db.runAsync(
+      'INSERT OR REPLACE INTO marks (id, doc, data) VALUES (?, ?, ?)',
+      mark.id,
+      mark.doc,
+      JSON.stringify(mark),
+    );
+  },
+  async removeMark(id: string): Promise<void> {
+    await (await database()).runAsync('DELETE FROM marks WHERE id = ?', id);
   },
 
   async studyWords(): Promise<StudyWord[]> {

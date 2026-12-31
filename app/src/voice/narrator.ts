@@ -99,6 +99,8 @@ export class Narrator {
   private practice = noPractice;
   /** How often the iPhone's voice said this line already, and when it began. */
   private round = { said: 0, began: 0 };
+  /** Asked when everything was read. The lock screen stays while something else starts. */
+  onEnd: (() => Promise<boolean> | null) | null = null;
   private quietTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -589,9 +591,14 @@ export class Narrator {
   }
 
   private finish() {
+    const { sleep } = this.state;
     this.quiet();
     this.set({ status: 'finished', line: 0, word: 0, isWaiting: false, sleep: null });
-    void lockScreen?.stopped().catch(() => undefined);
+    const stop = () => void lockScreen?.stopped().catch(() => undefined);
+    // "To the end of this part" means that nothing comes after it. A time to sleep goes on counting.
+    const next = sleep === 'part' ? null : this.onEnd?.();
+    if (!next) return stop();
+    void next.then((isOn) => (isOn ? this.setSleep(sleep) : stop()), stop);
   }
 
   /** One line with the iPhone's voice, and then the next. */

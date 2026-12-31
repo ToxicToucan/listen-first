@@ -18,6 +18,7 @@ import {
   setNever,
   tell,
 } from '@/state/desk';
+import { placed } from '@/state/marks';
 
 import { BackKeys } from './back-keys';
 import { Bubbles } from './bubbles';
@@ -25,7 +26,7 @@ import { DrawBox } from './draw-box';
 import { PagePicture } from './page-picture';
 import { Words } from './parts';
 import { useDesk, useNarrationPart } from './use-desk';
-import { useExtras } from './use-store';
+import { useExtras, useMarks } from './use-store';
 
 const edge = 8;
 const tagSize = 22;
@@ -49,6 +50,14 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
   useEffect(() => () => unselect(false), []);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // By page: columns nobody picked, headers, and sentences that are never read.
+  const { all } = useMarks();
+  // The rows of marked lines, by page.
+  const marked = useMemo(() => {
+    const rows: Box[][] = pages.map(() => []);
+    for (const { line } of placed(all, lines))
+      for (const spot of lightOf((lines as PageLine[])[line].spots)) rows[spot.page]?.push(spot);
+    return rows;
+  }, [pages, lines, all]);
   const unread = useMemo(() => {
     const all: Box[][] = pages.map(({ reading }) =>
       reading.areas.filter((_, at) => !reading.order.includes(at)),
@@ -152,6 +161,7 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
                     select({ line: found.line, from: 0, to: text.length, text });
                   }}
                   unread={unread[index]}
+                  marked={marked[index]}
                   light={light.some(({ page }) => page === index) ? light : null}
                   onTouch={(x, y) => {
                     const found = touched(lines as PageLine[], index, x, y);
@@ -179,6 +189,7 @@ type OnePageProps = {
   light: Spot[] | null;
   /** What isn't read on this page. */
   unread: Box[];
+  marked: Box[];
   onTouch: (x: number, y: number) => void;
   onHold: (x: number, y: number) => void;
   /** For a comic in two languages. */
@@ -194,7 +205,7 @@ function placeIn({ nativeEvent }: GestureResponderEvent): [number, number] {
 }
 
 const OnePage = memo(
-  function OnePage({ open, number, width, light, unread, onTouch, onHold, bubbles }: OnePageProps) {
+  function OnePage({ open, number, width, light, unread, marked, onTouch, onHold, bubbles }: OnePageProps) {
     const { page } = open;
     const scale = width / page.width;
     return (
@@ -215,6 +226,12 @@ const OnePage = memo(
           <Words color="#26221c" style={styles.missing}>{`Page ${number + 1} didn’t open.`}</Words>
         )}
         <View style={[StyleSheet.absoluteFill, styles.untouched]}>
+          {marked.map(({ x, y, w, h }, at) => (
+            <View
+              key={`mark${at}`}
+              style={[styles.mark, { left: x * scale, top: (y + h) * scale, width: w * scale }]}
+            />
+          ))}
           {unread.map((box, at) => (
             <View key={at} testID="unread" style={[styles.dim, placeOf(box, scale, 1)]} />
           ))}
@@ -232,6 +249,7 @@ const OnePage = memo(
     a.open === b.open &&
     a.width === b.width &&
     a.unread === b.unread &&
+    a.marked === b.marked &&
     a.light === b.light &&
     a.onTouch === b.onTouch &&
     a.bubbles === b.bubbles,
@@ -307,6 +325,7 @@ const styles = StyleSheet.create({
   hold: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { backgroundColor: '#ffffff', marginHorizontal: edge, marginBottom: 12 },
   /** Over what isn't read, so it can still be seen. */
+  mark: { position: 'absolute', height: 2, backgroundColor: '#c0392b' },
   dim: { position: 'absolute', backgroundColor: '#ffffffb0' },
   missing: { padding: 24 },
   untouched: { pointerEvents: 'none' },

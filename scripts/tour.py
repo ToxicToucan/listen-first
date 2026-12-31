@@ -278,6 +278,19 @@ def _():
     tap("Starts new")
 
 
+@check("Keeps a mark, and lets a paste wait")
+def _():
+    paste("The first text has one sentence for the mark, and it is long enough to hear while another one comes in.")
+    tap("Mark this line")
+    tap("Find, marks and contents")
+    expect("Write a note on it")
+    shot("find")
+    tap("Back")
+    tap("Back")
+    tap("Waits until this is over")
+    tap("Starts new")
+
+
 @check("Reads a PDF at once")
 def _():
     share(samples / "plain.pdf", "Plain page.pdf")

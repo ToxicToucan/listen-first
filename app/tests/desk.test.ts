@@ -5,6 +5,7 @@ import {
   finishPicking,
   getDesk,
   goOn,
+  openDoc,
   jumpBack,
   jumpTo,
   movePage,
@@ -17,12 +18,15 @@ import {
   takeFile,
   takeFiles,
   takeText,
+  toggleNext,
   translateBegin,
   translateDone,
   translateShows,
 } from '@/state/desk';
 
 const mockKept: string[] = [];
+/** Answers of the library for one test. */
+const mockLibrary: Record<string, unknown> = {};
 const mockOpen = { count: 5, broken: 2 };
 const mockPage = (number: number): Page => ({
   width: 600,
@@ -47,7 +51,7 @@ jest.mock('@/storage/library', () => {
   return {
     library: new Proxy(
       { settings: () => Promise.resolve({}), recent: none, sweep: none, sections: none, pages: none },
-      { get: (all: Record<string, unknown>, name: string) => all[name] ?? nothing },
+      { get: (all: Record<string, unknown>, name: string) => mockLibrary[name] ?? all[name] ?? nothing },
     ),
   };
 });
@@ -176,4 +180,44 @@ test('a sentence is never read again, until it is brought back', async () => {
   setNever('Read it in the app.', false);
   expect(getDesk().lines.some(({ isSkipped }) => isSkipped)).toBe(false);
   narrator.pause();
+});
+
+test('what waits doesn’t cut off what is read, and begins by itself when that is over', async () => {
+  setPasteMode('new');
+  await takeText('The first text is being read now.');
+  const first = getDesk().doc!;
+  expect(narrator.now.status).toBe('playing');
+  setPasteMode('next');
+  await takeText('The second text waits.');
+  await takeText('And so does the third.');
+  // A PDF waits too, with its order guessed.
+  await takeFile('later.pdf', 'Later.pdf');
+  setPasteMode('new');
+  expect(getDesk().next).toHaveLength(3);
+  expect(getDesk().busy).toBeNull();
+  toggleNext(getDesk().next[2]);
+  expect(getDesk().doc!.id).toBe(first.id);
+  expect(narrator.now.status).toBe('playing');
+  const [second, third] = getDesk().next;
+  expect(third).toBeDefined();
+
+  toggleNext(second);
+  expect(getDesk().next).toEqual([third]);
+  toggleNext(second);
+  expect(getDesk().next).toEqual([third, second]);
+
+  const doc = { ...first, id: third, title: 'Third' };
+  mockLibrary.doc = (id: string) => Promise.resolve({ ...doc, id });
+  mockLibrary.sections = () =>
+    Promise.resolve([{ id: 's', title: 'Third', paragraphs: [{ text: 'And so does the third.' }] }]);
+  mockLibrary.recent = () => Promise.resolve([doc, { ...doc, id: second }]);
+  await openDoc(second, false);
+  expect(getDesk().next).toEqual([third]);
+  narrator.play();
+  narrator.setSleep({ until: Date.now() + 60_000 });
+  await narrator.onEnd!();
+  expect(getDesk().doc!.id).toBe(third);
+  expect(getDesk().next).toEqual([]);
+  expect(narrator.now.status).toBe('playing');
+  expect(narrator.onEnd!()).toBeNull();
 });

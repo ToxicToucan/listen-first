@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { jumpTo, setNever, tell, translateBegin, unselect } from '@/state/desk';
+import { toggleMark } from '@/state/marks';
 
 import { Key, Words } from './parts';
 import { SendKeys } from './send-keys';
@@ -46,6 +47,14 @@ export function SelectedKeys() {
             }}
           />
         )}
+        <Key
+          icon="flag"
+          says="Mark this line"
+          onPress={() => {
+            unselect();
+            toggleMark(line);
+          }}
+        />
         <Key
           label="Skip"
           says="Never read this sentence, wherever it stands in this text"

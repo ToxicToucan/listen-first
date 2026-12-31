@@ -2,7 +2,7 @@
 
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,7 +29,8 @@ import { PasteChoice, PasteKey } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
 import { fonts, gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
-import { useExtras } from '@/ui/use-store';
+import { useExtras, useMarks } from '@/ui/use-store';
+import { placed, toggleMark } from '@/state/marks';
 
 /** What A+ makes of a page with each tap. Two fingers go freely. */
 const step = 1.35;
@@ -125,6 +126,10 @@ export default function Read() {
     <View style={styles.keys}>
       <Key label="A−" says="Smaller" onPress={() => resize(-1)} />
       <Key label="A+" says="Larger" onPress={() => resize(1)} />
+      {lines.length > 0 && (
+        <Key icon="search" says="Find, marks and contents" onPress={() => router.push('/find')} />
+      )}
+      {lines.length > 0 && <MarkKey />}
       {french && lines.length > 0 && (
         <Key
           label="Translate"
@@ -187,6 +192,22 @@ export default function Read() {
       {!isPicking && <Dock insets={insets} />}
       <Note bottom={insets.bottom + 120} />
     </View>
+  );
+}
+
+/** Marks the line that is heard. It is down while that line has a mark. */
+function MarkKey() {
+  const { lines } = useDesk();
+  const { all } = useMarks();
+  const line = useNarrationPart((now) => now.line);
+  const isMarked = useMemo(() => new Set(placed(all, lines).map((one) => one.line)), [all, lines]).has(line);
+  return (
+    <Key
+      icon="flag"
+      says={isMarked ? 'Take the mark of this line away' : 'Mark this line'}
+      isOn={isMarked}
+      onPress={() => toggleMark()}
+    />
   );
 }
 
