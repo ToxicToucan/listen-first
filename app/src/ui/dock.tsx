@@ -14,9 +14,9 @@ import { gap, useTheme } from './theme';
 import { useDesk, useNarration, useNarrationPart } from './use-desk';
 
 /** The voice that is used, in a word or two. */
-export function voiceName({ voice, pc }: Desk): string {
+export function voiceName({ voice, pc, ownVoices }: Desk): string {
   if (voice.from === 'pc') return pc?.answer?.voices.find(({ id }) => id === voice.id)?.name ?? 'PC voice';
-  return speakerOf(voice.id)?.name ?? 'iPhone';
+  return (ownVoices.find(({ id }) => id === voice.id) ?? speakerOf(voice.id))?.name ?? 'iPhone';
 }
 
 /** Who says a line in French. */

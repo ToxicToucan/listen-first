@@ -85,6 +85,8 @@ jest.mock('@/voice/on-phone/packs', () => ({
   getPack: () => Promise.resolve(false),
   packState: () => ({ kind: 'none' }),
   removePack: () => undefined,
+  placeOwnVoices: () => Promise.resolve(),
+  dropOwnVoice: () => Promise.resolve(null),
 }));
 jest.mock('@/voice/phone', () => ({ hushPhone: () => Promise.resolve(), sayOnPhone: () => undefined }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: () => Promise.resolve('') }));

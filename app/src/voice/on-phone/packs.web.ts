@@ -13,3 +13,5 @@ export const packFolder = (_id: PackId): string | null => null;
 export const stopPack = () => undefined;
 export const getPack = () => Promise.resolve(false);
 export const removePack = () => undefined;
+export const placeOwnVoices = () => Promise.resolve();
+export const dropOwnVoice = () => Promise.resolve(null);
