@@ -21,8 +21,7 @@ export function sleepWords(sleep: Sleep | null): string | null {
 const timers = [15, 30, 60];
 
 export function Listening() {
-  const { doc, sections, pages, skip, isAwake } = useDesk();
-  const speed = useNarrationPart((now) => now.speed);
+  const { doc, sections, pages } = useDesk();
   const isTimed = useNarrationPart((now) => now.sleep !== null);
   const isPart = useNarrationPart((now) => now.sleep === 'part');
   const { height } = useWindowDimensions();
@@ -31,18 +30,7 @@ export function Listening() {
     doc?.kind === 'pages' && pages.length > 1 ? 'Page end' : sections.length > 1 ? 'Section end' : null;
   return (
     <ScrollView style={{ maxHeight: height * 0.5 }} contentContainerStyle={styles.all}>
-      <Choices name="Speed">
-        {speeds.map((one) => (
-          <Key
-            key={one}
-            label={String(one)}
-            says={`${one} times as fast`}
-            isOn={one === speed}
-            onPress={() => setSpeed(one)}
-            style={styles.key}
-          />
-        ))}
-      </Choices>
+      <SpeedChoice />
       {french && (
         <Choices name="Each French sentence">
           {[1, 2, 3].map((times) => (
@@ -86,31 +74,72 @@ export function Listening() {
           <Key label={part} isOn={isPart} onPress={() => narrator.setSleep('part')} style={styles.wide} />
         )}
       </Choices>
-      <Choices name="Arrows skip, in seconds">
-        {skipLengths.map((seconds) => (
-          <Key
-            key={seconds}
-            label={String(seconds)}
-            says={`Skip ${seconds} seconds`}
-            isOn={seconds === skip}
-            onPress={() => setSkip(seconds)}
-            style={styles.key}
-          />
-        ))}
-      </Choices>
-      <Choices name="Screen while reading">
-        <Key label="Turns off" isOn={!isAwake} onPress={() => setAwake(false)} style={styles.key} />
-        <Key label="Stays on" isOn={isAwake} onPress={() => setAwake(true)} style={styles.key} />
-      </Choices>
+      <SkipChoice />
+      <ScreenChoice />
     </ScrollView>
   );
 }
 
-function Choices({ name, children }: { name: string; children: React.ReactNode }) {
+/** These three are also on the page of settings, where the words have another color. */
+export function SpeedChoice({ color }: { color?: string }) {
+  const speed = useNarrationPart((now) => now.speed);
+  return (
+    <Choices color={color} name="Speed">
+      {speeds.map((one) => (
+        <Key
+          key={one}
+          label={String(one)}
+          says={`${one} times as fast`}
+          isOn={one === speed}
+          onPress={() => setSpeed(one)}
+          style={styles.key}
+        />
+      ))}
+    </Choices>
+  );
+}
+
+export function SkipChoice({ color }: { color?: string }) {
+  const { skip } = useDesk();
+  return (
+    <Choices color={color} name="Arrows skip, in seconds">
+      {skipLengths.map((seconds) => (
+        <Key
+          key={seconds}
+          label={String(seconds)}
+          says={`Skip ${seconds} seconds`}
+          isOn={seconds === skip}
+          onPress={() => setSkip(seconds)}
+          style={styles.key}
+        />
+      ))}
+    </Choices>
+  );
+}
+
+export function ScreenChoice({ color }: { color?: string }) {
+  const { isAwake } = useDesk();
+  return (
+    <Choices color={color} name="Screen while reading">
+      <Key label="Turns off" isOn={!isAwake} onPress={() => setAwake(false)} style={styles.key} />
+      <Key label="Stays on" isOn={isAwake} onPress={() => setAwake(true)} style={styles.key} />
+    </Choices>
+  );
+}
+
+export function Choices({
+  name,
+  color,
+  children,
+}: {
+  name: string;
+  color?: string;
+  children: React.ReactNode;
+}) {
   const theme = useTheme();
   return (
     <View style={styles.group}>
-      <Words kind="small" color={theme.onBarMuted}>
+      <Words kind="small" color={color ?? theme.onBarMuted}>
         {name}
       </Words>
       <View style={styles.keys}>{children}</View>

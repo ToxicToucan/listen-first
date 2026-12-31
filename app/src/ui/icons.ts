@@ -21,6 +21,8 @@ export const icons = {
   manage:
     'M4 1h3v1h-3zM4 2h3v1h-3zM4 3h3v1h-3zM1 4h9v1h-9zM1 5h9v1h-9zM1 6h9v1h-9zM4 7h3v1h-3zM4 8h3v1h-3zM4 9h3v1h-3z',
   pad: 'M1 0h1v1h-1zM3 0h1v1h-1zM5 0h1v1h-1zM7 0h1v1h-1zM9 0h1v1h-1zM0 1h11v1h-11zM0 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM2 3h7v1h-7zM10 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM2 5h7v1h-7zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM2 7h4v1h-4zM10 7h1v1h-1zM0 8h1v1h-1zM10 8h1v1h-1zM0 9h11v1h-11z',
+  settings:
+    'M0 1h5v1H0zM5 0h2v3H5zM7 1h4v1H7zM0 4h2v1H0zM2 3h2v3H2zM4 4h7v1H4zM0 7h7v1H0zM7 6h2v3H7zM9 7h2v1H9z',
   notes:
     'M1 0h6v1h-6zM1 1h1v1h-1zM6 1h2v1h-2zM1 2h1v1h-1zM6 2h3v1h-3zM1 3h1v1h-1zM8 3h1v1h-1zM1 4h1v1h-1zM3 4h4v1h-4zM8 4h1v1h-1zM1 5h1v1h-1zM8 5h1v1h-1zM1 6h1v1h-1zM3 6h4v1h-4zM8 6h1v1h-1zM1 7h1v1h-1zM8 7h1v1h-1zM1 8h1v1h-1zM3 8h2v1h-2zM8 8h1v1h-1zM1 9h8v1h-8z',
   search:

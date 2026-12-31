@@ -94,7 +94,10 @@ function PcBox({ desk }: { desk: Desk }) {
     return (
       <Box title="On your PC">
         <View style={styles.words}>
-          <Words>Optional. Larger voices, made by your own PC and sent over your Wi-Fi.</Words>
+          <Words>
+            Optional. Larger voices, made by your own PC and sent over your Wi-Fi. With Tailscale on both,
+            they work away from home too.
+          </Words>
           <Words>1. On the PC, double-click “start”. It shows a code.</Words>
           <Words>2. Point the iPhone’s camera at the code and tap the link.</Words>
           <Key label="Paste the link instead" onPress={() => void pasteLink()} />
@@ -105,7 +108,7 @@ function PcBox({ desk }: { desk: Desk }) {
   const said = {
     looking: 'Looking for it…',
     here: 'Connected',
-    gone: 'Doesn’t answer. Is it on, with the voices started, and on the same Wi-Fi?',
+    gone: 'Doesn’t answer. Is it on, with the voices started? The iPhone has to be on the same Wi-Fi, or both on Tailscale.',
     key: 'Has a new code. Scan it again.',
   }[pc.state];
   return (

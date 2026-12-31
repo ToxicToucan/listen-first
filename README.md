@@ -9,6 +9,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Says what is meant.** Money, dates, units and short forms are read as people say them, and "read", "wind" or "live" by what stands around them.
 - **For the evening.** A sleep timer lets the sentence end and keeps your place.
 - **Shortcuts.** "Go on listening", "Read what I copied" and "Read text aloud" work from the Action button and in Shortcuts.
+- **Settings.** One key on Home has the voice, the colors, the speed, the size of the text and the extras.
 - **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there. You can also add a voice of your own from a small file made for Pokka.
 - **Extras.** All off until you switch them on.
@@ -44,12 +45,14 @@ npm run web
 ## Voices from your PC
 
 1. Copy the folder `pc` to a Windows PC and double-click `start.cmd`. The first time it downloads several gigabytes.
-2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
+2. It shows a code. Put the iPhone on the same Wi-Fi, or both on Tailscale, point its camera at the code and tap the link.
 3. Allow private networks if Windows asks.
+
+The voices also work away from home when both have [Tailscale](https://tailscale.com), signed in to the same account. Turn it on before you scan the code. Nothing has to be opened in the router, and nothing should be. If Windows holds the iPhone back, run this once on the PC: `tailscale serve --bg --tcp 8765 tcp://127.0.0.1:8765`. Never use Funnel for this, because that lets everyone in.
 
 `drama.cmd` adds Drama 3, a much larger voice, for a PC with a big NVIDIA card. It downloads another 24.6 GB. It also speaks in a voice of your own: put a short recording in `pc/my-voices` as `Name.wav`, and what is said in it as `Name.txt`. Only use a voice you have the right to use.
 
-The same page on the PC has a box for files, texts and links. They wait on the PC until you open Alter Vox on the same Wi-Fi, and then go to the phone. If something is being read, they come after it.
+The same page on the PC has a box for files, texts and links. They wait on the PC until you open Alter Vox and it finds the PC, and then go to the phone. If something is being read, they come after it.
 
 What you read goes between the iPhone and that PC and nowhere else.
 

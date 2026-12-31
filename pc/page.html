@@ -20,11 +20,11 @@
   <div>
     <p>{{state}}</p>
     <ol>
-      <li>Put the iPhone on the same Wi-Fi as this PC.</li>
+      <li>{{where}}</li>
       <li>Point its camera at the code and tap the link.</li>
     </ol>
     {{code}}
-    <p style="margin-top:14px"><small>Keep this code to yourself. Whoever is on your Wi-Fi and has it can use this PC’s voices. If Windows asks, allow private networks.</small></p>
+    <p style="margin-top:14px"><small>Keep this code to yourself. Whoever has it and is on your Wi-Fi or in your Tailscale network can use this PC’s voices. If Windows asks, allow private networks.</small></p>
   </div>
   <section>
     <h2>Send to the phone</h2>
@@ -33,7 +33,7 @@
       <input id="pick" type="file" multiple hidden accept=".pdf,.docx,.epub,.txt,.md,.html,.htm,image/*">
       <textarea id="text" aria-label="Text to read" placeholder="Or paste a text or a link"></textarea>
       <button id="send">Send the text</button>
-      <p id="said" role="status" style="margin:14px 0 0">The phone gets them when you open Alter Vox on the same Wi-Fi.</p>
+      <p id="said" role="status" style="margin:14px 0 0">The phone gets them when you open Alter Vox and it finds this PC.</p>
       <ul id="list"></ul>
     </div>
   </section>
