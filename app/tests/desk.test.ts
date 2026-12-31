@@ -20,6 +20,7 @@ import {
   takeText,
   toggleNext,
   translateBegin,
+  turnFavorite,
   translateDone,
   translateShows,
 } from '@/state/desk';
@@ -220,4 +221,12 @@ test('what waits doesn’t cut off what is read, and begins by itself when that 
   expect(getDesk().next).toEqual([]);
   expect(narrator.now.status).toBe('playing');
   expect(narrator.onEnd!()).toBeNull();
+});
+
+test('a star makes a voice a favorite, and a second tap takes it away', () => {
+  expect(getDesk().favorites).toContain('phonon/maeve');
+  turnFavorite('phonon/maeve');
+  expect(getDesk().favorites).not.toContain('phonon/maeve');
+  turnFavorite('pokka/clara');
+  expect(getDesk().favorites).toContain('pokka/clara');
 });

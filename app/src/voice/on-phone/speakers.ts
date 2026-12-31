@@ -41,6 +41,15 @@ const of = (from: PackId, name: string, group: Group, sample: number): Speaker =
   family: { kokoro: 'Kokoro', phonon: 'Phonon', pokka: 'Pokka' }[from],
 });
 
+/** The owner's own favorites, until the stars are changed. */
+export const firstFavorites = [
+  'kokoro/heart',
+  'kokoro/michael',
+  'phonon/maeve',
+  'phonon/spencer',
+  'phonon/hugh',
+];
+
 export const speakers: Speaker[] = [
   of('kokoro', 'George', 'British men', require('../../../assets/voices/samples/kokoro-george.m4a')),
   of('kokoro', 'Fable', 'British men', require('../../../assets/voices/samples/kokoro-fable.m4a')),

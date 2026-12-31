@@ -15,6 +15,9 @@ on:
         type: choice
         options: [xcode-27, macos-26, macos-26-intel]
         default: xcode-27
+      only:
+        description: Only the simulator checks with this in their names, such as Pokka|French
+        default: ''
   pull_request:
     types: [labeled]
 permissions:
@@ -35,6 +38,7 @@ jobs:
     timeout-minutes: 75
     env:
       TASK: ${{ inputs.task || github.event.label.name }}
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v6
         with:
