@@ -9,7 +9,9 @@ University of Edinburgh (CC BY 4.0), who read them so that voices could be made 
 import importlib.util
 import io
 import os
+import re
 import wave
+from pathlib import Path
 
 import numpy as np
 
@@ -22,6 +24,29 @@ SAID = (
     "abnormally wide yellow band, since red and green light when mixed form yellow."
 )
 RECORDINGS = {"vera": "p229", "eve": "p361", "charles": "p254", "paul": "p259"}
+# Voices of your own: `my-voices/Name.wav`, and `my-voices/Name.txt` with exactly what is said in it.
+# In a folder with the name of a group, such as `my-voices/American women`, they are listed there.
+# They stay on this PC: git leaves the folder out. A new one shows after a restart.
+OWN = Path(__file__).parent / "my-voices"
+GROUPS = ("British men", "British women", "American men", "American women")
+
+
+def own_voices():
+    """The recordings in `my-voices` that have their text beside them."""
+    files = [file for file in sorted(OWN.rglob("*.wav")) if file.with_suffix(".txt").is_file()]
+    return {"my-" + re.sub(r"\W+", "-", file.stem.lower()): file for file in files}
+
+
+def listed(file):
+    """The name, accent and group of a voice of your own."""
+    group = file.parent.name if file.parent.name in GROUPS else GROUPS[0]
+    return file.stem, group.split()[0], group
+
+
+def said(speaker):
+    """What is said in the recording of a speaker."""
+    own = own_voices().get(speaker)
+    return own.with_suffix(".txt").read_text("utf-8-sig").strip() if own else SAID
 
 
 def is_here():
@@ -42,7 +67,8 @@ def recording(speaker):
     import soxr
     from huggingface_hub import hf_hub_download
 
-    path = hf_hub_download("kyutai/tts-voices", f"vctk/{RECORDINGS[speaker]}_023_enhanced.wav")
+    own = own_voices().get(speaker)
+    path = own or hf_hub_download("kyutai/tts-voices", f"vctk/{RECORDINGS[speaker]}_023_enhanced.wav")
     sound, rate = soundfile.read(path, dtype="float32", always_2d=True)
     sound = soxr.resample(sound.mean(1), rate, FROM)
     file = io.BytesIO()
@@ -66,6 +92,7 @@ class Drama:
         "eve": ("Eve", "British", "British women"),
         "charles": ("Charles", "British", "British men"),
         "paul": ("Paul", "British", "British men"),
+        **{speaker: listed(file) for speaker, file in own_voices().items()},
     }
 
     def __init__(self):
@@ -78,7 +105,7 @@ class Drama:
         self.pool = self.opened.__enter__()
 
     def warm(self, speaker):
-        self.pool.register_voice(speaker, recording(speaker), SAID, wait_s=30)
+        self.pool.register_voice(speaker, recording(speaker), said(speaker), wait_s=30)
         for _ in self.pieces("Ready when you are.", speaker):
             pass
 

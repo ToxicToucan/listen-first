@@ -41,7 +41,7 @@ npm run web
 2. It shows a code. Put the iPhone on the same Wi-Fi, point its camera at the code and tap the link.
 3. Allow private networks if Windows asks.
 
-`drama.cmd` adds Drama 3, a much larger voice, for a PC with a big NVIDIA card. It downloads another 24.6 GB.
+`drama.cmd` adds Drama 3, a much larger voice, for a PC with a big NVIDIA card. It downloads another 24.6 GB. It also speaks in a voice of your own: put a short recording in `pc/my-voices` as `Name.wav`, and what is said in it as `Name.txt`. Only use a voice you have the right to use.
 
 What you read goes from the iPhone to that PC and nowhere else.
 
