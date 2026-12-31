@@ -4,6 +4,7 @@ export const icons = {
   back: 'M0 4h1v2h-1zM1 3h1v4h-1zM2 2h1v6h-1zM3 1h1v8h-1zM4 4h7v2h-7z',
   play: 'M3 0h1v9h-1zM4 1h1v7h-1zM5 2h1v5h-1zM6 3h1v3h-1zM7 4h1v1h-1z',
   pause: 'M2 1h2v8h-2zM7 1h2v8h-2z',
+  stop: 'M2 1h7v8h-7z',
   rewind: 'M1 4h1v1h-1zM2 3h1v3h-1zM3 2h1v5h-1zM4 1h1v7h-1zM6 4h1v1h-1zM7 3h1v3h-1zM8 2h1v5h-1zM9 1h1v7h-1z',
   skip: 'M1 1h1v7h-1zM2 2h1v5h-1zM3 3h1v3h-1zM4 4h1v1h-1zM6 1h1v7h-1zM7 2h1v5h-1zM8 3h1v3h-1zM9 4h1v1h-1z',
   speaker:

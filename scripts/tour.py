@@ -101,6 +101,7 @@ def get_voice(name, engine, group):
     scroll_to(f"{name}, {engine}")
     shot(f"voices-before-{name}")
     tap(f"Hear {name}")
+    print(f"The key of {name} says Stop meanwhile: {bool(find(f'Stop {name}'))}", flush=True)
     tap(f"{name}, {engine}")
     began = time.time()
     while f"{name}, {engine}" not in [label for label, _ in elements()]:
