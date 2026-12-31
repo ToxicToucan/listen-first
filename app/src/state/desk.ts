@@ -42,6 +42,8 @@ export type Desk = {
   pasteMode: PasteMode;
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   textSize: number;
+  /** The name of a theme, or `auto` to follow the iPhone. */
+  theme: string;
   pc: { link: PcLink; answer: PcAnswer | null; state: 'looking' | 'here' | 'gone' | 'key' } | null;
 };
 
@@ -61,6 +63,7 @@ let desk: Desk = {
   pasteMode: 'new',
   voice: { from: 'phone', id: '' },
   textSize: 1,
+  theme: 'auto',
   pc: null,
 };
 const listeners = new Listeners();
@@ -113,6 +116,7 @@ async function begin() {
     pasteMode: saved.pasteMode === 'add' ? 'add' : 'new',
     voice: read<Desk['voice']>(saved.voice) ?? desk.voice,
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
+    theme: saved.theme ?? 'auto',
     pc: link && { link, answer: null, state: 'looking' },
   });
   narrator.setSpeed(Number(saved.speed) || 1);
@@ -240,6 +244,10 @@ export function setSpeed(speed: number) {
 export function setPasteMode(pasteMode: PasteMode) {
   set({ pasteMode });
   void library.setSetting('pasteMode', pasteMode);
+}
+export function setTheme(theme: string) {
+  set({ theme });
+  void library.setSetting('theme', theme);
 }
 export function setTextSize(textSize: number) {
   set({ textSize });

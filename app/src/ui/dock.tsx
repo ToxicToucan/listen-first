@@ -44,13 +44,13 @@ export function Dock({ insets }: { insets: Edges }) {
         styles.dock,
         {
           backgroundColor: theme.bar,
-          borderColor: theme.accent,
+          borderColor: theme.mainLine,
           paddingBottom: Math.max(14, insets.bottom),
           paddingLeft: 14 + (insets.left ?? 0),
           paddingRight: 14 + (insets.right ?? 0),
         },
       ]}>
-      <Words kind="small" color={theme.muted} numberOfLines={1} accessibilityLiveRegion="polite">
+      <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
         {said}
       </Words>
       <View style={styles.keys}>

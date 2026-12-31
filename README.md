@@ -5,6 +5,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Paste and go.** One key reads what you copied: text, or the article behind a link. Each paste starts new, or adds the next section, like chapters.
 - **Documents.** PDF, Word, EPUB, web pages, text files and photos of a page. A PDF opens as its own pages. When a page has columns, you tap them in the order you want to hear them.
 - **Tap a word to go there.** Back and forward by five seconds, six speeds, and the keys on the lock screen.
+- **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
 - **Voices.** Fourteen from Kokoro and Phonon run on the iPhone itself, without internet, in four groups: British men, British women, American men and American women. Each can be heard before its download. A PC at home can lend it larger voices. The iPhone's own voices are always there.
 
 Early work. Nothing is in a store.

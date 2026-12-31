@@ -36,6 +36,7 @@ function itemsOf(lines: Line[], sections: Section[]): Item[] {
 }
 
 export function TextView({ top }: { top?: React.ReactElement | undefined }) {
+  const theme = useTheme();
   const { lines, sections, textSize } = useDesk();
   const items = useMemo(() => itemsOf(lines, sections), [lines, sections]);
   const line = useNarrationPart((now) => now.line);
@@ -67,7 +68,7 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
   }, [line, isFollowing]);
 
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, { backgroundColor: theme.surface }]}>
       <FlatList
         ref={list}
         data={items}
@@ -129,7 +130,7 @@ const Paragraph = memo(
           isHead && {
             fontFamily: fonts.head,
             fontSize: Math.round((size * 1.3) / 5.5) * 5.5,
-            color: theme.title,
+            color: theme.heading,
           },
         ]}>
         {item.lines.map((line, number) => (
@@ -156,9 +157,9 @@ function LitLine({ line, number }: { line: Line; number: number }) {
   const word = useNarrationPart((now) => (now.line === number ? now.word : -1));
   const { from = 0, to = 0 } = line.words[word] ?? {};
   return (
-    <Text testID="lit-line" style={{ backgroundColor: theme.selected, color: theme.onSelected }}>
+    <Text testID="lit-line" style={{ backgroundColor: theme.lit, color: theme.onLit }}>
       {line.text.slice(0, from)}
-      <Text testID="lit-word" style={{ backgroundColor: theme.accent, color: theme.onAccent }}>
+      <Text testID="lit-word" style={{ backgroundColor: theme.word, color: theme.onWord }}>
         {line.text.slice(from, to)}
       </Text>
       {line.words

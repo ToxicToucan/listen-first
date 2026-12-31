@@ -20,4 +20,4 @@ A listen-first reading app for the iPhone. `README.md` says what it does and whe
 - A page with one column plays at once. With more, the owner taps the columns first. The PDF page itself is shown, and Text is a key.
 - A paste starts new, or adds a section when that is picked. What was open waits in Recent.
 - React Compiler is on: a function that reads `desk` while a page is drawn has to get it as an argument, or its first answer is kept.
-- Looks: the colors in `ui/theme.ts`, square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.
+- Looks: Press Pause's nineteen themes, in `ui/palettes.ts`. Take colors and edges only from `useTheme`, `keyLook` and `boxLook`, and keys, boxes and rows from `ui/parts.tsx`, so every theme works. On the background use `onBackground`, not `text`. One box on a page is `isMain`. The light of a text is worked out in `ui/theme.ts` and `tests/themes.test.ts` checks that it is seen in each theme. On a PDF it keeps its own colors, because the page is white. Square raised keys, the pixel font for titles and keys. No rounded corners, gradients or emoji.
