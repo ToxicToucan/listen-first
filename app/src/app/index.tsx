@@ -1,7 +1,7 @@
 /** The first page: Paste in front, other ways in under it, and what was read lately. */
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,6 +17,9 @@ import { pickFile, takePhoto } from '@/ui/pick';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
+
+/** So many texts show at first. Drawing two hundred takes a moment each time. */
+const few = 15;
 
 /** Everything here starts something new. The order is the owner's. */
 const ways: { name: string; says: string; icon: IconName; open: () => void }[] = [
@@ -41,6 +44,7 @@ const ways: { name: string; says: string; icon: IconName; open: () => void }[] =
 export default function Home() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [isWhole, setWhole] = useState(false);
   const desk = useDesk();
   // What is heard goes on here, so it can also be stopped here.
   useFocusEffect(useCallback(() => readRecent(), []));
@@ -83,13 +87,18 @@ export default function Home() {
         <UpNext desk={desk} />
         {desk.recent.length > 0 ? (
           <Box title="Recent" isMain>
-            {desk.recent.map((doc) => (
+            {desk.recent.slice(0, isWhole ? undefined : few).map((doc) => (
               <RecentRow
                 key={doc.id}
                 doc={doc}
                 isNext={desk.doc?.id === doc.id ? null : desk.next.includes(doc.id)}
               />
             ))}
+            {!isWhole && desk.recent.length > few && (
+              <View style={styles.more}>
+                <Key label={`Show all ${desk.recent.length}`} onPress={() => setWhole(true)} />
+              </View>
+            )}
           </Box>
         ) : (
           <Words color={theme.onBackgroundMuted}>
@@ -185,6 +194,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
   way: { flex: 1, paddingHorizontal: 2 },
+  more: { padding: gap.md },
   wide: { width: '100%', paddingHorizontal: 2 },
   name: { textAlign: 'center', marginTop: gap.sm },
   side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
