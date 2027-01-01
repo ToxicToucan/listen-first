@@ -201,13 +201,13 @@ test('what was written is changed in place, and a heard page is an article', asy
 });
 
 test('a word is said as asked, at once, and the voice stays where it is', async () => {
-  await takeText('Orla waits. Siobhan is here.');
+  await takeText('Orla waits. Ruaridh is here.');
   jumpTo(1);
-  changeExtras({ sayings: true, says: [{ word: 'Siobhan', say: 'Shivawn' }] });
-  expect(getDesk().lines[1].words[0].say).toBe('Shivawn');
+  changeExtras({ sayings: true, says: [{ word: 'Ruaridh', say: 'Rory' }] });
+  expect(getDesk().lines[1].words[0].say).toBe('Rory');
   expect(narrator.now).toMatchObject({ status: 'playing', line: 1 });
   changeExtras({ sayings: false });
-  expect(getDesk().lines[1].words[0].say).toBe('Siobhan');
+  expect(getDesk().lines[1].words[0].say).toBe('Ruaridh');
 });
 
 test('the voice waits for the translation, and goes on from the sentence that was shown', async () => {
