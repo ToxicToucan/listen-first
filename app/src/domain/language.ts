@@ -5,7 +5,7 @@ export type Language = 'en' | 'fr';
 const setOf = (words: string) => new Set(words.split(' '));
 // Words that are common in both, such as "on", "or" and "son", say nothing and are left out.
 const french = setOf(
-  'le la les un une des à du de et est sont était être avec pour dans sur pas ne que qui quoi où ce cette ces ' +
+  'le la les un une des à ça cela celle celui ceux quel quelle quels quelles moi toi aucun environ voir du de et est sont était être avec pour dans sur pas ne que qui quoi où ce cette ces ' +
     'je tu il elle nous vous ils elles mon ma mes ton ta tes sa ses notre votre leur leurs au aux mais donc ' +
     'car très bien plus moins tout tous toute toutes aussi comme quand comment pourquoi parce chez sans sous ' +
     'entre avant après depuis toujours jamais encore déjà ici là peu beaucoup fait faire dit dire va vais ' +

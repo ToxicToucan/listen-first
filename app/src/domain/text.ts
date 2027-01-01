@@ -82,10 +82,10 @@ const plain = (text: string) =>
 
 /** A dot after one of these doesn't end a sentence. */
 const short =
-  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op|U\.S|U\.K)\.["”’)]*$/u;
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|MM|Bd|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op|U\.S|U\.K)\.["”’)]*$/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -104,6 +104,8 @@ export function sentencesOf(text: string): string[] {
     const to = index + end.length;
     const before = text.slice(start, to).trimEnd();
     if (short.test(before)) continue;
+    // "av. Foch" and "pl. Monge" are streets.
+    if (/(?:^|\s|['’])(?:[Aa]v|[Pp]l)\.$/.test(before)) continue;
     if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;
     push(to);
   }
@@ -147,8 +149,8 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   return places.map(({ index, word }, at) => ({ from: index, to: index + word.length, say: said[at] }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[=≈+&<>≤≥×÷±]$/;
-const frenchSign = /^[%€$£&+=°][.,;:!?]*$/;
+const englishSign = /^[=≈+&<>≤≥×÷±§]$/;
+const frenchSign = /^[%€$£&+=°§][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
 

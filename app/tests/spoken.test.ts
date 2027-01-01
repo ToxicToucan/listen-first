@@ -152,6 +152,14 @@ it.each([
   ['Au XXe siècle, p. ex. en 1950, cf. p. 12.', 'Au 20e siècle, par exemple en 1950, voir page 12.'],
   ['Le Dr Petit voit l’étudiant(e) et les ami·e·s.', 'Le Docteur Petit voit l’étudiant et les amis.'],
   ['En 52 av. J.-C., c.-à-d. avant.', "En 52 avant Jésus-Christ, c'est-à-dire avant."],
+  [
+    'Ouvert 24h/24 du lun. au ven., 60 m² et 16 Go.',
+    'Ouvert 24 heures sur 24 du lundi au vendredi, 60 mètres carrés et 16 gigaoctets.',
+  ],
+  [
+    'Voir § 4, pp. 3-5, près de l’av. Foch, 15/20 à 12:30',
+    'Voir paragraphe 4, pages 3 à 5, près de l'avenue Foch, 15 sur 20 à 12h30',
+  ],
   ['Écrivez à info@example.com, le n° 7.', 'Écrivez à info arobase example point com, le numéro 7.'],
 ])('says "%s" in French', (written, spoken) => {
   expect(speechOf(wordsOf(written, 'fr')).text).toBe(spoken);

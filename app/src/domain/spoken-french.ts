@@ -9,6 +9,8 @@ import { romanNumber } from './roman';
 const short: Record<string, string> = {
   'c.-à-d.': "c'est-à-dire",
   'cf.': 'voir',
+  'tél.': 'téléphone',
+  '§': 'paragraphe',
   'env.': 'environ',
   'apr.': 'après',
   'av.': 'avant',
@@ -36,7 +38,38 @@ const beforeNumber: Record<string, string> = {
   'fig.': 'figure',
   'no.': 'numéro',
 };
+/** After a number. */
+const units: Record<string, string> = {
+  Ko: 'kilooctets',
+  Mo: 'mégaoctets',
+  Go: 'gigaoctets',
+  To: 'téraoctets',
+  min: 'minutes',
+  'min.': 'minutes',
+  'm^2': 'mètres carrés',
+  'km^2': 'kilomètres carrés',
+  'cm^2': 'centimètres carrés',
+  'm^3': 'mètres cubes',
+  'cm^3': 'centimètres cubes',
+};
+const days: Record<string, string> = {
+  'lun.': 'lundi',
+  'mar.': 'mardi',
+  'mer.': 'mercredi',
+  'jeu.': 'jeudi',
+  'ven.': 'vendredi',
+  'sam.': 'samedi',
+  'dim.': 'dimanche',
+};
 const beforeName: Record<string, string> = {
+  'MM.': 'Messieurs',
+  Bd: 'boulevard',
+  'Bd.': 'boulevard',
+  bd: 'boulevard',
+  'Av.': 'avenue',
+  'av.': 'avenue',
+  'pl.': 'place',
+  'Pl.': 'place',
   Dr: 'Docteur',
   'Dr.': 'Docteur',
   Pr: 'Professeur',
@@ -47,7 +80,12 @@ const counted =
   /^(?:chapitre|tome|partie|acte|scène|livre|volume|guerre|article|annexe|section|titre|phase|type|niveau|henri|louis|charles|françois|napoléon|philippe|jean|paul|pie|benoît|élisabeth|guillaume|georges|édouard|richard|jacques|alexandre|nicolas|pierre|léopold|albert|catherine)$/i;
 
 const around = /^([("“‘'[«]*)(.*?)([)"”’'\],;:!?…»]*)$/su;
-const mark = (tail: string) => /[!?…]/.exec(tail)?.[0] ?? /[,;:]/.exec(tail)?.[0] ?? (tail ? ',' : '');
+const mark = (tail: string) => /[.!?…]/.exec(tail)?.[0] ?? /[,;:]/.exec(tail)?.[0] ?? (tail ? ',' : '');
+
+const isShort = (core: string) =>
+  [short, beforeNumber, units, days].some(
+    (list) => Object.hasOwn(list, core) || Object.hasOwn(list, core.toLowerCase()),
+  ) || /^(?:ex|etc|\p{Lu})\.$/iu.test(core);
 
 /** What is said for each of these words. There are always as many as came in. */
 export function sayFrench(words: string[]): string[] {
@@ -58,22 +96,41 @@ export function sayFrench(words: string[]): string[] {
       /(?<=\p{L})(?:\((?:e|s|es|ne|le)\)|[·•](?:e|ne|le|rice|euse)(?:[·•](?=s))?)/gu,
       '',
     );
-    const [, lead, core, tail] = around.exec(plain)!;
     const isLast = at === words.length - 1;
+    const parts = around.exec(plain)!;
+    const [, lead] = parts;
+    let [, , core, tail] = parts;
+    // The end of the sentence, and not of something short.
+    if (isLast && /[^.]\.$/.test(core) && !isShort(core)) [core, tail] = [core.slice(0, -1), `.${tail}`];
     const next = words[at + 1] ?? '';
     const before = words[at - 1] ?? '';
     const put = (text: string, after = mark(tail)) => `${/[([]/.test(lead) ? '(' : ''}${text}${after}`;
     const low = core.toLowerCase();
 
-    if (low === 'p.' && /^ex\.?[,;:)]*$/i.test(next)) return put('par');
-    if (/^ex\.?$/.test(low) && /^\(?p\.$/i.test(before)) return put('exemple');
-    if (low === 'av.' && !/^J\.-C/i.test(next)) return word;
-    if (Object.hasOwn(short, low)) return put(short[low], mark(tail) || (isLast ? '.' : ''));
-    if (Object.hasOwn(beforeNumber, low) && /^\d/.test(next)) return put(beforeNumber[low]);
     if (Object.hasOwn(beforeName, core) && /^\p{Lu}\p{Ll}/u.test(next)) {
       if (core !== 'Me' || at > 0) return put(beforeName[core]);
     }
+    if (/^l['’]av\.$/.test(core) && /^\p{Lu}/u.test(next)) return put("l'avenue");
+    if (low === 'p.' && /^ex\.?[,;:)]*$/i.test(next)) return put('par');
+    if (/^ex\.?$/.test(low) && /^\(?p\.$/i.test(before)) return put('exemple');
+    if (Object.hasOwn(days, core)) return put(days[core], mark(tail) || (isLast ? '.' : ''));
+    if (Object.hasOwn(units, core) && /^\d[\d,.]*$/.test(before))
+      return put(units[core], mark(tail) || (isLast ? '.' : ''));
+    const attached = /^(\d[\d,]*)([KMGT]o|[ck]?m\^[23])$/.exec(core);
+    if (attached) return put(`${attached[1]} ${units[attached[2]]}`);
+    if (low === 'av.' && !/^J\.-C/i.test(next)) return word;
+    if (Object.hasOwn(short, low)) return put(short[low], mark(tail) || (isLast ? '.' : ''));
+    if (Object.hasOwn(beforeNumber, low) && /^\d/.test(next)) return put(beforeNumber[low]);
     if (/^n[°º]\d/.test(low)) return put(`numéro ${core.slice(2)}`);
+    if (/^~\d/.test(core)) return put(`environ ${core.slice(1)}`);
+    if (core === '24h/24') return put('24 heures sur 24');
+    if (core === '7j/7') return put('7 jours sur 7');
+    // A mark at school. A smaller number below is a part, and the voice says that by itself.
+    if (/^\d+(?:,\d+)?\/(?:10|20|100)$/.test(core)) return put(core.replace('/', ' sur '));
+    if (/^\d\d?:\d\d$/.test(core)) return put(core.replace(':', 'h'));
+    if (/^\d+½$/.test(core)) return put(core.replace('½', ' et demi'));
+    if (/^\d+[-–]\d+$/.test(core) && /^p(?:p?\.|ages?)$/i.test(before))
+      return put(core.replace(/[-–]/, ' à '));
     if (/^#\d/.test(core)) return put(`numéro ${core.slice(1)}`);
     if (/^§\d/.test(core)) return put(`paragraphe ${core.slice(1)}`);
     if (/\S@\S/.test(core)) return put(core.replace('@', ' arobase ').replace(/\.(?=\p{L})/gu, ' point '));

@@ -143,6 +143,7 @@ const short: Record<string, string> = {
   '+': 'plus',
   '&': 'and',
   '±': 'plus or minus',
+  '§': 'section',
   '×': 'times',
   '÷': 'divided by',
   'he/she': 'he or she',
