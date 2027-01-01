@@ -93,6 +93,8 @@ it.each([
     'The U-17s ran 59.8s, r = .87, pp. ix–xii.',
     'The under seventeens ran 59.8 seconds, R equals 0.87, pages 9 to 12.',
   ],
+  ['Nooooo! Sooo gooood, Whaaat? S-sorry. Tsk, tsk.', 'No! So good, What? sorry. tisk, tisk.'],
+  ['Part III on D-Day, with AAA batteries', 'Part 3 on D-Day, with AAA batteries'],
   ['Version 2.5 of A.I. and “B.”', 'Version 2.5 of A I and “B.”'],
 ])('says "%s"', (written, spoken) => {
   expect(speechOf(wordsOf(written)).text).toBe(spoken);

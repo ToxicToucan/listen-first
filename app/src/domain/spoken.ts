@@ -143,6 +143,7 @@ const short: Record<string, string> = {
   '°c': 'degrees Celsius',
   '°f': 'degrees Fahrenheit',
   phd: 'P H D',
+  tsk: 'tisk',
   'ph.d.': 'P H D',
   '24/7': '24 7',
   '=': 'equals',
@@ -448,7 +449,7 @@ export function sayWords(words: string[]): string[] {
     if (Object.hasOwn(beforeName, dotted) && /^\p{Lu}/u.test(words[at + 1] ?? ''))
       return void put(beforeName[dotted], after);
     if (Object.hasOwn(short, low)) return void put(short[low], after);
-    if (/^(?:°[CF]|PhD)$/.test(core)) return void put(short[core.toLowerCase()]);
+    if (Object.hasOwn(short, core.toLowerCase())) return void put(short[core.toLowerCase()]);
     // The pages before the first one have small numbers, as in "pp. ix–xii".
     if (/^[ivxl]+(?:[-–][ivxl]+)?$/.test(core) && /^(?:pp?\.|pages?)$/i.test(words[at - 1] ?? '')) {
       const pages = core.split(/[-–]/).map((one) => romanNumber(one.toUpperCase(), true));
