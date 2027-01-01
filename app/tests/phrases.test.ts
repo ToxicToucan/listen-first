@@ -185,6 +185,12 @@ test('both languages fit on the screen, or share it', () => {
   const [long, short] = fitBoth([words(60), words(2)], room).heights;
   expect(short).toBe(rows(words(2), 15));
   expect(long).toBe(340 - short);
+
+  // Larger by hand: what fitted scrolls now, and both still share the room.
+  const larger = fitBoth([words(14), words(14)], { ...room, steps: 2 });
+  expect(larger.size).toBe(middle.size + 4);
+  expect(larger.heights).toEqual([170, 170]);
+  expect(fitBoth([words(2), words(2)], { ...room, steps: -1 }).size).toBe(19);
 });
 
 test('rows are broken between words', () => {

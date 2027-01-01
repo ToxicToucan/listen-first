@@ -5,10 +5,10 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { type ScrollViewInstance, StyleSheet, View } from 'react-native';
 
-import type { Meaning, Translation } from '@/domain/translation';
+import { fitSteps, type Meaning, type Translation } from '@/domain/translation';
 import type { Language } from '@/domain/language';
 import { linesIn } from '@/domain/text';
-import { narrator, translateDone, translateShows } from '@/state/desk';
+import { changeBothSteps, narrator, translateDone, translateShows } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
 import { readStudy } from '@/state/study';
 import { Field } from '@/ui/field';
@@ -91,6 +91,7 @@ export default function Translate() {
             onPress={() => setLine(line + 1)}
             style={styles.grow}
           />
+          {found && <SizeKeys />}
         </View>
       ) : (
         <View style={styles.write}>
@@ -101,7 +102,8 @@ export default function Translate() {
             multiline
           />
           <View style={styles.keys}>
-            <Key label="Paste" icon="paste" onPress={() => void paste()} />
+            {/* The keys for the size need its room. */}
+            <Key label={found ? undefined : 'Paste'} says="Paste" icon="paste" onPress={() => void paste()} />
             <Key
               label="Translate"
               isMain
@@ -109,6 +111,7 @@ export default function Translate() {
               onPress={() => setTyped(written)}
               style={styles.grow}
             />
+            {found && <SizeKeys />}
           </View>
         </View>
       )}
@@ -163,6 +166,27 @@ function Download({ isLoading }: { isLoading: boolean }) {
         />
       </View>
     </Box>
+  );
+}
+
+/** The same keys as on the page that reads. What fits is the middle. */
+function SizeKeys() {
+  const { bothSteps } = useDesk();
+  return (
+    <>
+      <Key
+        label="A−"
+        says="Smaller"
+        isDisabled={bothSteps <= fitSteps.least}
+        onPress={() => changeBothSteps(-1)}
+      />
+      <Key
+        label="A+"
+        says="Larger"
+        isDisabled={bothSteps >= fitSteps.most}
+        onPress={() => changeBothSteps(1)}
+      />
+    </>
   );
 }
 

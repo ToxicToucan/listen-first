@@ -208,7 +208,7 @@ export function TranslationView({
   const { deck } = useDeck();
   const lined = found.words.filter(({ card }) => card);
   const insets = useSafeAreaInsets();
-  const { textSize } = useDesk();
+  const { textSize, bothSteps } = useDesk();
   const window = useWindowDimensions();
   const [all, setAll] = useState({ y: 0, width: 0 });
   const isBeside = all.width >= wideEnough;
@@ -219,6 +219,7 @@ export function TranslationView({
     height: room,
     largest: textSizes[textSize],
     isBeside,
+    steps: bothSteps,
   });
   // A sentence that was typed has its box above, so the page goes to the two texts.
   const isSaid = useNarrationPart(({ sample }) => sample === 'fr.0' || sample === 'en.0');

@@ -102,21 +102,37 @@ export const rowOf = (size: number): number => Math.round(size * 1.5);
  */
 export function fitBoth(
   texts: [string, string],
-  { width, height, largest, isBeside }: { width: number; height: number; largest: number; isBeside: boolean },
+  {
+    width,
+    height,
+    largest,
+    isBeside,
+    steps = 0,
+  }: {
+    width: number;
+    height: number;
+    largest: number;
+    isBeside: boolean;
+    /** So much larger or smaller than what fits, by hand. */
+    steps?: number;
+  },
 ): { size: number; heights: [number, number] } {
+  const tallAt = (size: number) =>
+    texts.map((text) => rowStarts(text, lettersIn(width, size)).length * rowOf(size));
+  const isFit = ([one, other]: number[]) => (isBeside ? Math.max(one, other) : one + other) <= height;
   const smallest = Math.min(15, largest);
-  for (let size = largest; ; size = Math.max(smallest, size - 1)) {
-    const tall = texts.map((text) => rowStarts(text, lettersIn(width, size)).length * rowOf(size));
-    const isFit = isBeside ? Math.max(...tall) <= height : tall[0] + tall[1] <= height;
-    if (isFit) return { size, heights: [tall[0], tall[1]] };
-    if (size > smallest) continue;
-    const least = 3 * rowOf(size);
-    if (isBeside) return { size, heights: [Math.max(least, height), Math.max(least, height)] };
-    const half = Math.max(least, height / 2);
-    const share = (own: number, other: number) => Math.min(own, Math.max(half, height - other));
-    return { size, heights: [share(tall[0], tall[1]), share(tall[1], tall[0])] };
-  }
+  let size = largest;
+  while (size > smallest && !isFit(tallAt(size))) size = Math.max(smallest, size - 1);
+  size += steps * 2;
+
+  const [one, other] = tallAt(size);
+  const least = 3 * rowOf(size);
+  const half = Math.max(least, isBeside ? height : height / 2);
+  const share = (own: number, next: number) => Math.min(own, isBeside ? half : Math.max(half, height - next));
+  return { size, heights: [share(one, other), share(other, one)] };
 }
+/** How far the letters go by hand. With the sizes there are, that is from 9 to 39. */
+export const fitSteps = { least: -3, most: 5 };
 
 export function translationOf(
   text: string,

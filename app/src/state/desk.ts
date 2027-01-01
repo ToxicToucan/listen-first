@@ -42,6 +42,7 @@ import {
   type Reading,
 } from '@/domain/pages';
 import { NotAVoice, readOwnVoice, type OwnVoice } from '@/domain/own-voice';
+import { fitSteps } from '@/domain/translation';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
 import { dropFetched, fetchFile } from '@/files/fetched';
@@ -109,6 +110,8 @@ export type Desk = {
   /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
   favorites: string[];
   textSize: number;
+  /** How much larger or smaller than what fits both languages are on Translate. */
+  bothSteps: number;
   /** Seconds of the two arrows. */
   skip: number;
   /** The screen stays on while something is read. */
@@ -142,6 +145,7 @@ let desk: Desk = {
   ownVoices: [],
   favorites: firstFavorites,
   textSize: 1,
+  bothSteps: 0,
   skip: skipLengths[0],
   isAwake: false,
   before: null,
@@ -212,6 +216,7 @@ async function begin() {
     french: speakerOf(saved.french ?? '') ? saved.french : firstFrench.id,
     ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
+    bothSteps: Number(saved.bothSteps ?? 0),
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -509,6 +514,11 @@ export function setTheme(theme: string) {
 export function setTextSize(textSize: number) {
   set({ textSize });
   void library.setSetting('textSize', String(textSize));
+}
+export function changeBothSteps(by: number) {
+  const bothSteps = Math.min(fitSteps.most, Math.max(fitSteps.least, desk.bothSteps + by));
+  set({ bothSteps });
+  void library.setSetting('bothSteps', String(bothSteps));
 }
 
 // ---- Where the voice is, kept for the next time
