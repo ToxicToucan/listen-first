@@ -556,6 +556,18 @@ export function sayWords(words: string[]): string[] {
     if (low === 'fl.' && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? '')) return void put('floor', after);
     if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
       return void put('century', after || (isLast ? '.' : ''));
+    if (/^(?:Mon|Tues?|Wed|Thurs?|Fri|Sat|Sun)\.$/.test(dotted)) {
+      const isDay =
+        tail.includes(',') ||
+        startsWithNumber(at + 1) ||
+        /^(?:at|morning|night|evening|afternoon)\b/.test(words[at + 1] ?? '') ||
+        /^(?:on|every|next|last|this)$/i.test(words[at - 1] ?? '');
+      if (isDay) return void put(days[dotted.slice(0, 3)], after);
+    }
+    // "The US forces" sounded like "used". In a line of capitals it can be "us".
+    if (core === 'US' && /\p{Ll}/u.test(words[at - 1] ?? words[at + 1] ?? '')) return void put('U S');
+    if (/^yrs?\.?$/.test(low) && /^\d+$/.test(words[at - 1] ?? ''))
+      return void put(words[at - 1] === '1' ? 'year' : 'years', after);
     if (Object.hasOwn(shortMonths, dotted) && startsWithNumber(at + 1))
       return void put(shortMonths[dotted], after);
     if (low === 'etc.') return void put('et cetera', after || (isLast ? '.' : ''));

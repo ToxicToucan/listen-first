@@ -95,6 +95,11 @@ it.each([
   ],
   ['Nooooo! Sooo gooood, Whaaat? S-sorry. Tsk, tsk.', 'No! So good, What? sorry. tisk, tisk.'],
   ['A litttle XVIIIth (III) FFFA in T-town NOOO', 'A little XVIIIth (3, FFFA in T-town NO'],
+  [
+    'On Tues. and Sat., 5 yrs. ago, he w[oul]d say [T]his. He sat.',
+    'On Tuesday and Saturday, 5 years ago, he would say This. He sat.',
+  ],
+  ['The US forces, 1842--1909, US AND THEM', 'The U S forces, 1842 to 1909, US AND THEM'],
   ['Part III on D-Day, with AAA batteries', 'Part 3 on D-Day, with AAA batteries'],
   [
     'x² + y² = √2, 5! = 120, 1 ≠ ∞, 6.02e23',

@@ -237,8 +237,11 @@ function spoken(word: string, language: Language): string {
     return language === 'fr' ? 'un long code' : 'a long code';
   const said = word
     .replace(unseen, '')
-    .replace(/(?<=^|\d)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
+    .replace(/(?<=^|\d|\/)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
     .replace(/^(\(?\p{L})([²³])(?!\p{L})/u, (_, letter, power) => `${letter}^${power === '²' ? 2 : 3}`)
+    // "w[oul]d" and "[T]he" in a quote.
+    .replace(/(?<=\p{L})\[(\p{L}{1,4})\]|\[(\p{L})\](?=\p{L}{2})/gu, '$1$2')
+    .replace(/(?<=\d)--(?=\d)/g, '–')
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')

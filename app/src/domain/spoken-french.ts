@@ -68,6 +68,14 @@ const units: Record<string, string> = {
   'm^2': 'mètres carrés',
   'km^2': 'kilomètres carrés',
   'cm^2': 'centimètres carrés',
+  km2: 'kilomètres carrés',
+  m2: 'mètres carrés',
+  m3: 'mètres cubes',
+  'm3/s': 'mètres cubes par seconde',
+  'm^3/s': 'mètres cubes par seconde',
+  'hab./km^2': 'habitants par kilomètre carré',
+  'hab./km2': 'habitants par kilomètre carré',
+  'mm/an': 'millimètres par an',
   'm^3': 'mètres cubes',
   'cm^3': 'centimètres cubes',
 };
@@ -172,6 +180,15 @@ export function sayFrench(words: string[]): string[] {
       );
     const height = /^(\d)m(\d\d)$/.exec(core);
     if (height) return put(`${height[1] === '1' ? 'un' : height[1]} mètre ${height[2]}`);
+    const area = /^(\p{L}+)\/([ck]?m)\^([23])$/u.exec(core);
+    if (area) {
+      const meter = { m: 'mètre', cm: 'centimètre', km: 'kilomètre' }[area[2]];
+      return put(
+        `${area[1] === 'g' ? 'grammes' : area[1] === 'kg' ? 'kilos' : area[1]} par ${meter} ${area[3] === '2' ? 'carré' : 'cube'}`,
+      );
+    }
+    if (/^(?:et\/ou|ou\/et)$/i.test(core)) return put('et ou');
+    if (/^[−–]\d/.test(core)) return put(`moins ${core.slice(1)}`);
     if (/^~\d/.test(core)) return put(`environ ${core.slice(1)}`);
     if (core === '24h/24') return put('24 heures sur 24');
     if (core === '7j/7') return put('7 jours sur 7');

@@ -57,6 +57,11 @@ it.each([
   ['Il mesure 1m80 et court 12 s.', 'Il mesure un mètre 80 et court 12 secondes.'],
   ['Ctrl+C dans notes.txt pour 12 €/mois', 'contrôle C dans notes point txt pour 12 euros par mois.'],
   ['Au XVIIIe siècle, le IIIe, Louis XIII. Nooon !', 'Au 18e siècle, le 3e, Louis 13. Non!'],
+  [
+    'À −38,9 °C, 50 m3/s et 12 hab./km² et/ou 3 km2',
+    'À moins 38,9 °C, 50 mètres cubes par seconde et 12 habitants par kilomètre carré et ou 3 kilomètres carrés.',
+  ],
+  ['246 habitants/km² là', '246 habitants par kilomètre carré là'],
   ['Ex. : St-Malo, le 2nd tour, max. 30', 'exemple: Saint Malo, le second tour, maximum 30'],
   ['Les 3/4 dans C:\\Mes\\Jeux', 'Les trois quarts dans C, Mes, Jeux'],
 ])('says "%s"', (written, said) => {
