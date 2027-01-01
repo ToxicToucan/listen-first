@@ -47,6 +47,15 @@ it.each([
   ],
   ['The ex\u00adample of π, λόγος and 東京 is ±0.2.', 'The example of pi, logos and is plus or minus 0.2.'],
   ['Rhine–Danube and 5/6 in WWII', 'Rhine–Danube and 5/6 in World War 2'],
+  ['10^6 and x^2, ~20 or 10+ of them', '10 to the 6 and X squared, about 20 or 10 plus of them'],
+  [
+    '60 m² or 5m³, 100W, 50°N, ext. 7',
+    '60 square meters or 5 cubic meters, 100 watts, 50 degrees north, extension 7',
+  ],
+  [
+    '2 1/2 miles, 1½ cups, a.k.a. lunch, Python3.11',
+    '2 and a half miles, 1 and a half cups, also known as lunch, Python 3.11',
+  ],
   ['It costs $3.50 now.', 'It costs 3 dollars and 50 cents now.'],
   ['Only $0.99, or £1.01!', 'Only 99 cents, or 1 pound and 1 penny!'],
   ['They raised $3.5 million.', 'They raised 3.5 million dollars.'],

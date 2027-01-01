@@ -82,10 +82,10 @@ const plain = (text: string) =>
 
 /** A dot after one of these doesn't end a sentence. */
 const short =
-  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op|U\.S|U\.K)\.["”’)]*$/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -191,11 +191,15 @@ function spoken(word: string, language: Language): string {
     return language === 'fr' ? 'un long code' : 'a long code';
   const said = word
     .replace(unseen, '')
+    .replace(/(?<=^|\d)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
     .replace(/#(?!\d)/g, '')
-    .replace(/[*_`|<>~^•‣◦▪●■□→←↑↓✓✔]+/g, '')
+    .replace(/\^(?!-?\d)|~(?!\d)/g, '')
+    // A footnote, as in "word^12".
+    .replace(/(?<=\p{L}{3}[.,;:]?)\^\d+/gu, '')
+    .replace(/[*_`|<>•‣◦▪●■□→←↑↓✓✔]+/g, '')
     .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
   if (/^[-–—]+$/.test(said)) return '—';
   return /[\p{L}\p{N}]/u.test(said) ? said : '';

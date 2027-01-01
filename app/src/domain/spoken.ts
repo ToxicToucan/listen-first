@@ -68,12 +68,29 @@ const units: Record<string, [string, string]> = {
   mins: ['minute', 'minutes'],
   hr: ['hour', 'hours'],
   hrs: ['hour', 'hours'],
+  W: ['watt', 'watts'],
+  V: ['volt', 'volts'],
+  mAh: ['milliamp hour', 'milliamp hours'],
+  dB: ['decibel', 'decibels'],
+  'mm^2': ['square millimeter', 'square millimeters'],
+  'cm^2': ['square centimeter', 'square centimeters'],
+  'm^2': ['square meter', 'square meters'],
+  'km^2': ['square kilometer', 'square kilometers'],
+  'ft^2': ['square foot', 'square feet'],
+  'mi^2': ['square mile', 'square miles'],
+  'cm^3': ['cubic centimeter', 'cubic centimeters'],
+  'm^3': ['cubic meter', 'cubic meters'],
+  '°N': ['degree north', 'degrees north'],
+  '°S': ['degree south', 'degrees south'],
+  '°E': ['degree east', 'degrees east'],
+  '°W': ['degree west', 'degrees west'],
   '°': ['degree', 'degrees'],
   '°C': ['degree Celsius', 'degrees Celsius'],
   '°F': ['degree Fahrenheit', 'degrees Fahrenheit'],
 };
 const unitNames = Object.keys(units)
   .sort((a, b) => b.length - a.length)
+  .map((name) => name.replace('^', '\\^'))
   .join('|');
 
 /** With their dot, and only before a number, because "Mar." and "Dec." could be names. */
@@ -115,6 +132,8 @@ const short: Record<string, string> = {
   ww1: 'World War 1',
   ww2: 'World War 2',
   macos: 'Mac O S',
+  aka: 'also known as',
+  'a.k.a.': 'also known as',
   'w/': 'with',
   'w/o': 'without',
   'and/or': 'and or',
@@ -182,6 +201,7 @@ const beforeNumber: Record<string, string> = {
   'ch.': 'chapter',
   'sec.': 'section',
   'eq.': 'equation',
+  'ext.': 'extension',
   'op.': 'opus',
   'c.': 'around',
   'ca.': 'around',
@@ -262,6 +282,9 @@ function spanWords(core: string): string | null {
   return `${whole(from)} to ${whole(to)}`;
 }
 
+/** "One half" after a whole number, as in "2 and a half". */
+const partly = (fraction: string) => fraction.replace(/^one /, 'a ');
+
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
   let found: RegExpExecArray | null;
@@ -273,6 +296,13 @@ function coreWords(core: string): string | null {
   if ((found = /^(\d)['’′](\d{1,2})$/.exec(core))) return `${found[1]} foot ${found[2]}`;
   if ((found = /^(\p{L}{1,2}|\d.*)?([♭♯])(\p{L}*)$/u.exec(core)))
     return `${found[1] ?? ''} ${found[2] === '♭' ? 'flat' : 'sharp'} ${found[3]}`.trim();
+  if (/^[~≈]\d/.test(core)) return `about ${coreWords(core.slice(1)) ?? core.slice(1)}`;
+  if ((found = /^(\d[\d,.]*)\+$/.exec(core))) return `${found[1]} plus`;
+  if ((found = /^(\d+)([½⅓⅔¼¾⅛⅜⅝⅞])$/.exec(core))) return `${found[1]} and ${partly(fractions[found[2]])}`;
+  if ((found = /^(\p{L}|[\d.]+)\^(-?\d+)$/u.exec(core)) && !measure.test(core)) {
+    const power = { 2: 'squared', 3: 'cubed' }[found[2]] ?? `to the ${found[2].replace('-', 'minus ')}`;
+    return `${found[1].length === 1 ? found[1].toUpperCase() : found[1]} ${power}`;
+  }
   if (/^±\d/.test(core)) return `plus or minus ${coreWords(core.slice(1)) ?? core.slice(1)}`;
   // The voices would run "me@" together, and say "CPUs" as one word.
   if (/\S@\S/.test(core)) {
@@ -305,7 +335,10 @@ function coreWords(core: string): string | null {
   if ((found = /^(\d+(?:\.\d+)?)[x×]$/.exec(core)))
     return `${found[1]} ${isOne(found[1]) ? 'time' : 'times'}`;
   // "A380", "F-16" and "abc123", but not "H2O".
-  if ((found = /^(\p{Lu}(?=-?\d\d)|\p{L}{2,})-?(\d{1,4})$/u.exec(core)) && !/^\p{L}{2,}-/u.test(core))
+  if (
+    (found = /^(\p{Lu}(?=-?\d\d)|\p{L}{2,})-?(\d{1,4}(?:\.\d+)*)$/u.exec(core)) &&
+    !/^\p{L}{2,}-/u.test(core)
+  )
     return `${found[1]} ${found[2]}`;
   if ((found = measure.exec(core))) return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
   if ((found = /^(\d+(?:\.\d+)?)([KkMB])$/.exec(core)) && !/^[248]K$/.test(core))
@@ -417,6 +450,8 @@ export function sayWords(words: string[]): string[] {
     if (count !== null) return void put(count + (/['’]s$/.test(core) ? "'s" : ''));
     // A minus is only one before a number that has a unit, or after a word. "5 -3" could be a range.
     const below = /^[-−–](\d.*)$/.exec(core);
+    if (Object.hasOwn(fractions, core) && /^\d+$/.test(words[at - 1] ?? ''))
+      return void put(`and ${partly(fractions[core])}`);
     let own = below ? `minus ${coreWords(below[1]) ?? below[1]}` : coreWords(core);
     if (own !== null) {
       // "A $5 bill" is one of 5 dollar.
