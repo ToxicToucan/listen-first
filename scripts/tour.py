@@ -86,7 +86,9 @@ def tap(label, seconds=15):
 
 def write(text, isGoing=False):
     """Types where the keyboard is, and taps its Go key when asked."""
-    ui("text", text)
+    for at in range(0, len(text), 4):  # Faster than any thumb can, letters get lost on a slow Mac.
+        ui("text", text[at : at + 4])
+        time.sleep(0.5)
     if isGoing:
         ui("key", "40")
     time.sleep(1)
@@ -144,6 +146,8 @@ def check(name):
             return
         began = time.time()
         try:
+            if find("Close the browser"):
+                tap("Close the browser")
             for _ in range(3):  # Each starts on Home, so one that fails doesn't stop the next.
                 if name.startswith("Goes back") or not find("Back"):
                     break
@@ -531,16 +535,14 @@ def _():
     deck = Path("/tmp/Sample deck.apkg")
     make_deck(deck)
     share(deck, "Sample deck.apkg")
-    expect("Words of Sample deck", 30)
-    tap("Settings")
-    scroll_to("Extras:")
-    tap("Extras:")
-    scroll_to("My words")
-    tap("My words")
-    scroll_to("2 words.")
-    shot("deck")
-    tap("Back")
-    tap("Back")
+    # What it says about the deck is gone sooner than a slow Mac can look, so this looks at the deck itself.
+    tap("My words", 60)
+    try:
+        expect("Sample deck", 30)
+        expect("2 words")
+    finally:
+        print("deck:", [label[:160] for label, _ in elements()], flush=True)
+        shot("deck")
     tap("Back")
 
 
