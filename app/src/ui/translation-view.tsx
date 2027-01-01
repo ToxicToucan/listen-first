@@ -224,7 +224,7 @@ export function TranslationView({
   const insets = useSafeAreaInsets();
   const { textSize, bothSteps } = useDesk();
   const window = useWindowDimensions();
-  const [all, setAll] = useState({ y: 0, width: 0 });
+  const [all, setAll] = useState({ y: 0, width: 0, height: 0 });
   const isBeside = all.width >= wideEnough;
   const width = (isBeside ? (all.width - gap.lg) / 2 : all.width) - edgesOfBox;
   const room = window.height - insets.top - insets.bottom - aroundTexts[isBeside ? 'beside' : 'under'];
@@ -235,16 +235,20 @@ export function TranslationView({
     isBeside,
     steps: bothSteps,
   });
-  // A sentence that was typed has its box above, so the page goes to the two texts.
+  // The keys above stay in view when everything fits. A typed sentence has its box above, so there the page goes down.
+  const isInView = all.y + all.height < window.height - insets.bottom;
+  const top = isInView ? 0 : Math.max(0, all.y - gap.lg - insets.top);
   const isSaid = useNarrationPart(({ sample }) => sample === 'fr.0' || sample === 'en.0');
   useEffect(() => {
-    if (isSaid) page.current?.scrollTo({ y: Math.max(0, all.y - gap.lg - insets.top), animated: true });
-  }, [isSaid, page, all.y, insets.top]);
+    if (isSaid) page.current?.scrollTo({ y: top, animated: true });
+  }, [isSaid, page, top]);
   return (
     <>
       <View
         style={[styles.both, isBeside && styles.beside]}
-        onLayout={({ nativeEvent: { layout } }) => setAll({ y: layout.y, width: layout.width })}>
+        onLayout={({ nativeEvent: { layout } }) =>
+          setAll({ y: layout.y, width: layout.width, height: layout.height })
+        }>
         <View style={isBeside && styles.grow}>
           <Side
             found={found}

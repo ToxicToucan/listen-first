@@ -343,7 +343,9 @@ def _():
     tap("Find, marks and contents")
     tap("Words in this text")
     time.sleep(3)
-    write("chapter 27")
+    write("c")  # The keyboard changes from capitals to small letters after it, and isn't listening meanwhile.
+    time.sleep(3)
+    write("hapter 27")
     tap("Read from: ")
     time.sleep(2)
     shot("far")
@@ -542,6 +544,8 @@ def _():
         stop()
     tap("The next sentence")
     expect("Hear the English")
+    ui("swipe", 200, 300, 200, 600, "--duration", "0.3")  # A long sentence may have moved the page.
+    time.sleep(1)
     tap("Back")
     expect("Pause")
     tap("Pause")
@@ -563,8 +567,10 @@ def _():
         stop()
     tap("Larger")
     time.sleep(1)
-    # French stands above English, and this word is in the last line, where the voice is.
-    frame = next(f for label, f in elements() if label == "rentre")
+    # Any French word that is in view: what was scrolled away is in the list too.
+    top, end = (expect(f"Hear the {language} from here")["y"] for language in ("French", "English"))
+    words = [f for label, f in elements() if re.fullmatch(r"[\w']{3,}", label) and top + 60 < f["y"] < end - 50]
+    frame = words[len(words) // 2]
     ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
     expect("Read from this sentence")
     shot("whole-meanings")
