@@ -71,6 +71,63 @@ const find = (node: Document | Element, name: string) => {
 const wordsIn = (tag: Element): string =>
   tidy(tag.children.map((one) => (isText(one) ? one.data : isTag(one) ? wordsIn(one) : '')).join(''));
 
+/** How many letters its real paragraphs have. */
+function lettersIn(tag: Element): number {
+  if (isSkipped(tag)) return 0;
+  if (tag.name === 'p') {
+    const { length } = wordsIn(tag);
+    return length < shortest ? 0 : length;
+  }
+  return tag.children.reduce((all, one) => all + (isTag(one) ? lettersIn(one) : 0), 0);
+}
+/** A paragraph with fewer letters is more likely a button or a caption. */
+const shortest = 40;
+
+/**
+ * Some pages have each chapter in a part of its own, and the longest would be all that is read. So it goes out
+ * to what holds the parts beside it, when they are of the same kind and have a good share of the text.
+ */
+function wholeOf(part: Element): Element {
+  let best = part;
+  let at = part;
+  for (let steps = 0; steps < 4; steps++) {
+    const { parent } = at;
+    if (!parent || !isTag(parent) || ['article', 'main', 'body'].includes(at.name)) break;
+    const beside = parent.children.filter(
+      (one): one is Element =>
+        isTag(one) &&
+        one !== at &&
+        one.name === at.name &&
+        (one.name === 'section' || (!!one.attribs.class && one.attribs.class === at.attribs.class)),
+    );
+    const more = beside.reduce((all, one) => all + lettersIn(one), 0);
+    at = parent;
+    if (more < lettersIn(best) * 0.3 || more === 0) continue;
+    best = parent;
+    steps = -1;
+  }
+  return best;
+}
+
+const lists =
+  /^(references|notes|footnotes|citations|sources|bibliography|works cited|external links|see also|further reading|notes and references|références|notes et références|liens externes|voir aussi|articles connexes|bibliographie)$/i;
+/** Without the lists of sources and links at the end of an encyclopedia, which nobody wants to hear. */
+function withoutLists(paragraphs: Paragraph[]): Paragraph[] {
+  let end = paragraphs.length;
+  let from = end;
+  for (;;) {
+    const head = paragraphs.slice(0, from).findLastIndex(({ isHead }) => isHead);
+    const isList = paragraphs.slice(head + 1, from).every(({ text }) => text.startsWith('• '));
+    // A page that is nothing else keeps them.
+    if (head < 2) break;
+    if (lists.test(paragraphs[head].text)) end = head;
+    // "Books" and "Papers" can stand under "Further reading".
+    else if (!isList) break;
+    from = head;
+  }
+  return paragraphs.slice(0, end);
+}
+
 /** The article of a web page: the part that holds most of its paragraphs. */
 export function articleIn(html: string): { title: string; paragraphs: Paragraph[] } {
   const page = parseDocument(html);
@@ -78,7 +135,7 @@ export function articleIn(html: string): { title: string; paragraphs: Paragraph[
   for (const tag of tagsIn(page)) {
     if (tag.name !== 'p') continue;
     const { length } = wordsIn(tag);
-    if (length < 40) continue;
+    if (length < shortest) continue;
     let parent = tag.parent;
     // The part right around a paragraph gets all of it, and those further out less and less.
     for (let share = 1; parent && isTag(parent) && share > 0.1; share *= 0.6) {
@@ -88,14 +145,17 @@ export function articleIn(html: string): { title: string; paragraphs: Paragraph[
     }
   }
   const best = [...scores].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const paragraphs = paragraphsIn(best ?? find(page, 'body') ?? page);
+  const paragraphs = withoutLists(paragraphsIn(best ? wholeOf(best) : (find(page, 'body') ?? page)));
   let title = '';
   for (const tag of tagsIn(page)) {
     if (tag.name === 'meta' && tag.attribs.property === 'og:title') title ||= tidy(tag.attribs.content ?? '');
   }
   const heading = find(page, 'h1');
   const named = find(page, 'title');
-  title ||= (heading && wordsIn(heading)) || (named ? wordsIn(named) : '');
+  const head = heading ? wordsIn(heading) : '';
+  title ||= head || (named ? wordsIn(named) : '');
+  // "Lighthouse - Wikipedia" is "Lighthouse".
+  if (head && title.startsWith(head) && /^\s*[-–—|·]/.test(title.slice(head.length))) title = head;
   // The title is heard first, once.
   if (title && !paragraphs.slice(0, 2).some(({ text }) => text === title))
     paragraphs.unshift({ text: title, isHead: true });

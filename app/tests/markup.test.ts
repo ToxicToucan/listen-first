@@ -44,3 +44,32 @@ test('reads the chapters of a book in order', () => {
   expect(title).toBe('Lamps');
   expect(chapters.map(([head]) => head.text)).toEqual(['One', 'Two']);
 });
+
+test('an article in parts is read as a whole, without its lists of sources', () => {
+  const part = (name: string, text: string) =>
+    `<h2>${name}</h2><section class="part-${name}">${text}</section>`;
+  const html = `<html><head><title>Lamp - Encyclopedia</title></head><body><h1>Lamp</h1><div id="text">
+  <section><p>${long}</p></section>${part('History', `<p>${long}</p><p>${long}</p><p>${long}</p>`)}${part('Use', `<p>${long}</p>`)}
+  ${part('See also', '<ul><li>Candle</li></ul>')}<h3>Papers</h3><ul><li>On oil</li></ul>${part('References', '<ul><li>A book about lamps</li></ul>')}</div></body></html>`;
+  const { title, paragraphs } = articleIn(html);
+  expect(title).toBe('Lamp');
+  expect(paragraphs.map(({ text }) => text)).toEqual([
+    'Lamp',
+    long,
+    'History',
+    long,
+    long,
+    long,
+    'Use',
+    long,
+  ]);
+});
+
+test('columns with the same name belong together, and a list of other stories does not', () => {
+  const column = `<div class="column"><div>${`<p>${long}</p>`.repeat(3)}</div></div>`;
+  const html = `<html><body><h1>Lamp</h1><div id="story">${column.repeat(2)}</div><div class="more"><p>${long}</p></div></body></html>`;
+  expect(articleIn(html).paragraphs.map(({ text }) => text)).toEqual([
+    'Lamp',
+    ...Array<string>(6).fill(long),
+  ]);
+});
