@@ -508,7 +508,12 @@ def _():
     tap("Settings")
     scroll_to("Extras:")
     tap("Extras:")
-    for name in ("French", "Say it like this", "Send to other apps"):
+    time.sleep(3)  # A key that still slides in is missed.
+    tap("French on")
+    if not find("My words"):
+        tap("French on")
+    expect("My words")
+    for name in ("Say it like this", "Send to other apps"):
         scroll_to(f"{name} on")
         tap(f"{name} on")
     shot("extras")
