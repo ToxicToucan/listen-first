@@ -186,7 +186,7 @@ export function sayFrench(words: string[]): string[] {
     if (/\S@\S/.test(core)) return put(core.replace('@', ' arobase ').replace(/\.(?=\p{L})/gu, ' point '));
 
     // A file or a site, as in "notes.txt".
-    if (/^[\p{L}\d_-]{2,}(?:\.[\p{L}\d_-]{2,})+$/u.test(core) && /\p{L}/u.test(core))
+    if (/^[\p{L}\d][\p{L}\d_-]+(?:\.[\p{Ll}\d][\p{Ll}\d_-]+)+$/u.test(core) && /\p{L}/u.test(core))
       return put(core.replace(/\.html?$/i, '.H T M L').replaceAll('.', ' point '));
 
     const count = /^([IVXLC]+)(er|re|e)?(\.?)$/.exec(core);

@@ -94,6 +94,7 @@ it.each([
     'The under seventeens ran 59.8 seconds, R equals 0.87, pages 9 to 12.',
   ],
   ['Nooooo! Sooo gooood, Whaaat? S-sorry. Tsk, tsk.', 'No! So good, What? sorry. tisk, tisk.'],
+  ['A litttle XVIIIth (III) FFFA in T-town NOOO', 'A little XVIIIth (3, FFFA in T-town NO'],
   ['Part III on D-Day, with AAA batteries', 'Part 3 on D-Day, with AAA batteries'],
   [
     'x² + y² = √2, 5! = 120, 1 ≠ ∞, 6.02e23',

@@ -209,14 +209,20 @@ const doubled =
 /** How people shout and stammer, as in a comic: "Nooooo" is a long "no", and the voices made a "new" of it. */
 function calmed(word: string, language: Language): string {
   // "N-no" sounded like "in no". "D-Day" and a "t-test" are names.
-  const whole = word.replace(/^(["“«'(]*)(\p{L})-(?=\2)(?!day|test|tauri)(?:\2-)*/iu, '$1');
-  // "III" is a number, and "AAA" a battery.
+  const whole = word.replace(/^(["“«'(]*)(\p{L})-(?=\2)(?!day|test|tauri|town|tops?\b)(?:\2-)*/iu, '$1');
   if (!/(\p{L})\1\1/iu.test(whole)) return whole;
-  if (/^(?:[IVXLCM]+(?:['’]s)?|(\p{Lu})\1{2,3})\P{L}*$/u.test(whole) || /^(?:www|IEEE)/i.test(whole))
+  // "XVIIIe" and "(III)" are numbers, "AAA" is a battery and "FFFA" stands for something.
+  if (/(?<!\p{L})[IVXLCM]*III(?![a-hj-z]{3})/u.test(whole) || /^\P{L}*(\p{Lu})\1{2,3}\P{L}*$/u.test(whole))
+    return whole;
+  if (/^\P{L}*(?:www|IEEE|xxx)/iu.test(whole) || /^\P{L}*(?=\p{Lu}{3,5}\P{L}*$)[^AEIOUHMRSZ]{3}/u.test(whole))
     return whole;
   if (/^s{2,}h+/i.test(whole)) return whole.replace(/^s+h+/i, 'Shh');
   const twice = whole.replace(/(\p{L})\1{2,}/giu, '$1$1');
-  return language === 'en' && doubled.test(twice) ? twice : whole.replace(/(\p{L})\1{2,}/giu, '$1');
+  if (language === 'en' && doubled.test(twice)) return twice;
+  // "Litttle" is more often a slip than a shout.
+  return whole
+    .replace(/(?<=\p{L})([b-df-hj-np-tv-z])\1{2,}(?=\p{L})/giu, '$1$1')
+    .replace(/(\p{L})\1{2,}/giu, '$1');
 }
 
 /** An address is read as its site, and marks that are only for the eye are left out. */
@@ -232,7 +238,7 @@ function spoken(word: string, language: Language): string {
   const said = word
     .replace(unseen, '')
     .replace(/(?<=^|\d)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
-    .replace(/^(\(?\p{L})([²³])/u, (_, letter, power) => `${letter}^${power === '²' ? 2 : 3}`)
+    .replace(/^(\(?\p{L})([²³])(?!\p{L})/u, (_, letter, power) => `${letter}^${power === '²' ? 2 : 3}`)
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')

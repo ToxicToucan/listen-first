@@ -468,6 +468,9 @@ function coreWords(core: string): string | null {
       .toUpperCase();
   if ((found = fileEnds.exec(core)) && found.index > 0)
     return `${core.slice(0, found.index).replace(/\./g, ' dot ')} dot ${[...found[1].toUpperCase()].join(' ')}`;
+  // "P.O.Box" without a space.
+  if ((found = /^((?:\p{Lu}\.){2,})(\p{Lu}\p{Ll}+)$/u.exec(core)))
+    return `${found[1].replaceAll('.', ' ')}${found[2]}`;
   // The dot in "example.com" is said.
   if (/\p{L}\.\p{L}/u.test(core)) return core.replace(/(?<=\p{L})\.(?=\p{L})/gu, ' dot ');
   return null;
@@ -505,8 +508,17 @@ export function sayWords(words: string[]): string[] {
     const after = heard(dotted === core ? tail : tail.slice(1));
     if (/^re:$/i.test(word)) return void (said[at] = 'regarding');
     // Who speaks in an interview, the points of a list, and "rock 'n' roll".
-    if (/^[QA]:$/.test(word)) return void (said[at] = word === 'Q:' ? 'Question:' : 'Answer:');
-    if (/^\(?[a-z]\)$/.test(word)) return void (said[at] = `${core.toUpperCase()},`);
+    if (/^[QA]:$/.test(word) && (at === 0 || /[.?!]$/.test(words[at - 1])))
+      return void (said[at] = word === 'Q:' ? 'Question:' : 'Answer:');
+    if (/^\(?(?:[a-z]|[ivx]{1,4})\)[,;:.]?$/.test(word)) {
+      const point = romanNumber(core.toUpperCase(), true) ?? (core.length === 1 ? core.toUpperCase() : null);
+      // "Clause (c) of the act" goes on, and a point of a list waits a moment.
+      const isNamed =
+        /^(?:clauses?|(?:sub)?paragraphs?|(?:sub)?sections?|parts?|items?|points?|rules?|articles?)$/i;
+      if (point !== null)
+        return void (said[at] =
+          `${point}${/[,;:.]$/.exec(word)?.[0] ?? (isNamed.test(words[at - 1] ?? '') ? '' : ',')}`);
+    }
     if (/^(?:['’‘]n['’]?|n['’])$/.test(word)) return void (said[at] = 'and');
     // A letter in a formula. "y" alone sounded like "eye".
     if (/^[b-hj-np-z]$/.test(core) && !tail.startsWith('.')) return void put(core.toUpperCase());
