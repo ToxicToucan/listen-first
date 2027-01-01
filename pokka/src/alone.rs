@@ -28,7 +28,9 @@ pub fn needs_company(text: &str, language: &str) -> bool {
     let is_short = words == 1 || (words <= 3 && (letters <= 8 || stops(text) > 0));
     // English says "Oh, no" and "Score: 3-0" well by itself. French goes on with words of its own.
     let is_cut = has_long_number(text) || (stops(text) > 0 && language != "fr");
-    letters > 0 && letters <= 16 && is_short && !is_cut
+    // A short French question such as "Quel est le remède ?" was mumbled by itself.
+    let is_short_french = language == "fr" && words <= 6 && letters <= 24;
+    letters > 0 && ((letters <= 16 && is_short) || is_short_french) && !is_cut
 }
 
 /// How many stops there are between the words: one in "Oh, no".
@@ -131,7 +133,8 @@ fn parts(sound: &[f32]) -> Vec<(usize, usize)> {
 
 /// Finds the word between the two silences around it. Nothing when it isn't clear which part it is, or
 /// when it is too long or too short to be this word alone.
-pub fn cut(sound: &[f32], text: &str) -> Option<Vec<f32>> {
+/// Also gives the sample it was cut at.
+pub fn cut(sound: &[f32], text: &str) -> Option<(usize, Vec<f32>)> {
     let found = parts(sound);
     let [(_, before), inside @ .., (after, _)] = &found[..] else {
         return None;
@@ -151,7 +154,7 @@ pub fn cut(sound: &[f32], text: &str) -> Option<Vec<f32>> {
             .all(|two| two[1].0 - two[0].1 < around.min(INSIDE))
     };
     (is_one && (least_steps(text)..=most_steps(text)).contains(&(to - from)))
-        .then(|| part(sound, from, to))
+        .then(|| (from.saturating_sub(ROOM) * STEP, part(sound, from, to)))
 }
 
 /// The start of a word that was said with nothing around it, for when no sentence worked. What comes after
@@ -201,6 +204,7 @@ fn most_steps(text: &str) -> usize {
         .sum();
     // With a stop inside, the word that comes after all of it must not fit in as well.
     match stops(text) {
+        0 if letters > 12 => 34 + 7 * letters,
         0 => 34 + 8 * letters.max(2),
         stops => 34 + 7 * letters + 40 * stops,
     }
@@ -219,6 +223,40 @@ fn part(sound: &[f32], from: usize, to: usize) -> Vec<f32> {
         word[length - 1 - at] *= less;
     }
     word
+}
+
+/// The times of its words as they were in the sentence around it, moved to where the sound was cut. Nothing
+/// when that doesn't fit, such as for a word that was said as another.
+pub fn moved(
+    found: &[PokkaWord],
+    sentence: &str,
+    text: &str,
+    cut_at: usize,
+    samples: usize,
+) -> Option<Vec<PokkaWord>> {
+    let bytes = sentence.find(text.trim_end())?;
+    let begins = sentence[..bytes].encode_utf16().count();
+    let ends = begins + text.trim_end().encode_utf16().count();
+    let length = samples as f64 / RATE;
+    let before = cut_at as f64 / RATE;
+    let words: Vec<PokkaWord> = found
+        .iter()
+        .filter(|word| word.from >= begins && word.from < ends)
+        .map(|word| PokkaWord {
+            start: (word.start - before).clamp(0.0, length),
+            end: (word.end - before).clamp(0.0, length),
+            from: word.from - begins,
+            to: word.to.min(ends) - begins,
+        })
+        .collect();
+    let goes_on = words.windows(2).all(|two| two[0].start < two[1].start);
+    (words.len()
+        >= text
+            .split_whitespace()
+            .filter(|one| one.contains(char::is_alphanumeric))
+            .count()
+        && goes_on)
+        .then_some(words)
 }
 
 /// The times of its words, shared out by their letters. Most often it is one.
@@ -284,7 +322,7 @@ mod tests {
             (0.2, false),
             (0.4, true),
         ]);
-        let word = cut(&sound, "que").unwrap();
+        let (_, word) = cut(&sound, "que").unwrap();
         assert!((word.len() as f64 / RATE - 0.38).abs() < 0.03);
     }
 
@@ -345,7 +383,7 @@ mod tests {
             (0.3, false),
             (0.4, true),
         ]);
-        let word = cut(&sound, "peut-être").unwrap();
+        let (_, word) = cut(&sound, "peut-être").unwrap();
         assert!((word.len() as f64 / RATE - 0.6).abs() < 0.03);
     }
 
@@ -357,7 +395,8 @@ mod tests {
                 && needs_company("Introduction", "fr")
         );
         assert!(
-            !needs_company("Je ne sais pas ce que c'est", "fr")
+            !needs_company("Je ne sais pas du tout ce que c'est", "fr")
+                && !needs_company("What is the cure?", "en")
                 && !needs_company("...", "fr")
                 && !needs_company("", "fr")
         );
@@ -372,6 +411,29 @@ mod tests {
         assert_eq!(whole_word("d’", "fr"), "de");
         assert_eq!(whole_word("Qu'", "fr"), "Que");
         assert_eq!(whole_word("rock'", "fr"), "rock'");
+    }
+
+    #[test]
+    fn keeps_the_times_from_the_sentence_around_it() {
+        let word = |start, end, from, to| PokkaWord {
+            start,
+            end,
+            from,
+            to,
+        };
+        // "Je dis : Où est-il ? Voilà."
+        let sentence = "Je dis : Où est-il ? Voilà.";
+        let known = [
+            word(0.1, 0.2, 0, 2),
+            word(0.9, 1.0, 9, 11),
+            word(1.0, 1.4, 12, 18),
+            word(1.9, 2.2, 21, 26),
+        ];
+        let found = moved(&known, sentence, "Où est-il ?", 20_400, 14_400).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!((found[1].from, found[1].to), (3, 9));
+        assert!((found[0].start - 0.05).abs() < 1e-6 && (found[1].end - 0.55).abs() < 1e-6);
+        assert!(moved(&known[..2], sentence, "Où est-il ?", 20_400, 14_400).is_none());
     }
 
     #[test]

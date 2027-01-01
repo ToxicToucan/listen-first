@@ -22,6 +22,9 @@ pub struct Pokka {
     frontend: PokkaFrontend,
 }
 
+/// The sound of a word and when each part of it is said.
+type Said = (Vec<f32>, Vec<PokkaWord>);
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct PokkaWord {
@@ -197,8 +200,8 @@ impl Pokka {
                 if !is_wanted {
                     return Ok(());
                 }
-                if let Some(word) = found {
-                    words(&alone::times(text, word.len()), 0, true);
+                if let Some((word, times)) = found {
+                    words(&times, 0, true);
                     sound(&word);
                     return Ok(());
                 }
@@ -215,7 +218,7 @@ impl Pokka {
         temperature: f32,
         attempt: usize,
         mut is_wanted: impl FnMut() -> bool,
-    ) -> Result<Option<Vec<f32>>, String> {
+    ) -> Result<Option<Said>, String> {
         let language = speaker.split('-').next().unwrap_or("en");
         let is_last = attempt + 1 == ATTEMPTS;
         let sentence = if is_last {
@@ -224,6 +227,7 @@ impl Pokka {
             alone::in_company(text, language, attempt)
         };
         let mut whole: Vec<f32> = Vec::new();
+        let mut known: Vec<PokkaWord> = Vec::new();
         self.say_line(
             speaker,
             &sentence,
@@ -233,12 +237,22 @@ impl Pokka {
                 whole.extend_from_slice(part);
                 is_wanted()
             },
-            |_, _, _| (),
+            |found, _, is_exact| {
+                if is_exact {
+                    known.extend_from_slice(found);
+                }
+            },
         )?;
         Ok(if is_last {
-            Some(alone::first_part(&whole, text))
+            let word = alone::first_part(&whole, text);
+            let times = alone::times(text, word.len());
+            Some((word, times))
         } else {
-            alone::cut(&whole, text)
+            alone::cut(&whole, text).map(|(at, word)| {
+                let times = alone::moved(&known, &sentence, text, at, word.len())
+                    .unwrap_or_else(|| alone::times(text, word.len()));
+                (word, times)
+            })
         })
     }
 

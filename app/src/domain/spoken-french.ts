@@ -3,6 +3,8 @@
  * itself, so this only has what it got wrong. Each word stays by itself, as in `spoken.ts`.
  */
 
+import { isLoud } from './capitals';
+import { isCommonFrench } from './language';
 import { romanNumber } from './roman';
 
 /** Said like this wherever they stand, with the word before them when it is part of the same thing. */
@@ -127,8 +129,29 @@ const isShort = (core: string) =>
     (list) => Object.hasOwn(list, core) || Object.hasOwn(list, core.toLowerCase()),
   ) || /^(?:ex|etc|\p{Lu})\.$/iu.test(core);
 
+const spelled =
+  /^(?:RATP|URSS|EURL|SARL|INED|ANPE|UMTS|CAF|HTML|USB|ADSL|IBAN|TGV|BTP|ISBN|IRM|HLM|BAC|CAPES|INSEE|UNESCO|OTAN|SMIC|SIDA|USA|UEFA|FIFA|NASA|ASAP)$/;
+/** A title in capitals. The short words in it, such as "DANS", were spelled out. */
+function quieter(word: string): string {
+  const core = word.replace(/[^\p{L}'’-]/gu, '');
+  if (
+    /\p{L}\.\p{L}/u.test(word) ||
+    core !== core.toUpperCase() ||
+    spelled.test(core.replace(/^.{1,2}['’]/, ''))
+  )
+    return word;
+  const small = core.toLowerCase();
+  const isWord =
+    isCommonFrench(small) ||
+    /^(?:en|par|se|si|ni|on|or|son|a|y|fin|mer|roi|vie|jeu|eau|sel)$/.test(small) ||
+    /^(?:qu|[cdjlmnst])['’]\p{L}{2,}/u.test(small) ||
+    (small.length > 3 && /[aeiouyàâéèêëîïôöùûüœ]/.test(small) && !/^[IVXLCM]+E?$/.test(core));
+  return isWord ? word.toLowerCase() : word;
+}
+
 /** What is said for each of these words. There are always as many as came in. */
-export function sayFrench(words: string[]): string[] {
+export function sayFrench(written: string[]): string[] {
+  const words = isLoud(written.join(' ')) ? written.map(quieter) : written;
   return words.map((word, at) => {
     if (!word) return word;
     // "étudiant(e)s" and "étudiant·e·s" are said as if nothing was added.

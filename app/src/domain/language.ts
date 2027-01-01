@@ -28,6 +28,9 @@ const surelyEnglish = setOf('hello thanks please yes goodbye mister');
 const cut = /^(?:l|d|j|n|qu|c|s|m|t|jusqu|lorsqu|puisqu)['’]\p{L}/u;
 const accent = /[àâçèéêëîïôùûœ]/u;
 
+/** One of the common words, in small letters. */
+export const isCommonFrench = (word: string) => french.has(word);
+
 function score(text: string) {
   let [fr, en] = [0, 0];
   for (const [word] of text.toLowerCase().matchAll(/[\p{L}'’]+/gu)) {
