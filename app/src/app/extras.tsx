@@ -20,7 +20,7 @@ const all: {
   {
     id: 'french',
     name: 'French',
-    says: 'Shows a sentence in English, with matching colors and word by word. Tap a word for its meanings. Keeps words to learn, and can repeat each French sentence. Works without internet after one download from Apple. The dictionary is from Wiktionary (CC BY-SA 4.0).',
+    says: 'Puts French and English side by side in matching colors, with a dictionary and a list of words to learn. Works without internet after one download from Apple. The dictionary is from Wiktionary (CC BY-SA 4.0).',
     open: [
       { label: 'Translate', to: '/translate' },
       { label: 'My words', to: '/words' },

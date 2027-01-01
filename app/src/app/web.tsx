@@ -18,6 +18,8 @@ import { gap, useTheme } from '@/ui/theme';
 
 /** How long a page may take to answer. */
 const longestAnswer = 6000;
+/** How long Listen waits for a page that still loads. After that it takes what is there. */
+const longestLoad = 12_000;
 /** The page that was shown last, for the next time while the app is open. */
 let last: string | null = null;
 
@@ -39,11 +41,15 @@ export default function Web() {
   /** How much of the page is there, from 0 to 1. */
   const [loaded, setLoaded] = useState(1);
   const [isAsking, setAsking] = useState(false);
+  /** Listen was tapped while the page was still loading. */
+  const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const page = useRef<WebView<object>>(null);
   const ask = useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const stopAsking = () => {
     clearTimeout(ask.current?.timer);
+    clearTimeout(wait.current ?? undefined);
+    wait.current = null;
     ask.current = null;
   };
   useEffect(() => stopAsking, []);
@@ -58,9 +64,13 @@ export default function Web() {
     setStart(next);
   };
   const listen = () => {
+    setAsking(true);
+    if (loaded === 1) askPage();
+    else wait.current = setTimeout(askPage, longestLoad);
+  };
+  const askPage = () => {
     stopAsking();
     const key = randomUUID();
-    setAsking(true);
     const timer = setTimeout(() => {
       stopAsking();
       setAsking(false);
@@ -125,7 +135,15 @@ export default function Web() {
           onMessage={hear}
           onLoadStart={() => setLoaded(0)}
           onLoadProgress={({ nativeEvent }) => setLoaded(nativeEvent.progress)}
-          onLoadEnd={() => setLoaded(1)}
+          onLoadEnd={() => {
+            setLoaded(1);
+            if (wait.current) askPage();
+          }}
+          // What went wrong is on the page then.
+          onError={() => {
+            stopAsking();
+            setAsking(false);
+          }}
           renderError={(_, __, why) => (
             <View style={[StyleSheet.absoluteFill, styles.empty, { backgroundColor: theme.background }]}>
               <Words kind="title" color={theme.onBackground}>
@@ -167,7 +185,7 @@ export default function Web() {
           onPress={() => page.current?.goBack()}
         />
         <Key
-          label={isAsking ? 'Reading the page…' : 'Listen'}
+          label={!isAsking ? 'Listen' : loaded < 1 ? 'Waiting for the page…' : 'Reading the page…'}
           says="Listen to this page"
           icon="play"
           isMain

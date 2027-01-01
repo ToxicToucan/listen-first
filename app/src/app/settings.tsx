@@ -34,13 +34,13 @@ export default function Settings() {
           <ScreenChoice color={theme.muted} />
           <Choices color={theme.muted} name="Something new while it reads">
             <Key
-              label="Starts at once"
+              label="Starts now"
               isOn={desk.pasteMode === 'new'}
               onPress={() => setPasteMode('new')}
               style={styles.key}
             />
             <Key
-              label="Waits its turn"
+              label="Waits"
               isOn={desk.pasteMode === 'next'}
               onPress={() => setPasteMode('next')}
               style={styles.key}

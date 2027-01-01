@@ -187,6 +187,8 @@ export function tell(text: string | null, undo?: () => void, label?: string) {
 }
 
 const refresh = async () => set({ recent: await library.recent() });
+/** For a page that lists what was read, when it comes into view. */
+export const readRecent = () => void refresh().catch(() => undefined);
 
 /** Changes with everything that is opened, so a slow file never lands in something else. */
 let turn = 0;
@@ -543,7 +545,12 @@ function keepPlace() {
   if (key === saved) return;
   saved = key;
   const done = status === 'finished' ? 1 : line / lines.length;
-  library.setPlace(doc.id, place, done).catch(() => undefined);
+  const isMoving = status === 'playing';
+  library
+    .setPlace(doc.id, place, done)
+    // How much is left shows on Home, and while it reads Home asks for it when it opens.
+    .then(() => (isMoving ? undefined : refresh()))
+    .catch(() => undefined);
 }
 narrator.subscribe(keepPlace);
 
