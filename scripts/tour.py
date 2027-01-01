@@ -222,9 +222,12 @@ for _ in range(4):
     time.sleep(10)
 else:
     sys.exit("The app could not be installed.")
-for _ in range(4):
+for attempt in range(4):
     if simctl("launch", bundle, timeout=120):
         break
+    if attempt == 1:  # A simulator that answers nothing twice only comes back after a new start.
+        run("xcrun", "simctl", "shutdown", udid, timeout=120)
+        run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=400)
     time.sleep(10)
 
 
