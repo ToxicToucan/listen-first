@@ -43,6 +43,9 @@ export type Choice = {
   french?: Voice | null;
 };
 
+/** See `previewFrom`. */
+type LineAt = (at: number) => Line | null | undefined;
+
 export const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export const skipLengths = [5, 10, 15, 30] as const;
 /** A skip of this many seconds or more lands at the start of a sentence. A short one is for hearing a word again. */
@@ -54,6 +57,8 @@ const ahead = 3;
 /** Lines that stay, for a jump back. About 5 MB. */
 const behind = 12;
 const looks = 40;
+/** How often the phone's voice looks for a line that isn't there yet. */
+const lookAgain = 250;
 /** The iPhone's voice says nothing when it can't start, so after this many milliseconds it counts as gone. The
  * first time after the phone started can take a while. */
 const longestQuiet = 25_000;
@@ -98,7 +103,7 @@ export class Narrator {
     sampleWord: 0,
   };
   /** What is said by itself, line by line. */
-  private samples: Take[] = [];
+  private samples = new Map<number, Take>();
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** Goes up with each start and stop, so a late answer of an old one doesn't count. */
@@ -373,50 +378,90 @@ export class Narrator {
    */
   preview(said: Line | Line[], speed = this.state.speed) {
     const lines = [said].flat();
+    if (lines[0]) return this.previewFrom(lines[0].para, 0, (at) => lines[at] ?? null, speed);
     this.pause();
     this.quiet();
     this.dropTakes();
-    if (!lines[0]) return;
-    this.set({ sample: lines[0].para, sampleLine: 0, sampleWord: 0 });
+  }
+  /**
+   * The same for lines that are made while it talks, such as a translation. `lineAt` gives nothing for one that
+   * isn't there yet, and null after the last.
+   */
+  previewFrom(name: string, first: number, lineAt: LineAt, speed = this.state.speed) {
+    this.pause();
+    this.quiet();
+    this.dropTakes();
+    this.set({ sample: name, sampleLine: first, sampleWord: 0 });
     player.setSpeed(speed);
     const mine = this.run;
     /** The line that no voice but the phone's can say. It waits for the ones before it. */
     let left = -1;
-    const say = (at: number) => {
-      const first = lines[at] && this.voiceFor(lines[at], this.choice.voices[0]);
-      if (!lines[at]) return;
-      if (!first) return void (left = at);
+    let asked = first - 1;
+    /** The last line with a sound, and the last one that is behind us. */
+    let loud = first - 1;
+    let past = first;
+    let isAll = false;
+    const say = (at: number, line: Line) => {
+      const using = this.voiceFor(line, this.choice.voices[0]);
+      if (!using) return void (left = at);
       let given = 0;
-      const take: Take = new Take(first.source, first.voice, lines[at], () => {
+      const take: Take = new Take(using.source, using.voice, line, () => {
         if (mine !== this.run || left >= 0) return take.drop();
-        for (; given < take.pieces.length; given++)
+        for (; given < take.pieces.length; given++) {
           player.add(at, take.pieces[given].sound, take.pieces[given].from);
+          loud = at;
+        }
         if (take.problem) left = at;
-        else if (take.isDone && !this.samples[at + 1]) say(at + 1);
+        else if (take.isDone && given === 0) past = Math.max(past, at);
         look();
       });
-      this.samples[at] = take;
+      this.samples.set(at, take);
+    };
+    const askMore = () => {
+      const isReady = () => asked < first || !!this.samples.get(asked)?.isDone;
+      while (!isAll && left < 0 && asked < past + ahead && isReady()) {
+        const line = lineAt(asked + 1);
+        if (line === undefined) return;
+        if (line === null) isAll = true;
+        else say(++asked, line);
+      }
     };
     const look = () => {
       const place = player.place();
-      const take = place && this.samples[place.line];
-      if (take) this.set({ sampleLine: place.line, sampleWord: take.wordAt(place.seconds) });
+      const take = place && this.samples.get(place.line);
+      if (take) {
+        past = Math.max(past, place.line);
+        this.set({ sampleLine: place.line, sampleWord: take.wordAt(place.seconds) });
+      }
+      for (const [at, old] of this.samples) {
+        if (at >= past - 1) break;
+        old.drop();
+        this.samples.delete(at);
+      }
+      askMore();
       if (place && !place.isDry) return;
-      if (left >= 0) this.previewOnPhone(lines, left, speed);
-      else if (place?.line === lines.length - 1 && take?.isDone) this.hush();
+      if (left >= 0) this.previewOnPhone(name, left, lineAt, speed);
+      else if (
+        isAll &&
+        (place?.line ?? first - 1) === loud &&
+        (asked < first || this.samples.get(asked)?.isDone)
+      )
+        this.hush();
     };
-    say(0);
     look();
     if (mine === this.run) this.timer = setInterval(look, looks);
   }
-  private previewOnPhone(lines: Line[], at: number, speed: number) {
+  private previewOnPhone(name: string, at: number, lineAt: LineAt, speed: number) {
+    const line = lineAt(at);
     this.quiet();
-    if (!lines[at]) return;
-    this.set({ sample: lines[0].para, sampleLine: at, sampleWord: 0 });
+    if (line === null) return;
+    this.set({ sample: name, sampleLine: at, sampleWord: 0 });
     const mine = this.run;
-    const { text, wordAt } = speechOf(lines[at].words, 0);
+    const go = (to: number) => mine === this.run && this.previewOnPhone(name, to, lineAt, speed);
+    if (!line) return void setTimeout(() => go(at), lookAgain);
+    const { text, wordAt } = speechOf(line.words, 0);
+    if (!text) return void setTimeout(() => go(at + 1), 0);
     this.phoneSpoke = true;
-    const next = () => mine === this.run && this.previewOnPhone(lines, at + 1, speed);
     sayOnPhone(
       text,
       this.choice.phoneVoice,
@@ -424,10 +469,10 @@ export class Narrator {
       {
         onStart: () => undefined,
         onWord: (place) => mine === this.run && this.set({ sampleWord: wordAt(place) }),
-        onDone: next,
+        onDone: () => go(at + 1),
         onError: () => mine === this.run && this.hush(),
       },
-      lines[at].language,
+      line.language,
     );
   }
   /** Ends what is said by itself. */
@@ -512,7 +557,7 @@ export class Narrator {
     if (this.phoneSpoke) void hushPhone();
     this.phoneSpoke = false;
     this.samples.forEach((take) => take.drop());
-    this.samples = [];
+    this.samples.clear();
     this.set({ sample: null });
   }
 

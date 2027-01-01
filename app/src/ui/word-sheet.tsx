@@ -23,9 +23,11 @@ type WordSheetProps = {
   word: Meaning | null;
   onClose: () => void;
   onHear: (text: string) => void;
+  /** Reads on from the sentence it is in. */
+  onRead?: () => void;
 };
 
-export function WordSheet({ found, word, onClose, onHear }: WordSheetProps) {
+export function WordSheet({ found, word, onClose, onHear, onRead }: WordSheetProps) {
   const insets = useSafeAreaInsets();
   // What it said stays readable while it slides away.
   const [last, setLast] = useState(word);
@@ -40,7 +42,7 @@ export function WordSheet({ found, word, onClose, onHear }: WordSheetProps) {
             paddingRight: insets.right,
             paddingBottom: Math.max(gap.md, insets.bottom),
           }}>
-          {last && <Entries key={last.from} found={found} word={last} onHear={onHear} />}
+          {last && <Entries key={last.from} found={found} word={last} onHear={onHear} onRead={onRead} />}
         </View>
       </Sheet>
     </>
@@ -51,10 +53,12 @@ function Entries({
   found,
   word,
   onHear,
+  onRead,
 }: {
   found: Translation;
   word: Meaning;
   onHear: (text: string) => void;
+  onRead?: () => void;
 }) {
   const theme = useTheme();
   const { words: kept } = useStudy();
@@ -88,6 +92,7 @@ function Entries({
         <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
           {word.word}
         </Words>
+        {onRead && <Key icon="play" says="Read from this sentence" onPress={onRead} />}
         <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
         <Key
           label={isThere ? 'Kept' : 'Keep'}

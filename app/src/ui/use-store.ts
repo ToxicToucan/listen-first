@@ -7,13 +7,19 @@ import type { Store } from '@/state/store';
 import { marks } from '@/state/marks';
 import { decks } from '@/state/deck';
 import { study } from '@/state/study';
-import { translating } from '@/state/translating';
+import { translating, translationIn } from '@/state/translating';
+import type { Language } from '@/domain/language';
 
 function useStore<T extends object>({ subscribe, get }: Store<T>): T {
   return useSyncExternalStore(subscribe, get, get);
 }
 export const useExtras = () => useStore(extras);
 export const useTranslating = () => useStore(translating);
+/** One translation, so a line isn't drawn again when another one arrives. */
+export const useTranslation = (text: string, language: Language) => {
+  const get = () => translationIn(translating.get(), text, language);
+  return useSyncExternalStore(translating.subscribe, get, get);
+};
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useStudy = () => useStore(study);

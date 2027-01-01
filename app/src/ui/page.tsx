@@ -19,38 +19,52 @@ type PageProps = {
   scroller?: Ref<ScrollViewInstance>;
   /** As wide as the screen, for what stands beside each other on an open iPhone Duo. */
   isWide?: boolean;
+  /** It is as high as the screen, and what is in it scrolls by itself. */
+  isFixed?: boolean;
   children: ReactNode;
 };
 
-export function Page({ title, right, over, scroller, isWide, children }: PageProps) {
+export function Page({ title, right, over, scroller, isWide, isFixed, children }: PageProps) {
   const insets = useSafeAreaInsets();
-  return (
-    <View style={styles.fill}>
-      <ScrollView
-        ref={scroller}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        // The keyboard goes down with the finger.
-        keyboardDismissMode="interactive"
-        contentContainerStyle={[
-          styles.content,
-          isWide && styles.wide,
-          {
-            paddingTop: Math.max(insets.top, 20),
-            paddingBottom: insets.bottom + 90,
-            paddingLeft: gap.lg + insets.left,
-            paddingRight: gap.lg + insets.right,
-          },
-        ]}>
-        <View style={styles.head}>
-          <Key icon="back" says="Back" onPress={goBack} />
-          <Words kind="title" accessibilityRole="header" style={styles.fill}>
+  const room = {
+    paddingTop: Math.max(insets.top, 20),
+    paddingBottom: insets.bottom + (isFixed ? gap.md : 90),
+    paddingLeft: gap.lg + insets.left,
+    paddingRight: gap.lg + insets.right,
+  };
+  const all = (
+    <>
+      <View style={styles.head}>
+        <Key icon="back" says="Back" onPress={goBack} />
+        {title !== '' && (
+          <Words
+            kind="title"
+            accessibilityRole="header"
+            numberOfLines={isFixed ? 1 : undefined}
+            style={styles.fill}>
             {title}
           </Words>
-          {right}
-        </View>
-        {children}
-      </ScrollView>
+        )}
+        {right}
+      </View>
+      {children}
+    </>
+  );
+  return (
+    <View style={styles.fill}>
+      {isFixed ? (
+        <View style={[styles.content, styles.fill, isWide && styles.wide, room]}>{all}</View>
+      ) : (
+        <ScrollView
+          ref={scroller}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          // The keyboard goes down with the finger.
+          keyboardDismissMode="interactive"
+          contentContainerStyle={[styles.content, isWide && styles.wide, room]}>
+          {all}
+        </ScrollView>
+      )}
       {over}
       <Note bottom={insets.bottom + 18} />
     </View>

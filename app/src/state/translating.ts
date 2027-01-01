@@ -55,6 +55,9 @@ export function askFor(
   void work();
 }
 
+/** Nobody looks at it any more, such as a line that was scrolled away. */
+export const forget = (text: string) => void (queue = queue.filter((one) => one.text !== text));
+
 async function work() {
   if (isBusy) return;
   isBusy = true;

@@ -35,6 +35,9 @@ export function Colored({
   rowHeight = 1.5,
   lined = [],
   lit = [],
+  words,
+  onWord,
+  onPress,
 }: {
   text: string;
   pieces: Piece[];
@@ -46,10 +49,14 @@ export function Colored({
   lined?: Range[];
   /** What is being said, or what belongs to it while the other language is said. */
   lit?: Range[];
+  /** With these, each word can be tapped. */
+  words?: Meaning[];
+  onWord?: (word: Meaning) => void;
+  onPress?: () => void;
 }) {
   const theme = useTheme();
   // It is cut where a color or a line starts or ends.
-  const cuts = [...pieces, ...lined, ...lit].flatMap(({ from, to }) => [from, to]);
+  const cuts = [...pieces, ...lined, ...lit, ...(words ?? [])].flatMap(({ from, to }) => [from, to]);
   const edges = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
   const isIn = (at: number) => (one: Range) => one.from <= at && at < one.to;
   const parts = edges.slice(0, -1).map((from, at) => ({
@@ -57,12 +64,19 @@ export function Colored({
     phrase: pieces.find(isIn(from))?.phrase ?? -1,
     isLined: lined.some(isIn(from)),
     isLit: lit.some(isIn(from)),
+    word: words?.find(isIn(from)),
   }));
   return (
-    <Words selectable color={color} style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
-      {parts.map(({ text: part, phrase, isLined, isLit }, at) => (
+    <Words
+      selectable={!words}
+      onPress={onPress}
+      color={color}
+      style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
+      {parts.map(({ text: part, phrase, isLined, isLit, word }, at) => (
         <Text
           key={at}
+          suppressHighlighting
+          onPress={word && onWord && (() => onWord(word))}
           style={[
             phrase >= 0 && { color: colors[phrase % colors.length] },
             isLined && styles.lined,
@@ -78,7 +92,7 @@ export function Colored({
 /** What is around the two texts: the top of the page, the bars of the boxes, and the gaps. */
 const aroundTexts = { under: 340, beside: 250 };
 /** From here on there is room for both beside each other. */
-const wideEnough = 760;
+export const wideEnough = 760;
 /** The padding and the edges of a box. */
 const edgesOfBox = 2 * gap.md + 4;
 type Hear = (text: string, language: Language, isSlow: boolean) => void;
