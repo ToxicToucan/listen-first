@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { keyOf } from '@/domain/sayings';
 import { linesOf } from '@/domain/text';
-import { changeExtras, narrator } from '@/state/desk';
+import { changeExtras, narrator, tell } from '@/state/desk';
 import { Field } from '@/ui/field';
 import { Page } from '@/ui/page';
 import { Box, Key, Row, Words } from '@/ui/parts';
@@ -51,11 +51,18 @@ export default function Sayings() {
           <View style={styles.keys}>
             <Key
               label="Now"
+              icon="speaker"
               says="Hear it as it is said now"
               isDisabled={!word.trim()}
               onPress={() => hear(word)}
             />
-            <Key label="New" says="Hear it the new way" isDisabled={!say.trim()} onPress={() => hear(say)} />
+            <Key
+              label="Yours"
+              icon="speaker"
+              says="Hear it your way"
+              isDisabled={!say.trim()}
+              onPress={() => hear(say)}
+            />
             <Key
               label="Save"
               isMain
@@ -81,7 +88,10 @@ export default function Sayings() {
                   <Key
                     icon="bin"
                     says={`Delete ${one.word}`}
-                    onPress={() => changeExtras({ says: without(one.word) })}
+                    onPress={() => {
+                      changeExtras({ says: without(one.word) });
+                      tell(`${one.word} is said as before`, () => changeExtras({ says }));
+                    }}
                   />
                 </View>
               }>
