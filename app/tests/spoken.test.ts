@@ -86,10 +86,13 @@ it.each([
   ['Read p. 4 w/ care, 24/7', 'Read page 4 with care, 24 7'],
   ['Press Ctrl+C or Cmd+Shift+4 in C:\\Users\\me', 'Press Control C or Command Shift 4 in C, Users, me'],
   ['Open index.html and snake_case.', 'Open index dot H T M L and snake case.'],
-  ['6ft 2in, 5\'11 and 4\'12"', '6 feet 2 inches, 5 foot 11 and 4\'12"'],
+  ["6ft 2in, 5'11 and 4'12\"", '6 feet 2 inches, 5 foot 11 and 4\'12"'],
   ['2 tbsp oil @ 7PM, in °C or °F.', '2 tablespoons oil at 7 P M, in degrees Celsius or degrees Fahrenheit.'],
   ['The 7th c. and the 20th cent.', 'The 7th century and the 20th century.'],
-  ['The U-17s ran 59.8s, r = .87, pp. ix–xii.', 'The under seventeens ran 59.8 seconds, R equals 0.87, pages 9 to 12.'],
+  [
+    'The U-17s ran 59.8s, r = .87, pp. ix–xii.',
+    'The under seventeens ran 59.8 seconds, R equals 0.87, pages 9 to 12.',
+  ],
   ['Version 2.5 of A.I. and “B.”', 'Version 2.5 of A I and “B.”'],
 ])('says "%s"', (written, spoken) => {
   expect(speechOf(wordsOf(written)).text).toBe(spoken);
