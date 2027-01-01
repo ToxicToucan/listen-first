@@ -1,4 +1,4 @@
-import { contrast, themeIds, themes } from '@/ui/theme';
+import { contrast, distance, themeIds, themes } from '@/ui/theme';
 
 jest.mock('@/state/desk', () => ({}));
 
@@ -18,6 +18,7 @@ test.each(themeIds)('%s can be read, and its light is easy to see', (id) => {
     [theme.onHeader, theme.header],
     [theme.barTitle, theme.isSolid ? theme.stripe : theme.header],
     [theme.onBarMuted, theme.bar],
+    [theme.onBarDeck, theme.bar],
     [theme.onKey, theme.key],
     [theme.onAccent, theme.accent],
     [theme.onSelected, theme.selected],
@@ -30,6 +31,10 @@ test.each(themeIds)('%s can be read, and its light is easy to see', (id) => {
     words.map((_, at) => [at, true]),
   );
   expect(new Set(theme.phrases).size).toBe(5);
+  for (const color of theme.phrases) expect(contrast(color, theme.phraseLit)).toBeGreaterThan(3);
+  expect(contrast(theme.phraseLit, theme.surface)).toBeGreaterThan(1.12);
+  // What is from the deck has to look different from the words around it.
+  expect(distance(theme.onBarDeck, theme.onBar)).toBeGreaterThan(75);
   expect(contrast(theme.word, theme.lit)).toBeGreaterThan(2.4);
   expect(contrast(theme.lit, theme.surface)).toBeGreaterThan(isMono(id) ? 1.4 : 1.15);
 });

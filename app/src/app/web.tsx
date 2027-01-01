@@ -36,6 +36,8 @@ export default function Web() {
   /** What is being written in the bar, or null while nobody writes. */
   const [written, setWritten] = useState<string | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
+  /** How much of the page is there, from 0 to 1. */
+  const [loaded, setLoaded] = useState(1);
   const [isAsking, setAsking] = useState(false);
   const page = useRef<WebView<object>>(null);
   const ask = useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -46,8 +48,9 @@ export default function Web() {
   };
   useEffect(() => stopAsking, []);
 
-  const go = () => {
-    const next = pageFor(written ?? '');
+  // The text comes from the key itself, because the last letters may not be in `written` yet.
+  const go = (text: string) => {
+    const next = pageFor(text);
     setWritten(null);
     if (!next) return;
     // The same address again has to load again too.
@@ -86,7 +89,7 @@ export default function Web() {
           onFocus={() => setWritten(shown)}
           onBlur={() => setWritten(null)}
           onChangeText={setWritten}
-          onSubmitEditing={go}
+          onSubmitEditing={({ nativeEvent }) => go(nativeEvent.text)}
           autoFocus={!start}
           selectTextOnFocus
           autoCorrect={false}
@@ -95,6 +98,10 @@ export default function Web() {
           returnKeyType="go"
           style={styles.fill}
         />
+      </View>
+      <View style={styles.line}>
+        {loaded < 1 && <View style={{ flex: Math.max(0.08, loaded), backgroundColor: theme.accent }} />}
+        <View style={{ flex: loaded < 1 ? 1 - loaded : 1 }} />
       </View>
       {start ? (
         <WebView
@@ -116,7 +123,18 @@ export default function Web() {
             last = url;
           }}
           onMessage={hear}
-          onError={() => tell('That page didn’t open.')}
+          onLoadStart={() => setLoaded(0)}
+          onLoadProgress={({ nativeEvent }) => setLoaded(nativeEvent.progress)}
+          onLoadEnd={() => setLoaded(1)}
+          renderError={(_, __, why) => (
+            <View style={[StyleSheet.absoluteFill, styles.empty, { backgroundColor: theme.background }]}>
+              <Words kind="title" color={theme.onBackground}>
+                That page didn’t open.
+              </Words>
+              <Words color={theme.onBackgroundMuted}>{why}</Words>
+              <Key label="Try again" isMain onPress={() => page.current?.reload()} style={styles.again} />
+            </View>
+          )}
           // The phone lets go of a page when memory runs low, and the screen would stay white.
           onContentProcessDidTerminate={() => page.current?.reload()}
           allowsBackForwardNavigationGestures={canGoBack}
@@ -166,7 +184,9 @@ export default function Web() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingBottom: gap.md },
-  empty: { padding: gap.lg },
+  empty: { padding: gap.lg, gap: gap.md },
+  again: { alignSelf: 'flex-start' },
+  line: { height: 3, flexDirection: 'row' },
   /** A site that names no color of its own counts on white. */
   paper: { flex: 1, backgroundColor: '#ffffff' },
 });

@@ -9,10 +9,12 @@ import os
 import plistlib
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
 import traceback
+import zipfile
 from pathlib import Path
 
 app = Path(sys.argv[1])
@@ -220,9 +222,12 @@ for _ in range(4):
     time.sleep(10)
 else:
     sys.exit("The app could not be installed.")
-for _ in range(4):
+for attempt in range(4):
     if simctl("launch", bundle, timeout=120):
         break
+    if attempt == 1:  # A simulator that answers nothing twice only comes back after a new start.
+        run("xcrun", "simctl", "shutdown", udid, timeout=120)
+        run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=400)
     time.sleep(10)
 
 
@@ -466,9 +471,12 @@ def _():
 
 @check("Reads a website from the browser")
 def _():
+    # Tells a site that is down apart from a mistake of ours.
+    for site in ("https://example.com", "https://duckduckgo.com"):
+        subprocess.run(["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", site + " %{http_code}\n", site])
     tap("Open a website")
     write("example.com", isGoing=True)
-    time.sleep(6)
+    expect("Example Domain", 60)
     shot("web")
     tap("Listen to this page")
     listen(1, "web-heard")
@@ -486,6 +494,53 @@ def _():
     listen(1, "write-heard")
     tap("Back")
     expect("Your text")
+    tap("Back")
+
+
+def make_deck(file):
+    """Two cards of our own, as Anki 2.1 writes them: a table with Anki's own way to sort, which a phone doesn't have."""
+    data = file.with_suffix(".db")
+    data.unlink(missing_ok=True)
+    db = sqlite3.connect(data)
+    db.create_collation("unicase", lambda a, b: (a.lower() > b.lower()) - (a.lower() < b.lower()))
+    db.executescript(
+        "CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL COLLATE unicase,"
+        " config blob NOT NULL, PRIMARY KEY (ntid, ord)) WITHOUT ROWID;"
+        "CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid);"
+        "CREATE TABLE notes (id integer PRIMARY KEY, mid integer NOT NULL, flds text NOT NULL);"
+    )
+    db.executemany("INSERT INTO fields VALUES (1, ?, ?, '')", enumerate(["Word", "Definition"]))
+    db.executemany("INSERT INTO notes VALUES (?, 1, ?)", [(1, "la lampe\x1flamp"), (2, "remonter\x1fto wind up")])
+    db.commit()
+    db.close()
+    # The newer kind packs each file by itself, and has an old one that only says that Anki is too old.
+    packer = shutil.which("zstd")
+    with zipfile.ZipFile(file, "w") as deck:
+        if packer:
+            run(packer, "-qf", data, "-o", file.with_suffix(".zst"))
+            deck.writestr("collection.anki2", b"An old Anki reads this")
+            deck.write(file.with_suffix(".zst"), "collection.anki21b")
+        else:
+            deck.write(data, "collection.anki21")
+    print("deck:", "new kind" if packer else "old kind", flush=True)
+
+
+@check("Keeps a deck from Anki")
+def _():
+    # French is on since "Switches the extras on".
+    deck = Path("/tmp/Sample deck.apkg")
+    make_deck(deck)
+    share(deck, "Sample deck.apkg")
+    expect("Words of Sample deck", 30)
+    tap("Settings")
+    scroll_to("Extras:")
+    tap("Extras:")
+    scroll_to("My words")
+    tap("My words")
+    scroll_to("2 words.")
+    shot("deck")
+    tap("Back")
+    tap("Back")
     tap("Back")
 
 

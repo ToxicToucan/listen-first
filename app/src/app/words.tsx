@@ -4,18 +4,17 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { dueNow, type StudyWord } from '@/domain/study';
-import { linesOf } from '@/domain/text';
-import { narrator } from '@/state/desk';
+import { linesIn } from '@/domain/text';
+import { dropDeck, openDeck } from '@/state/deck';
+import { narrator, tell } from '@/state/desk';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
 import { Page } from '@/ui/page';
 import { Box, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
-import { useStudy } from '@/ui/use-store';
+import { pickFile } from '@/ui/pick';
+import { useDeck, useStudy } from '@/ui/use-store';
 
-const hear = (text: string) => {
-  const [line] = linesOf([{ text, isHead: false }], 'heard');
-  if (line) narrator.preview({ ...line, language: 'fr' });
-};
+const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'heard'));
 
 export default function StudyWords() {
   const theme = useTheme();
@@ -23,7 +22,11 @@ export default function StudyWords() {
   // The day doesn't change while this page is open, so an answered word doesn't come back at once.
   const [now] = useState(Date.now);
   const due = dueNow(words, now);
-  useEffect(() => void readStudy(), []);
+  const { deck } = useDeck();
+  useEffect(() => {
+    void readStudy();
+    void openDeck();
+  }, []);
   return (
     <Page title="My words">
       {words.length === 0 && (
@@ -61,6 +64,25 @@ export default function StudyWords() {
           ))}
         </Box>
       )}
+      <Box
+        title={deck ? deck.file.name : 'A deck from Anki'}
+        right={
+          deck ? (
+            <Key
+              icon="bin"
+              says={`Take out ${deck.file.name}`}
+              onPress={() => tell(`${deck.file.name} is out`, dropDeck())}
+            />
+          ) : (
+            <Key label="Add" says="Add a deck from Anki" onPress={() => void pickFile()} />
+          )
+        }>
+        <Words color={theme.muted} style={styles.deck}>
+          {deck
+            ? `${deck.file.words.length} words. They are underlined when you translate, and a tap shows the card, with its own sound and picture.`
+            : 'Export a deck from Anki as an .apkg file, and add it here. Its words get a line when you translate. It stays on this iPhone.'}
+        </Words>
+      </Box>
     </Page>
   );
 }
@@ -97,6 +119,7 @@ function Card({ word, left }: { word: StudyWord; left: number }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  deck: { padding: gap.md },
   keys: { flexDirection: 'row', gap: gap.sm },
   card: { padding: gap.md, gap: gap.md },
   side: { paddingRight: gap.md },

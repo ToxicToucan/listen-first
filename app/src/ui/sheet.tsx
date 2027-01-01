@@ -38,9 +38,12 @@ export function useSwipeDown(onAway: () => void, start = 0) {
 export function Sheet({
   isOpen,
   onClose,
+  isAtBottom = false,
   children,
 }: {
   isOpen: boolean;
+  /** Without a bar under it, it stands on the edge of the screen. */
+  isAtBottom?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -60,7 +63,7 @@ export function Sheet({
   }, [isOpen, y]);
   if (!isThere) return null;
   return (
-    <View style={styles.clip} pointerEvents="box-none">
+    <View style={[styles.clip, isAtBottom && styles.bottom]} pointerEvents="box-none">
       <Animated.View
         {...handlers}
         onAccessibilityEscape={onClose}
@@ -93,6 +96,7 @@ export const Beside = ({ onClose }: { onClose: () => void }) => (
 const styles = StyleSheet.create({
   // It comes out from behind the bar.
   clip: { position: 'absolute', bottom: '100%', left: 0, right: 0, overflow: 'hidden' },
+  bottom: { bottom: 0 },
   sheet: { borderTopWidth: 2, paddingHorizontal: 14, paddingBottom: gap.md },
   top: { height: 24, alignItems: 'center', justifyContent: 'center' },
   grip: { width: 44, height: 4 },

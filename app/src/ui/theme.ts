@@ -22,6 +22,10 @@ export type Theme = Palette & {
   onWord: string;
   /** Words that belong together in two languages, on a surface. */
   phrases: string[];
+  /** The light behind a phrase that is said, in both languages. Its color stays readable. */
+  phraseLit: string;
+  /** What comes from the player's own deck, behind the same words as `onBar`. */
+  onBarDeck: string;
 };
 export type ThemeChoice = ThemeId | 'auto';
 export const themeIds = Object.keys(palettes) as ThemeId[];
@@ -53,12 +57,24 @@ const hues = ['#d2620a', '#1f78c8', '#2f8f3a', '#c93a7c', '#7d55d0'];
 /** They are made darker or lighter until they can be read on this background. */
 export const phrasesOn = (surface: string): string[] => {
   const end = contrast('#000000', surface) > contrast('#ffffff', surface) ? '#000000' : '#ffffff';
-  return hues.map((hue) => {
-    let share = 0;
-    while (contrast(mix(hue, end, share), surface) < 4.6 && share < 0.9) share += 0.04;
-    return mix(hue, end, share);
-  });
+  return hues.map((hue) => readable(hue, surface, end));
 };
+function readable(hue: string, surface: string, end: string): string {
+  let share = 0;
+  while (contrast(mix(hue, end, share), surface) < 4.6 && share < 0.9) share += 0.04;
+  return mix(hue, end, share);
+}
+
+/** How far apart two colors are, from 0 to 441. */
+export const distance = (one: string, other: string): number =>
+  Math.hypot(...channels(one).map((value, at) => value - channels(other)[at]));
+/** Teal, brown and red: none of them is a color of a phrase. The one that stands out most is taken. */
+const deckHues = ['#0b8a8f', '#8a6414', '#c22f2f'];
+function deckOn({ bar, onBar }: Palette): string {
+  const end = contrast('#000000', bar) > contrast('#ffffff', bar) ? '#000000' : '#ffffff';
+  const all = deckHues.map((hue) => readable(hue, bar, end));
+  return all.find((color) => distance(color, onBar) >= 90) ?? all[0];
+}
 
 /** The sentence gets a breath of the accent. The word gets all of it, or a stronger color where that is too faint. */
 function finish(palette: Palette): Theme {
@@ -66,6 +82,10 @@ function finish(palette: Palette): Theme {
   const lit = mix(surface, accent, 0.26);
   const isClear = contrast(accent, lit) >= 2.5;
   const under = palette.isSolid ? palette.stripe : palette.header;
+  const phrases = phrasesOn(surface);
+  let share = 0.45;
+  while (share > 0.14 && phrases.some((color) => contrast(color, mix(surface, accent, share)) < 3.2))
+    share -= 0.03;
   const reads = (color: string, on: string, other: string) => (contrast(color, on) >= 4.5 ? color : other);
   return {
     ...palette,
@@ -77,7 +97,9 @@ function finish(palette: Palette): Theme {
     onLit: text,
     word: isClear ? accent : selected,
     onWord: isClear ? onAccent : onSelected,
-    phrases: phrasesOn(surface),
+    phrases,
+    phraseLit: mix(surface, accent, share),
+    onBarDeck: deckOn(palette),
   };
 }
 export const themes = Object.fromEntries(themeIds.map((id) => [id, finish(palettes[id])])) as Record<

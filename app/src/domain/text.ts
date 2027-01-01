@@ -195,6 +195,17 @@ export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
   });
 }
 
+/** The lines of something whose language is known, such as one side of a translation. */
+export const linesIn = (text: string, language: Language, prefix: string): Line[] =>
+  linesOf([{ text, isHead: false }], prefix).map((line) => ({
+    ...line,
+    language,
+    words: wordsOf(line.text, language),
+    rest: 0,
+  }));
+/** The letter of its paragraph where a line starts. */
+export const startOf = ({ id }: Line): number => Number(id.slice(id.lastIndexOf(':') + 1));
+
 const longestTitle = 60;
 
 /** A name for a text: its heading, or how it begins. */

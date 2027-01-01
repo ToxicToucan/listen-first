@@ -3,7 +3,15 @@ import { meaningsOf, partsOf } from '@/domain/gloss';
 import { phrasesOf } from '@/domain/phrases';
 import { withSayings } from '@/domain/sayings';
 import { answered, cardsOf, dueNow } from '@/domain/study';
-import { placesToMark, sizeFor, translationOf } from '@/domain/translation';
+import {
+  fitBoth,
+  lettersIn,
+  rowOf,
+  rowStarts,
+  placesToMark,
+  sizeFor,
+  translationOf,
+} from '@/domain/translation';
 import { linesOf } from '@/domain/text';
 
 /** Marks from pieces of the translation: its words, then the first and last word they came from. */
@@ -138,7 +146,7 @@ test('both sides of a translation get the same colors, whichever was written', (
     },
     single,
   );
-  expect(found.words.map(({ meanings }) => meanings[0])).toEqual(['I', 'live', 'to', 'Lyon']);
+  expect(found.words.map(({ short }) => short)).toEqual(['I', 'live', 'in', 'Lyon']);
   const shown = (text: string, pieces: { from: number; to: number; phrase: number }[]) =>
     pieces.map(({ from, to, phrase }) => `${phrase} ${text.slice(from, to)}`);
   expect(shown(french, found.frenchPieces)).toEqual(["0 J'", '1 habite', '2 à', '3 Lyon']);
@@ -160,4 +168,32 @@ test('English is made to fit its bubble', () => {
   const size = sizeFor('The little robot is lost!', 70, 48, 1.25);
   expect(size).toBeGreaterThan(8);
   expect(size).toBeLessThan(13);
+});
+
+test('both languages fit on the screen, or share it', () => {
+  const words = (count: number) => 'un mot assez long '.repeat(count).trim();
+  const room = { width: 400, height: 340, largest: 21, isBeside: false };
+  const rows = (text: string, size: number) => rowStarts(text, lettersIn(400, size)).length * rowOf(size);
+  expect(fitBoth([words(2), words(2)], room).size).toBe(21);
+
+  const middle = fitBoth([words(14), words(14)], room);
+  expect(middle.size).toBeLessThan(21);
+  expect(middle.heights[0] + middle.heights[1]).toBeLessThanOrEqual(340);
+  expect(middle.heights[0]).toBe(rows(words(14), middle.size));
+
+  expect(fitBoth([words(60), words(60)], room)).toEqual({ size: 15, heights: [170, 170] });
+  const [long, short] = fitBoth([words(60), words(2)], room).heights;
+  expect(short).toBe(rows(words(2), 15));
+  expect(long).toBe(340 - short);
+
+  // Larger by hand: what fitted scrolls now, and both still share the room.
+  const larger = fitBoth([words(14), words(14)], { ...room, steps: 2 });
+  expect(larger.size).toBe(middle.size + 4);
+  expect(larger.heights).toEqual([170, 170]);
+  expect(fitBoth([words(2), words(2)], { ...room, steps: -1 }).size).toBe(19);
+});
+
+test('rows are broken between words', () => {
+  expect(rowStarts('one two three', 7)).toEqual([0, 8]);
+  expect(rowStarts('incomprehensible', 6)).toEqual([0, 6, 12]);
 });

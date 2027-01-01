@@ -1,4 +1,4 @@
-import { linesOf, paragraphsOf } from '@/domain/text';
+import { linesIn, linesOf, paragraphsOf } from '@/domain/text';
 import { Narrator } from '@/voice/narrator';
 import { CantSay, nobody, type VoiceSource } from '@/voice/source';
 
@@ -124,4 +124,28 @@ test('the iPhone’s voice repeats only the French', async () => {
     'phone: Voilà la deuxième, avec un chat.',
     'phone: Voilà la deuxième, avec un chat.',
   ]);
+});
+
+test('something said by itself tells its word, goes through all its lines, and ends', async () => {
+  mockSaid.length = 0;
+  const narrator = new Narrator();
+  narrator.choose({ voices: [{ source: good('kokoro'), voice: '' }], phoneVoice: null });
+  narrator.open(lines, 'Test');
+  const sample = linesIn('First thing. Second thing.', 'en', 'en');
+  narrator.preview(sample);
+  expect(narrator.now).toMatchObject({ sample: 'en.0', sampleLine: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(mockSaid.filter((one) => /thing/.test(one))).toEqual([
+    'kokoro: First thing.',
+    'kokoro: Second thing.',
+  ]);
+  expect(narrator.now).toMatchObject({ sample: null, line: 0, status: 'idle' });
+
+  // Without a French voice the phone says it.
+  narrator.preview(linesIn('Une chose. Une autre.', 'fr', 'fr'));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(mockSaid.slice(-2)).toEqual(['phone: Une chose.', 'phone: Une autre.']);
+  narrator.preview(sample);
+  narrator.hush();
+  expect(narrator.now.sample).toBe(null);
 });

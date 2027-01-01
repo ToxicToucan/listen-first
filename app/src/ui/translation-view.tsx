@@ -1,15 +1,30 @@
 /** A sentence in French and English. Words that belong together have one color on both sides. */
 
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { Language } from '@/domain/language';
 import type { Piece } from '@/domain/phrases';
-import type { Translation } from '@/domain/translation';
-import { isKept, keepWord } from '@/state/study';
+import { linesIn, startOf } from '@/domain/text';
+import { fitBoth, lettersIn, rowOf, rowStarts, type Meaning, type Translation } from '@/domain/translation';
+
+import { narrator, textSizes } from '@/state/desk';
 
 import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
-import { useStudy } from './use-store';
+import { useDesk, useNarrationPart } from './use-desk';
+import { useDeck } from './use-store';
+
+type Range = { from: number; to: number };
 
 export function Colored({
   text,
@@ -18,6 +33,8 @@ export function Colored({
   color,
   size,
   rowHeight = 1.5,
+  lined = [],
+  lit = [],
 }: {
   text: string;
   pieces: Piece[];
@@ -25,18 +42,32 @@ export function Colored({
   color: string;
   size: number;
   rowHeight?: number;
+  /** Words with a line under them, in their own color. */
+  lined?: Range[];
+  /** What is being said, or what belongs to it while the other language is said. */
+  lit?: Range[];
 }) {
-  const parts: { text: string; phrase: number }[] = [];
-  let end = 0;
-  for (const { from, to, phrase } of pieces) {
-    parts.push({ text: text.slice(end, from), phrase: -1 }, { text: text.slice(from, to), phrase });
-    end = to;
-  }
-  parts.push({ text: text.slice(end), phrase: -1 });
+  const theme = useTheme();
+  // It is cut where a color or a line starts or ends.
+  const cuts = [...pieces, ...lined, ...lit].flatMap(({ from, to }) => [from, to]);
+  const edges = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
+  const isIn = (at: number) => (one: Range) => one.from <= at && at < one.to;
+  const parts = edges.slice(0, -1).map((from, at) => ({
+    text: text.slice(from, edges[at + 1]),
+    phrase: pieces.find(isIn(from))?.phrase ?? -1,
+    isLined: lined.some(isIn(from)),
+    isLit: lit.some(isIn(from)),
+  }));
   return (
     <Words selectable color={color} style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
-      {parts.map(({ text: part, phrase }, at) => (
-        <Text key={at} style={phrase >= 0 && { color: colors[phrase % colors.length] }}>
+      {parts.map(({ text: part, phrase, isLined, isLit }, at) => (
+        <Text
+          key={at}
+          style={[
+            phrase >= 0 && { color: colors[phrase % colors.length] },
+            isLined && styles.lined,
+            isLit && { backgroundColor: theme.phraseLit },
+          ]}>
           {part}
         </Text>
       ))}
@@ -44,100 +75,203 @@ export function Colored({
   );
 }
 
-export function TranslationView({
+/** What is around the two texts: the top of the page, the bars of the boxes, and the gaps. */
+const aroundTexts = { under: 340, beside: 250 };
+/** From here on there is room for both beside each other. */
+const wideEnough = 760;
+/** The padding and the edges of a box. */
+const edgesOfBox = 2 * gap.md + 4;
+type Hear = (text: string, language: Language, isSlow: boolean) => void;
+
+/** One language, with keys to hear it. The word that is said is lit, and so is what it means on the other side. */
+function Side({
   found,
+  language,
+  lined,
+  size,
+  height,
+  width,
   onHear,
 }: {
   found: Translation;
-  onHear: (text: string, isSlow: boolean) => void;
+  language: Language;
+  lined?: Range[];
+  size: number;
+  /** So high is the text that is in view. A longer one scrolls, and goes along with the voice. */
+  height: number;
+  width: number;
+  onHear: Hear;
 }) {
   const theme = useTheme();
-  const { words: kept } = useStudy();
-  const [picked, setPicked] = useState(-1);
-  const word = found.words[picked];
+  const isFrench = language === 'fr';
+  const sides = {
+    fr: { text: found.french, pieces: found.frenchPieces },
+    en: { text: found.english, pieces: found.englishPieces },
+  };
+  const { text, pieces } = sides[language];
+  const other = isFrench ? 'en' : 'fr';
+  const own = useSaid(text, language);
+  const theirs = useSaid(sides[other].text, other);
+  const isOver = (one: Range, range: Range) => one.from < range.to && one.to > range.from;
+  const phrases = theirs
+    ? sides[other].pieces.filter((one) => isOver(one, theirs)).map(({ phrase }) => phrase)
+    : [];
+  const lit = own ? [own] : pieces.filter(({ phrase }) => phrases.includes(phrase));
+
+  // The row that is lit stays in the middle, with what comes before and after it. A finger that scrolls stops that.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const starts = useMemo(() => rowStarts(text, lettersIn(width, size)), [text, width, size]);
+  const isTooTall = starts.length * rowOf(size) > height;
+  const at = lit[0]?.from ?? -1;
+  const row = starts.findLastIndex((start) => start <= at);
+  const isQuiet = !own && !theirs;
+  const [isFollowing, setFollowing] = useState(true);
+  if (isQuiet && !isFollowing) setFollowing(true);
+  useEffect(() => {
+    if (row < 0 || !isFollowing) return;
+    const y = (row + 0.5) * rowOf(size) + gap.md - (height + 2 * gap.md) / 2;
+    scroller.current?.scrollTo({ y: Math.max(0, y), animated: true });
+  }, [row, size, height, isFollowing]);
+  return (
+    <Box
+      title={isFrench ? 'French' : 'English'}
+      isMain={isFrench}
+      right={
+        <View style={styles.keys}>
+          <Key
+            label="Slower"
+            says={`Hear the ${isFrench ? 'French' : 'English'} slower`}
+            onPress={() => onHear(text, language, true)}
+          />
+          {own ? (
+            <Key icon="pause" says="Stop" onPress={() => narrator.hush()} />
+          ) : (
+            <Key
+              icon="speaker"
+              says={`Hear the ${isFrench ? 'French' : 'English'}`}
+              onPress={() => onHear(text, language, false)}
+            />
+          )}
+        </View>
+      }>
+      <ScrollView
+        ref={scroller}
+        nestedScrollEnabled
+        scrollEnabled={isTooTall}
+        onScrollBeginDrag={() => setFollowing(false)}
+        style={isTooTall && { height: height + 2 * gap.md }}
+        contentContainerStyle={styles.words}>
+        <Colored
+          text={text}
+          pieces={pieces}
+          colors={theme.phrases}
+          color={theme.text}
+          size={size}
+          lined={lined}
+          lit={lit}
+        />
+      </ScrollView>
+    </Box>
+  );
+}
+
+/** Where the word is that is said of this side, or null while it is quiet. */
+function useSaid(text: string, language: Language): Range | null {
+  const at = useNarrationPart(({ sample, sampleLine, sampleWord }) =>
+    sample === `${language}.0` ? `${sampleLine} ${sampleWord}` : '',
+  );
+  const lines = useMemo(() => linesIn(text, language, language), [text, language]);
+  if (!at) return null;
+  const [line, word] = at.split(' ').map(Number);
+  const said = lines[line]?.words[word];
+  const start = lines[line] ? startOf(lines[line]) : 0;
+  return said ? { from: start + said.from, to: start + said.to } : { from: 0, to: 0 };
+}
+
+export function TranslationView({
+  found,
+  picked,
+  onPick,
+  onHear,
+  page,
+}: {
+  found: Translation;
+  /** The word whose meanings are open. */
+  picked: Meaning | null;
+  onPick: (word: Meaning) => void;
+  onHear: Hear;
+  /** It scrolls to both texts when one is said. */
+  page: RefObject<ScrollViewInstance | null>;
+}) {
+  const theme = useTheme();
   const { phrases: colors } = theme;
-  // Where the word stands in the sentence says more than what it means by itself.
-  const inside = word && found.englishPieces.find(({ phrase }) => phrase === word.phrase);
-  const here = inside && found.english.slice(inside.from, inside.to);
-  const isThere = !!word && isKept(kept, word.word);
+  const { deck } = useDeck();
+  const lined = found.words.filter(({ card }) => card);
+  const insets = useSafeAreaInsets();
+  const { textSize, bothSteps } = useDesk();
+  const window = useWindowDimensions();
+  const [all, setAll] = useState({ y: 0, width: 0 });
+  const isBeside = all.width >= wideEnough;
+  const width = (isBeside ? (all.width - gap.lg) / 2 : all.width) - edgesOfBox;
+  const room = window.height - insets.top - insets.bottom - aroundTexts[isBeside ? 'beside' : 'under'];
+  const { size, heights } = fitBoth([found.french, found.english], {
+    width: Math.max(width, 100),
+    height: room,
+    largest: textSizes[textSize],
+    isBeside,
+    steps: bothSteps,
+  });
+  // A sentence that was typed has its box above, so the page goes to the two texts.
+  const isSaid = useNarrationPart(({ sample }) => sample === 'fr.0' || sample === 'en.0');
+  useEffect(() => {
+    if (isSaid) page.current?.scrollTo({ y: Math.max(0, all.y - gap.lg), animated: true });
+  }, [isSaid, page, all.y]);
   return (
     <>
-      <Box
-        title="French"
-        isMain
-        right={
-          <View style={styles.keys}>
-            <Key label="Slower" says="Hear it slower" onPress={() => onHear(found.french, true)} />
-            <Key icon="speaker" says="Hear it" onPress={() => onHear(found.french, false)} />
-          </View>
-        }>
-        <View style={styles.words}>
-          <Colored
-            text={found.french}
-            pieces={found.frenchPieces}
-            colors={colors}
-            color={theme.text}
-            size={21}
+      <View
+        style={[styles.both, isBeside && styles.beside]}
+        onLayout={({ nativeEvent: { layout } }) => setAll({ y: layout.y, width: layout.width })}>
+        <View style={isBeside && styles.grow}>
+          <Side
+            found={found}
+            language="fr"
+            lined={lined}
+            size={size}
+            height={heights[0]}
+            width={width}
+            onHear={onHear}
           />
         </View>
-      </Box>
-      <Box title="English">
-        <View style={styles.words}>
-          <Colored
-            text={found.english}
-            pieces={found.englishPieces}
-            colors={colors}
-            color={theme.text}
-            size={19}
-          />
+        <View style={isBeside && styles.grow}>
+          <Side found={found} language="en" size={size} height={heights[1]} width={width} onHear={onHear} />
         </View>
-      </Box>
+      </View>
       <Box title="Word by word">
         <View style={styles.row}>
-          {found.words.map(({ word: french, meanings, phrase, from }, at) => (
+          {found.words.map((word) => (
             <Pressable
-              key={from}
+              key={word.from}
               accessibilityRole="button"
-              accessibilityLabel={`${french}, ${meanings.join(', ')}`}
-              accessibilityState={{ selected: at === picked }}
-              onPress={() => setPicked(at === picked ? -1 : at)}
-              style={[styles.word, { borderColor: at === picked ? theme.mainLine : 'transparent' }]}>
-              <Words color={phrase >= 0 ? colors[phrase % colors.length] : theme.text}>{french}</Words>
+              accessibilityLabel={`${word.word}, ${word.short}`}
+              accessibilityHint="Opens its meanings"
+              onPress={() => onPick(word)}
+              style={[styles.word, { borderColor: word === picked ? theme.mainLine : 'transparent' }]}>
+              <Words
+                color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
+                style={word.card && styles.lined}>
+                {word.word}
+              </Words>
               <Words kind="small" color={theme.muted}>
-                {meanings[0]}
+                {word.short}
               </Words>
             </Pressable>
           ))}
         </View>
-        {word ? (
-          <View style={[styles.picked, { borderColor: theme.line }]}>
-            <View style={styles.grow}>
-              <Words>{word.meanings.join(', ')}</Words>
-              {here && here.toLowerCase() !== word.meanings[0] && (
-                <Words kind="small" color={theme.muted}>{`Here: “${here}”`}</Words>
-              )}
-            </View>
-            <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => onHear(word.word, false)} />
-            <Key
-              label={isThere ? 'Kept' : 'Keep'}
-              says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
-              isDisabled={isThere}
-              isMain
-              onPress={() =>
-                void keepWord({
-                  word: word.word,
-                  meaning: word.meanings.join(', '),
-                  line: found.french,
-                  english: found.english,
-                })
-              }
-            />
-          </View>
-        ) : (
-          <Words kind="small" color={theme.muted} style={styles.hint}>
-            Tap a word for its other meanings, or to keep it.
-          </Words>
-        )}
+        <Words kind="small" color={theme.muted} style={styles.hint}>
+          {lined.length > 0 && deck
+            ? `Tap a word for all its meanings. Underlined words are in ${deck.file.name}.`
+            : 'Tap a word for all its meanings.'}
+        </Words>
       </Box>
     </>
   );
@@ -145,6 +279,10 @@ export function TranslationView({
 
 const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
+  lined: { textDecorationLine: 'underline' },
+  both: { gap: gap.lg },
+  beside: { flexDirection: 'row', alignItems: 'flex-start' },
+  grow: { flex: 1 },
   words: { padding: gap.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', padding: gap.sm, gap: 2 },
   word: {
@@ -155,7 +293,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderWidth: 2,
   },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, padding: gap.md, borderTopWidth: 1 },
-  grow: { flex: 1 },
   hint: { paddingHorizontal: gap.md, paddingBottom: gap.md },
 });

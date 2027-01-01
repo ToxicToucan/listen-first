@@ -18,6 +18,7 @@
         "NSLocalNetworkUsageDescription": "Finds your PC, so its voices can read to you.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
+          "NSAllowsArbitraryLoadsInWebContent": true,
           "NSAllowsLocalNetworking": true,
           "NSExceptionDomains": {
             "100.64.0.0/10": { "NSExceptionAllowsInsecureHTTPLoads": true }

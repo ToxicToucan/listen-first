@@ -1,10 +1,13 @@
 /** Asks the translator, one thing after another, and remembers what it said. */
 
+import { Dictionary } from '@/domain/dictionary';
 import { languageOf, type Language } from '@/domain/language';
 import { placesToMark, translationOf, unknownIn, type Translation } from '@/domain/translation';
+import { assetText } from '@/files/asset-text';
 import { translator } from '@/translate/translator';
 import type { TranslatorState } from '@/translate/translator.types';
 
+import { decks, openDeck } from './deck';
 import { store } from './store';
 
 /** `null` is one that didn't work. */
@@ -70,14 +73,39 @@ async function work() {
 
 const single = new Map<string, string>();
 
+let opening: Promise<Dictionary> | null = null;
+/** It takes a moment to open, so that is done when someone first translates. */
+const openDictionary = () =>
+  (opening ??= assetText(require('../../assets/french/words.txt'))
+    .then((text) => new Dictionary(text))
+    .catch(() => {
+      opening = null;
+      return new Dictionary();
+    }));
+
 async function translate(text: string, language: Language): Promise<Translation> {
-  const found = await translator.translate(text, placesToMark(text, language), language);
-  const unknown = unknownIn(language === 'fr' ? text : found.text).filter((word) => !single.has(word));
+  const [dictionary, found] = await Promise.all([
+    openDictionary(),
+    translator.translate(text, placesToMark(text, language), language),
+    openDeck(),
+  ]);
+  const unknown = unknownIn(language === 'fr' ? text : found.text, dictionary).filter(
+    (word) => !single.has(word),
+  );
   // Without the single words the rest is still worth showing.
-  const meanings = await translator.single(unknown).catch(() => []);
+  const meanings = unknown.length > 0 ? await translator.single(unknown).catch(() => []) : [];
   unknown.forEach((word, at) => meanings[at] && single.set(word, meanings[at].toLowerCase()));
-  return translationOf(text, language, found, single);
+  return translationOf(text, language, found, single, dictionary, decks.get().deck);
 }
+
+// With another deck, other words have a card.
+let marked = decks.get().deck;
+decks.subscribe(() => {
+  const { deck } = decks.get();
+  if (deck === marked) return;
+  marked = deck;
+  translating.set({ done: new Map() });
+});
 
 /** The language of something that was typed. French is what is learned here, so it wins when nothing is clear. */
 export const typedLanguage = (text: string): Language => languageOf(text, 'fr');

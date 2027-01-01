@@ -1,0 +1,70 @@
+/** One card of two: what the player's deck says about a word, with what the dictionary adds to it. */
+
+import type { Entry } from './dictionary';
+
+export type Merged = {
+  /** The deck's meanings, each with the words that only the dictionary has. */
+  lines: { text: string; added: string }[];
+  /** What a word is, from the dictionary's entry that says the same. */
+  same: Entry | null;
+  /** The dictionary's other meanings. */
+  rest: Entry[];
+};
+
+const inBrackets = /\(([^)]*)\)/g;
+const bare = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/^(?:to|a|an|the) /, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+const piecesOf = (text: string) =>
+  text
+    .replace(inBrackets, ' ')
+    .split(/[,;/]/)
+    .map((one) => one.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+const notesOf = (text: string) => [...text.matchAll(inBrackets)].map(([, note]) => note.trim());
+
+/** A meaning that says the same is left out, and one that says more gives that to the line of the deck. */
+export function merged(meaning: string, entries: Entry[]): Merged {
+  const lines = meaning
+    .split(/\n|;(?![^(]*\))/)
+    .map((one) => one.replace(/^\s*\d+[.)]\s*/, '').trim())
+    .filter(Boolean)
+    .map((text) => ({
+      text,
+      pieces: new Set(piecesOf(text).map(bare)),
+      words: [] as string[],
+      notes: [] as string[],
+    }));
+  const said = lines.map(({ text }) => text.toLowerCase()).join('\n');
+  const isSaid = (text: string) => said.includes(text.toLowerCase());
+  let same: Entry | null = null;
+  const rest = entries
+    .map((entry) => ({
+      ...entry,
+      meanings: entry.meanings.filter((one) => {
+        const pieces = piecesOf(one);
+        // "To sign" belongs to "to sign" before it belongs to "sign".
+        const line =
+          lines.find(({ text }) => pieces.some((piece) => piecesOf(text).includes(piece))) ??
+          lines.find((other) => pieces.some((piece) => other.pieces.has(bare(piece))));
+        if (!line) return true;
+        same ??= entry;
+        const isNew = (piece: string) => !lines.some((other) => other.pieces.has(bare(piece)));
+        line.words.push(...pieces.filter((piece) => isNew(piece) && !line.words.includes(piece)));
+        line.notes.push(...notesOf(one).filter((note) => !isSaid(note) && !line.notes.includes(note)));
+        return false;
+      }),
+    }))
+    .filter(({ meanings }) => meanings.length > 0);
+  return {
+    lines: lines.map(({ text, words, notes }) => ({
+      text,
+      added: words.map((word) => `, ${word}`).join('') + (notes.length > 0 ? ` (${notes.join('; ')})` : ''),
+    })),
+    same,
+    rest,
+  };
+}

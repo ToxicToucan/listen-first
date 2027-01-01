@@ -90,6 +90,8 @@ jest.mock('@/voice/on-phone/packs', () => ({
   placeOwnVoices: () => Promise.resolve(),
   dropOwnVoice: () => Promise.resolve(null),
 }));
+// The sounds of a deck from Anki.
+jest.mock('@/voice/sample', () => ({ turnSample: () => undefined, stopSample: () => undefined }));
 jest.mock('@/voice/phone', () => ({ hushPhone: () => Promise.resolve(), sayOnPhone: () => undefined }));
 jest.mock('expo-clipboard', () => ({ getStringAsync: () => Promise.resolve('') }));
 let mockId = 0;

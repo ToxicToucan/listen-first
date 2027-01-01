@@ -42,6 +42,7 @@ import {
   type Reading,
 } from '@/domain/pages';
 import { NotAVoice, readOwnVoice, type OwnVoice } from '@/domain/own-voice';
+import { fitSteps } from '@/domain/translation';
 import { linesOf, minutesOf, paragraphsOf, titleOf, type Line, type Paragraph } from '@/domain/text';
 import { bytesOf } from '@/files/bytes';
 import { dropFetched, fetchFile } from '@/files/fetched';
@@ -74,6 +75,7 @@ import { nobody } from '@/voice/source';
 import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
+import { takeDeck } from './deck';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
 /** Some words that were held. `text` is what stands there. */
@@ -108,6 +110,8 @@ export type Desk = {
   /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
   favorites: string[];
   textSize: number;
+  /** How much larger or smaller than what fits both languages are on Translate. */
+  bothSteps: number;
   /** Seconds of the two arrows. */
   skip: number;
   /** The screen stays on while something is read. */
@@ -141,6 +145,7 @@ let desk: Desk = {
   ownVoices: [],
   favorites: firstFavorites,
   textSize: 1,
+  bothSteps: 0,
   skip: skipLengths[0],
   isAwake: false,
   before: null,
@@ -211,6 +216,7 @@ async function begin() {
     french: speakerOf(saved.french ?? '') ? saved.french : firstFrench.id,
     ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
+    bothSteps: Number(saved.bothSteps ?? 0),
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -508,6 +514,11 @@ export function setTheme(theme: string) {
 export function setTextSize(textSize: number) {
   set({ textSize });
   void library.setSetting('textSize', String(textSize));
+}
+export function changeBothSteps(by: number) {
+  const bothSteps = Math.min(fitSteps.most, Math.max(fitSteps.least, desk.bothSteps + by));
+  set({ bothSteps });
+  void library.setSetting('bothSteps', String(bothSteps));
 }
 
 // ---- Where the voice is, kept for the next time
@@ -830,11 +841,21 @@ const nameOnly = (name: string) =>
     .trim();
 
 const voiceEnding = 'safetensors';
+const deckEnding = 'apkg';
 /** A file or a photo. It always gets a place of its own in Recent. A voice goes to the others. */
 export async function takeFile(file: string, name: string, type = '', how: How = {}): Promise<void> {
   await start();
   const ending = endingOf(name) || endingOf(file.split('?')[0]);
   if (ending === voiceEnding) return takeVoice(file, name);
+  if (ending === deckEnding) {
+    const title = nameOnly(name);
+    const isThere = await takeDeck(file, title);
+    return tell(
+      isThere
+        ? `Words of ${title} are underlined when you translate.`
+        : 'There are no words in that deck that can be read.',
+    );
+  }
   const mine = ++turn;
   set({ busy: 'Opening it…' });
   try {
