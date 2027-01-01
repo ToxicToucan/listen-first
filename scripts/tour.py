@@ -360,8 +360,7 @@ def _():
 @check("Reads a scan that has a line of its own")
 def _():
     share(samples / "scan.pdf", "Scan.pdf")
-    time.sleep(3)
-    tap("Text")
+    tap("Text", 60)  # The app starts again first, which takes a slow Mac a while.
     expect("The harbor stays quiet")
     listen(1, "scan")
 
