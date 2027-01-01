@@ -10,6 +10,7 @@ import { openDoc, readRecent, removeDoc, toggleNext, type Desk } from '@/state/d
 import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
+import { UnderClock } from '@/ui/page';
 import type { IconName } from '@/ui/icons';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
@@ -107,6 +108,7 @@ export default function Home() {
           </Words>
         )}
       </ScrollView>
+      <UnderClock />
       {isHeard && <Dock insets={insets} />}
       <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
     </View>
@@ -196,7 +198,7 @@ const styles = StyleSheet.create({
   way: { flex: 1, paddingHorizontal: 2 },
   more: { padding: gap.md },
   wide: { width: '100%', paddingHorizontal: 2 },
-  name: { textAlign: 'center', marginTop: gap.sm },
+  name: { textAlign: 'center', marginTop: gap.sm, fontSize: 12 },
   side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },

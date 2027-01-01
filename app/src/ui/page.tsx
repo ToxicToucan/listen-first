@@ -7,9 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Note } from './note';
 import { Key, Words } from './parts';
-import { gap } from './theme';
+import { gap, useTheme } from './theme';
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** Keeps what scrolls away from under the clock. It comes after what scrolls. */
+export function UnderClock() {
+  const { top } = useSafeAreaInsets();
+  const { background } = useTheme();
+  return <View pointerEvents="none" style={[styles.clock, { height: top, backgroundColor: background }]} />;
+}
 
 type PageProps = {
   title: string;
@@ -65,6 +72,7 @@ export function Page({ title, right, over, scroller, isWide, isFixed, children }
           {all}
         </ScrollView>
       )}
+      <UnderClock />
       {over}
       <Note bottom={insets.bottom + 18} />
     </View>
@@ -75,5 +83,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   wide: { maxWidth: 1100 },
+  clock: { position: 'absolute', top: 0, left: 0, right: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
 });

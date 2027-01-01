@@ -238,8 +238,8 @@ export function TranslationView({
   // A sentence that was typed has its box above, so the page goes to the two texts.
   const isSaid = useNarrationPart(({ sample }) => sample === 'fr.0' || sample === 'en.0');
   useEffect(() => {
-    if (isSaid) page.current?.scrollTo({ y: Math.max(0, all.y - gap.lg), animated: true });
-  }, [isSaid, page, all.y]);
+    if (isSaid) page.current?.scrollTo({ y: Math.max(0, all.y - gap.lg - insets.top), animated: true });
+  }, [isSaid, page, all.y, insets.top]);
   return (
     <>
       <View

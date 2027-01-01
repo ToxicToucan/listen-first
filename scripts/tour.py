@@ -513,9 +513,10 @@ def _():
         if find("Stop"):
             tap("Stop")
     tap("Larger")
-    # The French words of a line are parts of one text, so this taps where its first word is.
-    frame = next(f for label, f in elements() if label.startswith("Le billet") or label.startswith("Elle compte"))
-    ui("tap", int(frame["x"] + 12), int(frame["y"] + 10))
+    time.sleep(1)
+    # French stands above English, and this word is in the last line, where the voice is.
+    frame = next(f for label, f in elements() if label == "rentre")
+    ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
     expect("Read from this sentence")
     shot("whole-meanings")
     tap("Read from this sentence")
@@ -547,12 +548,16 @@ def _():
     paste(story)
     listen(1, "before-name")
     tap("Pause")
-    tap("The last lamp")
+    # The first is the key with the name, and the last is the text itself.
+    frame = next(f for label, f in elements() if label.startswith("The last lamp"))
+    ui("tap", int(frame["x"] + 40), int(frame["y"] + frame["height"] / 2))
+    time.sleep(3)
     write(" two", isGoing=True)
     shot("named")
     print("name:", [label[:60] for label, _ in elements()][:6], flush=True)
     tap("Find, marks and contents")
     tap("Words in this text")
+    time.sleep(3)  # The keyboard takes its time, and what is typed before it is there gets lost.
     write("crank")
     expect("Found 1")
     shot("found")
