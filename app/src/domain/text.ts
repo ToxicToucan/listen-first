@@ -131,12 +131,13 @@ const placesOf = (text: string) => [...text.matchAll(/\S+/g)].map(({ index, 0: w
 export function wordsOf(text: string, language: Language = 'en'): Word[] {
   const places = placesOf(text.replace(sources, (found) => ' '.repeat(found.length)));
   const signs = language === 'fr' ? frenchSign : englishSign;
+  const hasGreek = /[\p{Script=Greek}µ]/u.test(text);
   const leavesOut = unknown.test(text) && isMostlyLatin(text);
   const own = places.map(({ word }) => {
     if (signs.test(word)) return word;
-    return leavesOut && unknown.test(word) && !/\p{Script=Latin}/u.test(word)
-      ? ''
-      : withoutGreek(spoken(word, language));
+    if (leavesOut && unknown.test(word) && !/\p{Script=Latin}/u.test(word)) return '';
+    const said = spoken(word, language);
+    return hasGreek ? withoutGreek(said) : said;
   });
   const said = language === 'fr' ? sayFrench(own) : sayWords(own);
   // A dot that stood behind a source belongs to the word before it. So does a mark that French puts a space before.
@@ -180,6 +181,7 @@ const latin: Record<string, string> = Object.fromEntries(
 
 /** An address is read as its site, and marks that are only for the eye are left out. */
 function spoken(word: string, language: Language): string {
+  if (/^[\p{L}'’]+[.,;:!?]?$/u.test(word)) return word;
   const link = /^[(<["“]*(?:https?:\/\/|www\.)([^\s/?#)>\]]+)[^\s]*?([.,;:!?)]*)$/i.exec(word);
   if (link && language === 'fr')
     return `lien vers ${link[1].replace(/^www\./, '').replace(/\.(?=\p{L})/gu, ' point ')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;

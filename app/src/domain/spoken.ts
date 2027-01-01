@@ -337,12 +337,27 @@ function coreWords(core: string): string | null {
   return null;
 }
 
+/** Most words are said as they are written, and a long book has a hundred thousand of them. */
+const plain = /^[a-z]{2,}(?:['’][a-z]+)?,?$/;
+const notPlain = new Set(
+  [
+    ...Object.keys(short),
+    ...Object.keys(units),
+    'am',
+    'pm',
+    'vs',
+    'thousand',
+    'million',
+    'billion',
+    'trillion',
+  ].map((one) => one.toLowerCase()),
+);
 /** What is said for each of these words. There are always as many as came in. */
 export function sayWords(words: string[]): string[] {
   const said = [...words];
   const startsWithNumber = (at: number) => /^[("“[]*[$€£¥]?\d/.test(words[at] ?? '');
   words.forEach((word, at) => {
-    if (!word) return;
+    if (!word || (plain.test(word) && !notPlain.has(word.replace(',', '')))) return;
     const [, lead, core, tail] = around.exec(word)!;
     const isLast = at === words.length - 1;
     const put = (text: string, after = heard(tail)) =>

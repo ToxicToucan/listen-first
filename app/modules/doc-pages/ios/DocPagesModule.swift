@@ -9,18 +9,21 @@ public final class DocPagesModule: Module {
   /// The PDF that was asked for last stays open, because its pages are asked for one after another.
   private var opened: (address: URL, document: PDFDocument)?
 
+  /// Reading a photo can take seconds. On the queue that all modules share, a tap on Pause would wait for it.
+  private let work = DispatchQueue(label: "doc-pages", qos: .userInitiated)
+
   public func definition() -> ModuleDefinition {
     Name("DocPages")
 
     AsyncFunction("count") { (file: URL) throws -> Int in
       try self.document(file).pageCount
-    }
+    }.runOnQueue(work)
 
     /// The words of a page. `number` starts at 0.
     AsyncFunction("page") { (file: URL, number: Int) throws -> [String: Any] in
       guard let page = try self.document(file).page(at: number) else { throw PageProblem("That page isn't there.") }
       return try autoreleasepool { try Self.read(page) }
-    }
+    }.runOnQueue(work)
 
     /// The picture of a page, for when it is looked at. A long book would fill the iPhone with them.
     AsyncFunction("draw") { (file: URL, number: Int, picture: URL) throws in
@@ -29,7 +32,7 @@ public final class DocPagesModule: Module {
         let (_, size) = try Self.sizes(of: page)
         try Self.draw(page, size: size).jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
       }
-    }
+    }.runOnQueue(work)
 
     AsyncFunction("photo") { (file: URL, picture: URL) throws -> [String: Any] in
       guard let image = UIImage(contentsOfFile: file.path) else { throw PageProblem("That picture can't be opened.") }
@@ -41,7 +44,7 @@ public final class DocPagesModule: Module {
         try upright.jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
         return Self.answer(size, try Self.look(at: upright, size: size))
       }
-    }
+    }.runOnQueue(work)
   }
 
   private func document(_ file: URL) throws -> PDFDocument {

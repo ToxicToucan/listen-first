@@ -70,7 +70,7 @@ const over: Partial<Record<PackId, AbortController>> = {};
 export const stopPack = (id: PackId) => over[id]?.abort();
 
 type Wanted = { url: string; bytes: number; sha256: string };
-async function fetchFile(
+async function fetchOnce(
   { url, bytes, sha256 }: Wanted,
   part: File,
   signal: AbortSignal,
@@ -85,6 +85,21 @@ async function fetchFile(
   if ((await part.digest('SHA-256')).toLowerCase() !== sha256) throw new Error('A file didn’t arrive whole.');
 }
 
+/** Waits before another try, in milliseconds. A phone that goes from Wi-Fi to the street or is locked for a
+ * moment loses the connection, and nobody should have to tap again for that. */
+const tries = [1000, 3000, 8000, 15_000];
+async function fetchFile(wanted: Wanted, part: File, signal: AbortSignal, show: (now: number) => void) {
+  for (let at = 0; ; at++) {
+    try {
+      return await fetchOnce(wanted, part, signal, show);
+    } catch (error) {
+      if (signal.aborted || at >= tries.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, tries[at]));
+      if (signal.aborted) throw error;
+    }
+  }
+}
+
 /** True once it can talk. What arrived of Kokoro and Pokka before the connection broke is kept. */
 export async function getPack(id: PackId): Promise<boolean> {
   const { kind } = packState(id);
@@ -95,7 +110,8 @@ export async function getPack(id: PackId): Promise<boolean> {
   let shown = 0;
   const show = (bytes: number) => {
     const done = bytes / packs[id].bytes;
-    if (done - shown < 0.01 || signal.aborted) return;
+    // A file that starts again goes back a little.
+    if (Math.abs(done - shown) < 0.01 || signal.aborted) return;
     shown = done;
     set(id, { kind: 'loading', done });
   };
