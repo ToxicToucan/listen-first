@@ -92,7 +92,7 @@ const plain = (text: string) =>
 
 /** A dot after one of these doesn't end a sentence. */
 const short =
-  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|MM|Bd|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op)\.["”’)]*$/u;
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|Univ|Fr|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|MM|Bd|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op)\.["”’)]*$/u;
 /** "J.R.R. Tolkien" goes on and "in the U.S. The" doesn't, so the word that follows decides. */
 const letters = /(?:^|[\s("“])(?:\p{Lu}\.){2,}$/u;
 const starter =
@@ -257,6 +257,7 @@ function spoken(word: string, language: Language): string {
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
+    .replace(/^([CF])#/, '$1 sharp')
     .replace(/#(?!\d)/g, '')
     .replace(/\^(?!-?\d)|~(?!\d)/g, '')
     // A footnote, as in "word^12".

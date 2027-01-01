@@ -146,6 +146,10 @@ const short: Record<string, string> = {
   'and/or': 'and or',
   yoy: 'year over year',
   'viz.': 'namely',
+  'tsp.': 'teaspoons',
+  'tbsp.': 'tablespoons',
+  'univ.': 'university',
+  '.net': 'dot net',
   '@': 'at',
   '°c': 'degrees Celsius',
   '°f': 'degrees Fahrenheit',
@@ -207,6 +211,7 @@ const beforeName: Record<string, string> = {
   'Sen.': 'Senator',
   'Rep.': 'Representative',
   'Mt.': 'Mount',
+  'Fr.': 'Father',
   'Ft.': 'Fort',
 };
 /** Said this way only before a number, as in "Fig. 3". */
@@ -403,6 +408,7 @@ function coreWords(core: string): string | null {
     found = /^(mid|early|late|pre|post)[-–]((?:\d\d)?\d\d['’]?s)$/i.exec(core);
     if (found) return `${found[1]} ${coreWords(found[2]) ?? found[2]}`;
   }
+  if ((found = /^([A-F])\+$/.exec(core))) return `${found[1]} plus`;
   // All that follows has a number or a dot in it, and most words don't.
   if (!/[\d.]/.test(core)) return null;
   if ((found = /^(\d{1,2})[/](\d{1,2})[/](\d{4}|\d\d)$/.exec(core)))
@@ -437,6 +443,7 @@ function coreWords(core: string): string | null {
     return `${coreWords(amount) ?? amount} ${amount.endsWith('x') ? 'a' : 'per'} ${per[each]}`;
   if ((found = /^i([3579])-(\d\d)(\d{3})(\p{Lu}*)$/u.exec(core)))
     return `I ${found[1]}, ${found[2]} ${found[3]} ${found[4]}`.trim();
+  if ((found = /^(\d+)ish$/.exec(core))) return `${found[1]} ish`;
   if ((found = /^(\d+)in$/.exec(core))) return `${found[1]} ${isOne(found[1]) ? 'inch' : 'inches'}`;
   if ((found = /^U-?(1\d|2[0-3])['’]?s$/.exec(core))) return `under ${teams[Number(found[1]) - 10]}`;
   if ((found = /^(\d+\.\d+)s$/.exec(core))) return `${found[1]} seconds`;
@@ -554,6 +561,10 @@ export function sayWords(words: string[]): string[] {
       return void put(`${core.slice(0, 2)} ${core.slice(2)}`);
     if (/^\d+!$/.test(word) && words[at + 1] === '=') return void (said[at] = `${core} factorial`);
     if (/^fl\.?$/.test(low) && /^oz\b/.test(words[at + 1] ?? '')) return void put('fluid', '');
+    if (/^\d+-ft$/.test(core)) return void put(core.replace('ft', 'foot'), after);
+    // "16:9", but not the verse in "John 3:1".
+    if (/^\d+:\d$/.test(core) && !/^\p{Lu}/u.test(words[at - 1] ?? ''))
+      return void put(core.replace(':', ' to '));
     if (low === 'fl.' && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? '')) return void put('floor', after);
     if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
       return void put('century', after || (isLast ? '.' : ''));

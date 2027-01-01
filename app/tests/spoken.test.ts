@@ -100,6 +100,10 @@ it.each([
     'On Tuesday and Saturday, 5 years ago, he would say This. He sat.',
   ],
   ['The US forces, 1842--1909, US AND THEM', 'The U S forces, 1842 to 1909, US AND THEM'],
+  [
+    '¼ tsp. salt, a 6-ft. wall, 16:9 and John 3:1, C# at 7ish, a B+',
+    'one quarter teaspoons salt, a 6-foot wall, 16 to 9 and John 3:1, C sharp at 7 ish, a B plus',
+  ],
   ['Part III on D-Day, with AAA batteries', 'Part 3 on D-Day, with AAA batteries'],
   [
     'x² + y² = √2, 5! = 120, 1 ≠ ∞, 6.02e23',
