@@ -40,7 +40,9 @@ def run(*command, timeout=60, text=None):
     return done.stdout
 
 
-phones = [d for group in json.loads(run("xcrun", "simctl", "list", "devices", "available", "-j"))["devices"].values() for d in group]
+# The first answer of a new Mac can take minutes.
+listed = run("xcrun", "simctl", "list", "devices", "available", "-j", timeout=400)
+phones = [d for group in json.loads(listed)["devices"].values() for d in group]
 udid = ([d for d in phones if d["name"] == model] or [d for d in phones if d["name"].startswith("iPhone")])[-1]["udid"]
 
 
