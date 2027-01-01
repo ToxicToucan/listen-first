@@ -104,6 +104,12 @@ it.each([
     'apartment 4 B on the 2nd floor, 9 A M to 5 P M, by 21 25, 50 50',
   ],
   ["Siobhan's v2.0.1 by the IEEE, PIN 0420", "Shivawn's version 2.0.1 by the I triple E, PIN 0 4 2 0"],
+  [
+    '5 mg/kg, 2x/day, $12/mo and 20 Mbps',
+    '5 milligrams per kilogram, 2 times a day, 12 dollars per month and 20 megabits per second',
+  ],
+  ['A 3-year, $45 million deal in the mid-90s', 'A 3-year, 45 million dollar deal in the mid nineties'],
+  ["Q: a) Rock 'n' roll? A: Yes, at Lv. 9", 'Question: A, Rock and roll? Answer: Yes, at level 9'],
   ['Version 2.5 of A.I. and “B.”', 'Version 2.5 of A I and “B.”'],
 ])('says "%s"', (written, spoken) => {
   expect(speechOf(wordsOf(written)).text).toBe(spoken);
