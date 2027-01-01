@@ -62,8 +62,8 @@ export function Sheet({
     return () => move.stop();
   }, [isOpen, y]);
   if (!isThere) return null;
-  return (
-    <View style={[styles.clip, isAtBottom && styles.bottom]} pointerEvents="box-none">
+  const sheet = (
+    <View style={styles.clip} pointerEvents="box-none">
       <Animated.View
         {...handlers}
         onAccessibilityEscape={onClose}
@@ -76,6 +76,13 @@ export function Sheet({
         </View>
         {children}
       </Animated.View>
+    </View>
+  );
+  return isAtBottom ? (
+    sheet
+  ) : (
+    <View style={styles.onBar} pointerEvents="box-none">
+      {sheet}
     </View>
   );
 }
@@ -95,8 +102,9 @@ export const Beside = ({ onClose }: { onClose: () => void }) => (
 
 const styles = StyleSheet.create({
   // It comes out from behind the bar.
-  clip: { position: 'absolute', bottom: '100%', left: 0, right: 0, overflow: 'hidden' },
-  bottom: { bottom: 0 },
+  clip: { position: 'absolute', bottom: 0, left: 0, right: 0, overflow: 'hidden' },
+  // A line without a height on top of the bar. "100%" leaves out the bar's padding on iOS, so it stood too low.
+  onBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 0 },
   sheet: { borderTopWidth: 2, paddingHorizontal: 14, paddingBottom: gap.md },
   top: { height: 24, alignItems: 'center', justifyContent: 'center' },
   grip: { width: 44, height: 4 },

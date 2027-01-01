@@ -33,7 +33,8 @@ export type Narration = {
   sampleWord: number;
 };
 /** At a time, in milliseconds, or at the end of the section or page. A sentence is always said to its end. */
-export type Sleep = { until: number } | 'part';
+/** `minutes` is how long it was set for, which its key shows. */
+export type Sleep = { until: number; minutes?: number } | 'part';
 /** The voice that was picked first, and then those that step in for it. Behind them all is the iPhone's own. */
 type Voice = { source: VoiceSource; voice: string };
 export type Choice = {

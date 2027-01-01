@@ -154,11 +154,12 @@ def check(name):
                 if name.startswith("Goes back") or not find("Back"):
                     break
                 for _ in range(6):  # On a page that is scrolled down, the key is above the screen.
-                    if expect("Back")["y"] > 0:
+                    if (find("Back") or {"y": 1})["y"] > 0:
                         break
                     ui("swipe", 120, 200, 120, 600, "--duration", "0.2")
                     time.sleep(1)
-                tap("Back")
+                if find("Back"):  # A page that was still going away is gone by now.
+                    tap("Back")
             go()
             print(f"✓ {name} ({time.time() - began:.0f} s)", flush=True)
         except Exception as error:
@@ -281,7 +282,7 @@ def _():
     tap("Stop after 15 minutes")
     tap("Skip 15 seconds")
     expect("Forward 15 seconds")
-    assert any("stops in 15 min" in label for label, _ in elements()), "the bar doesn't tell of the timer"
+    assert any("% · stops in 15 min" in label for label, _ in elements()), "the bar doesn't tell of the timer"
     shot("choices")
     tap("Skip 5 seconds")
     tap("Off")

@@ -24,6 +24,8 @@ const timers = [15, 30, 60];
 export function Listening() {
   const { doc, sections, pages } = useDesk();
   const isTimed = useNarrationPart((now) => now.sleep !== null);
+  const minutesSet = useNarrationPart(({ sleep }) => (sleep && sleep !== 'part' ? (sleep.minutes ?? 0) : 0));
+  const timer = useNarrationPart((now) => sleepWords(now.sleep) ?? '');
   const isPart = useNarrationPart((now) => now.sleep === 'part');
   const most = useWindowDimensions().height * 0.5;
   const [inside, setInside] = useState(0);
@@ -66,14 +68,15 @@ export function Listening() {
           />
         </Choices>
       )}
-      <Choices name={isTimed ? 'Sleep timer is on' : 'Sleep timer, in minutes'}>
+      <Choices name={timer ? `Sleep timer, ${timer}` : 'Sleep timer, in minutes'}>
         <Key label="Off" isOn={!isTimed} onPress={() => narrator.setSleep(null)} style={styles.key} />
         {timers.map((minutes) => (
           <Key
             key={minutes}
             label={String(minutes)}
             says={`Stop after ${minutes} minutes`}
-            onPress={() => narrator.setSleep({ until: Date.now() + minutes * 60_000 })}
+            isOn={minutes === minutesSet}
+            onPress={() => narrator.setSleep({ until: Date.now() + minutes * 60_000, minutes })}
             style={styles.key}
           />
         ))}
