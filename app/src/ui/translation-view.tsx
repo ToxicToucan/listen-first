@@ -7,6 +7,7 @@ import type { Meaning, Translation } from '@/domain/translation';
 
 import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
+import { useDeck } from './use-store';
 
 export function Colored({
   text,
@@ -15,6 +16,7 @@ export function Colored({
   color,
   size,
   rowHeight = 1.5,
+  lined = [],
 }: {
   text: string;
   pieces: Piece[];
@@ -22,18 +24,24 @@ export function Colored({
   color: string;
   size: number;
   rowHeight?: number;
+  /** Words with a line under them, in their own color. */
+  lined?: { from: number; to: number }[];
 }) {
-  const parts: { text: string; phrase: number }[] = [];
-  let end = 0;
-  for (const { from, to, phrase } of pieces) {
-    parts.push({ text: text.slice(end, from), phrase: -1 }, { text: text.slice(from, to), phrase });
-    end = to;
-  }
-  parts.push({ text: text.slice(end), phrase: -1 });
+  // It is cut where a color or a line starts or ends.
+  const cuts = [...pieces, ...lined].flatMap(({ from, to }) => [from, to]);
+  const edges = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
+  const isIn = (at: number) => (one: { from: number; to: number }) => one.from <= at && at < one.to;
+  const parts = edges.slice(0, -1).map((from, at) => ({
+    text: text.slice(from, edges[at + 1]),
+    phrase: pieces.find(isIn(from))?.phrase ?? -1,
+    isLined: lined.some(isIn(from)),
+  }));
   return (
     <Words selectable color={color} style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
-      {parts.map(({ text: part, phrase }, at) => (
-        <Text key={at} style={phrase >= 0 && { color: colors[phrase % colors.length] }}>
+      {parts.map(({ text: part, phrase, isLined }, at) => (
+        <Text
+          key={at}
+          style={[phrase >= 0 && { color: colors[phrase % colors.length] }, isLined && styles.lined]}>
           {part}
         </Text>
       ))}
@@ -55,6 +63,8 @@ export function TranslationView({
 }) {
   const theme = useTheme();
   const { phrases: colors } = theme;
+  const { deck } = useDeck();
+  const lined = found.words.filter(({ card }) => card);
   return (
     <>
       <Box
@@ -73,6 +83,7 @@ export function TranslationView({
             colors={colors}
             color={theme.text}
             size={21}
+            lined={lined}
           />
         </View>
       </Box>
@@ -97,7 +108,9 @@ export function TranslationView({
               accessibilityHint="Opens its meanings"
               onPress={() => onPick(word)}
               style={[styles.word, { borderColor: word === picked ? theme.mainLine : 'transparent' }]}>
-              <Words color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}>
+              <Words
+                color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
+                style={word.card && styles.lined}>
                 {word.word}
               </Words>
               <Words kind="small" color={theme.muted}>
@@ -107,7 +120,9 @@ export function TranslationView({
           ))}
         </View>
         <Words kind="small" color={theme.muted} style={styles.hint}>
-          Tap a word for all its meanings.
+          {lined.length > 0 && deck
+            ? `Tap a word for all its meanings. Underlined words are in ${deck.file.name}.`
+            : 'Tap a word for all its meanings.'}
         </Words>
       </Box>
     </>
@@ -116,6 +131,7 @@ export function TranslationView({
 
 const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
+  lined: { textDecorationLine: 'underline' },
   words: { padding: gap.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', padding: gap.sm, gap: 2 },
   word: {

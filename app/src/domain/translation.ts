@@ -1,5 +1,6 @@
 /** A sentence in both languages, with the parts that belong together and what each word means by itself. */
 
+import type { Deck, DeckWord } from './deck';
 import { bareWord, Dictionary, shortMeaning, sortedFor, type Entry } from './dictionary';
 import { meaningsOf, partsOf, type Part } from './gloss';
 import type { Language } from './language';
@@ -14,6 +15,8 @@ export type Meaning = Part & {
   /** What our own list says about a small word. */
   own: string[];
   entries: Entry[];
+  /** Its card in the player's own deck. */
+  card: DeckWord | null;
 };
 export type Translation = {
   french: string;
@@ -88,6 +91,7 @@ export function translationOf(
   found: { text: string; marks: Mark[] },
   single: Map<string, string>,
   dictionary = new Dictionary(),
+  deck: Deck | null = null,
 ): Translation {
   const places = placesToMark(text, language);
   const phrases = phrasesOf(places.length, found.text, found.marks);
@@ -121,7 +125,9 @@ export function translationOf(
         own[0] ??
         entries.map((entry) => shortMeaning(entry, part.word, here)).find(Boolean) ??
         (alone && alone !== part.word.toLowerCase() ? alone : (here ?? part.word)));
-    return { ...part, phrase: inside[0]?.phrase ?? -1, short, here, own, entries };
+    // "Répète" is on the card of "répéter".
+    const card = deck?.find([part.word, ...entries.map(({ base }) => base)]) ?? null;
+    return { ...part, phrase: inside[0]?.phrase ?? -1, short, here, own, entries, card };
   });
   return { french, english, frenchPieces, englishPieces, words };
 }
@@ -141,7 +147,8 @@ function hereOf(english: string, pieces: Piece[], phrases: number[]): string | n
 }
 
 /** Meanings in a line, for a card to learn. */
-export const meaningsIn = ({ short, own, entries, word }: Meaning): string => {
+export const meaningsIn = ({ short, own, entries, card, word }: Meaning): string => {
+  if (card) return card.meaning.replace(/\n/g, ', ');
   const all = own.length > 0 ? own : (entries[0]?.meanings.slice(0, 3) ?? []);
   return all.length > 0 ? all.join(', ') : short === word ? '' : short;
 };

@@ -7,6 +7,7 @@ import { assetText } from '@/files/asset-text';
 import { translator } from '@/translate/translator';
 import type { TranslatorState } from '@/translate/translator.types';
 
+import { decks, openDeck } from './deck';
 import { store } from './store';
 
 /** `null` is one that didn't work. */
@@ -86,6 +87,7 @@ async function translate(text: string, language: Language): Promise<Translation>
   const [dictionary, found] = await Promise.all([
     openDictionary(),
     translator.translate(text, placesToMark(text, language), language),
+    openDeck(),
   ]);
   const unknown = unknownIn(language === 'fr' ? text : found.text, dictionary).filter(
     (word) => !single.has(word),
@@ -93,8 +95,17 @@ async function translate(text: string, language: Language): Promise<Translation>
   // Without the single words the rest is still worth showing.
   const meanings = unknown.length > 0 ? await translator.single(unknown).catch(() => []) : [];
   unknown.forEach((word, at) => meanings[at] && single.set(word, meanings[at].toLowerCase()));
-  return translationOf(text, language, found, single, dictionary);
+  return translationOf(text, language, found, single, dictionary, decks.get().deck);
 }
+
+// With another deck, other words have a card.
+let marked = decks.get().deck;
+decks.subscribe(() => {
+  const { deck } = decks.get();
+  if (deck === marked) return;
+  marked = deck;
+  translating.set({ done: new Map() });
+});
 
 /** The language of something that was typed. French is what is learned here, so it wins when nothing is clear. */
 export const typedLanguage = (text: string): Language => languageOf(text, 'fr');

@@ -35,6 +35,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "fflate": "^0.8.4",
+    "fzstd": "^0.1.1",
     "htmlparser2": "^12.0.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.0",

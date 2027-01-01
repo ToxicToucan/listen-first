@@ -9,6 +9,7 @@ import os
 import plistlib
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -489,6 +490,45 @@ def _():
     listen(1, "write-heard")
     tap("Back")
     expect("Your text")
+    tap("Back")
+
+
+def make_deck(file):
+    """Two cards of our own, as Anki 2.1 writes them: a table with Anki's own way to sort, which a phone doesn't have."""
+    data = file.with_suffix(".db")
+    data.unlink(missing_ok=True)
+    db = sqlite3.connect(data)
+    db.create_collation("unicase", lambda a, b: (a.lower() > b.lower()) - (a.lower() < b.lower()))
+    db.executescript(
+        "CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL COLLATE unicase,"
+        " config blob NOT NULL, PRIMARY KEY (ntid, ord)) WITHOUT ROWID;"
+        "CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid);"
+        "CREATE TABLE notes (id integer PRIMARY KEY, mid integer NOT NULL, flds text NOT NULL);"
+    )
+    db.executemany("INSERT INTO fields VALUES (1, ?, ?, '')", enumerate(["Word", "Definition"]))
+    db.executemany("INSERT INTO notes VALUES (?, 1, ?)", [(1, "la lampe\x1flamp"), (2, "remonter\x1fto wind up")])
+    db.commit()
+    db.close()
+    with zipfile.ZipFile(file, "w") as deck:
+        deck.write(data, "collection.anki21")
+
+
+@check("Keeps a deck from Anki")
+def _():
+    # French is on since "Switches the extras on".
+    deck = Path("/tmp/Sample deck.apkg")
+    make_deck(deck)
+    share(deck, "Sample deck.apkg")
+    expect("Words of Sample deck", 30)
+    tap("Settings")
+    scroll_to("Extras:")
+    tap("Extras:")
+    scroll_to("My words")
+    tap("My words")
+    scroll_to("2 words.")
+    shot("deck")
+    tap("Back")
+    tap("Back")
     tap("Back")
 
 

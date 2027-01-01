@@ -1,17 +1,18 @@
 /** A small dictionary that comes up for one word: what it is, all it can mean, and what it means in this sentence. */
 
 import { useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { bareWord, kindOf } from '@/domain/dictionary';
+import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
+import { merged } from '@/domain/merged';
 import { meaningsIn, type Meaning, type Translation } from '@/domain/translation';
 import { isKept, keepWord } from '@/state/study';
 
 import { Key, Words } from './parts';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
-import { useStudy } from './use-store';
+import { useDeck, useStudy } from './use-store';
 
 type WordSheetProps = {
   found: Translation;
@@ -57,7 +58,11 @@ function Entries({
   const most = useWindowDimensions().height * 0.42;
   const [inside, setInside] = useState(0);
   const isThere = isKept(kept, word.word);
-  const { entries, own, here, short } = word;
+  const { entries, own, here, short, card } = word;
+  const { deck } = useDeck();
+  const both = card && merged(card.meaning, entries);
+  const aboutIt = (entry: Entry) =>
+    [bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ');
   // Our own list is only for words that the dictionary doesn't have.
   const alone = own.length > 0 ? own : [short];
   return (
@@ -89,10 +94,35 @@ function Entries({
         // Without anything to scroll, a swipe down closes it wherever it starts.
         scrollEnabled={inside > most}
         onContentSizeChange={(_, tall) => setInside(tall)}>
-        {entries.map((entry) => (
+        {card && both && (
+          <View>
+            <Words kind="small" color={theme.onBarMuted}>
+              <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
+              {both.same && ` · ${aboutIt(both.same)}`}
+            </Words>
+            {both.lines.map(({ text, added }, at) => (
+              <Words key={text} color={theme.onBar}>
+                <Text style={{ color: theme.onBarDeck }}>
+                  {both.lines.length > 1 ? `${at + 1}. ${text}` : text}
+                </Text>
+                {added}
+              </Words>
+            ))}
+            {!!card.line && (
+              <View style={styles.example}>
+                <View style={styles.grow}>
+                  <Words color={theme.onBarDeck}>{card.line}</Words>
+                  {!!card.english && <Words color={theme.onBarDeck}>{card.english}</Words>}
+                </View>
+                <Key icon="speaker" says="Hear the example" onPress={() => onHear(card.line)} />
+              </View>
+            )}
+          </View>
+        )}
+        {(both?.rest ?? entries).map((entry) => (
           <View key={`${entry.base} ${entry.kind} ${entry.meanings[0]}`}>
             <Words kind="small" color={theme.onBarMuted}>
-              {[bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ')}
+              {aboutIt(entry)}
             </Words>
             {entry.meanings.map((meaning, at) => (
               <Words key={meaning} color={theme.onBar}>
@@ -101,7 +131,7 @@ function Entries({
             ))}
           </View>
         ))}
-        {entries.length === 0 && alone[0] !== here && alone[0] !== word.word && (
+        {!card && entries.length === 0 && alone[0] !== here && alone[0] !== word.word && (
           <Words color={theme.onBar}>{alone.join(', ')}</Words>
         )}
       </ScrollView>
@@ -113,5 +143,6 @@ const styles = StyleSheet.create({
   all: { gap: gap.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   grow: { flex: 1 },
+  example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });

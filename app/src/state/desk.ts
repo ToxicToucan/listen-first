@@ -74,6 +74,7 @@ import { nobody } from '@/voice/source';
 import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
+import { takeDeck } from './deck';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
 /** Some words that were held. `text` is what stands there. */
@@ -830,11 +831,21 @@ const nameOnly = (name: string) =>
     .trim();
 
 const voiceEnding = 'safetensors';
+const deckEnding = 'apkg';
 /** A file or a photo. It always gets a place of its own in Recent. A voice goes to the others. */
 export async function takeFile(file: string, name: string, type = '', how: How = {}): Promise<void> {
   await start();
   const ending = endingOf(name) || endingOf(file.split('?')[0]);
   if (ending === voiceEnding) return takeVoice(file, name);
+  if (ending === deckEnding) {
+    const title = nameOnly(name);
+    const isThere = await takeDeck(file, title);
+    return tell(
+      isThere
+        ? `Words of ${title} are underlined when you translate.`
+        : 'There are no words in that deck that can be read.',
+    );
+  }
   const mine = ++turn;
   set({ busy: 'Opening it…' });
   try {

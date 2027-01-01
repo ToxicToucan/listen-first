@@ -6,6 +6,7 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 
 - **Departure Mono**, copyright 2022–2024 Helena Zhang. SIL Open Font License 1.1, in [app/assets/fonts/DepartureMono-LICENSE.txt](app/assets/fonts/DepartureMono-LICENSE.txt).
 - **IBM Plex Mono**, copyright 2017 IBM Corp. with Reserved Font Name "Plex". [SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt). It is installed as a package.
+- **fzstd**, copyright 2020 Arjun Barrett. MIT License. It is installed as a package, and opens newer decks from Anki.
 - **PDF.js**, by Mozilla. Apache License 2.0. `app/public/pdf.worker.min.mjs` is a copy from the package, for the browser preview.
 - **expo-speech**, copyright 650 Industries. MIT License. `app/patches` has our change.
 - **kokoro-coreml**, by Matt Mireles. Apache License 2.0. `app/pods/KokoroVoice.podspec` says which parts are used.
