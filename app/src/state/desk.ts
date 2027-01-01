@@ -27,6 +27,8 @@ import {
   withLess,
   withoutHeaders,
 } from '@/domain/page-rules';
+import { fileBehind, nameBehind } from '@/domain/address';
+import { lettersOf } from '@/domain/letters';
 import { articleIn, bookIn, wordFileIn } from '@/domain/markup';
 import {
   type Box,
@@ -829,11 +831,16 @@ export async function takeAddress(address: string, isAdding = false): Promise<vo
       headers: { Accept: 'text/html,application/pdf,*/*' },
     });
     if (!answer.ok) throw new Error('no page');
-    if (/pdf/.test(answer.headers.get('Content-Type') ?? '')) {
-      if (mine === turn) tell('That link is a PDF. Open it in Safari, and share it from there.');
-      return;
+    const ending = fileBehind(answer.headers.get('Content-Type') ?? '', address);
+    if (ending) {
+      over.abort();
+      clearTimeout(timer);
+      set({ busy: 'Getting the file…' });
+      const file = await fetchFile(address, {}, `${mine}.${ending}`);
+      if (mine === turn) await takeFile(file, nameBehind(address, ending));
+      return dropFetched(file);
     }
-    const html = await answer.text();
+    const html = lettersOf(new Uint8Array(await answer.arrayBuffer()));
     if (mine !== turn) return;
     const isPlainText = /text\/plain/.test(answer.headers.get('Content-Type') ?? '');
     const { title, paragraphs } = isPlainText
@@ -851,8 +858,16 @@ export async function takeAddress(address: string, isAdding = false): Promise<vo
 
 const pictureEnding = /^(jpe?g|png|heic|heif|webp|gif|tiff?)$/;
 const endingOf = (name: string) => /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
+/** A name from a link has signs such as `%20` in it, and one from the PC can have a real "%". */
+const unsigned = (name: string) => {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+};
 const nameOnly = (name: string) =>
-  decodeURIComponent(name)
+  unsigned(name)
     .replace(/\.[a-z0-9]+$/i, '')
     .replace(/[_]+/g, ' ')
     .trim();
@@ -892,7 +907,7 @@ export async function takeFile(file: string, name: string, type = '', how: How =
       const { title, chapters } = bookIn(bytes);
       return await takeParagraphs(some(chapters), title || nameOnly(name), false, origin);
     }
-    const text = new TextDecoder().decode(bytes);
+    const text = lettersOf(bytes);
     if (/^x?html?$/.test(ending)) {
       const { title, paragraphs } = articleIn(text);
       return await takeParagraphs(some([paragraphs]), title || nameOnly(name), false, origin);
@@ -903,7 +918,9 @@ export async function takeFile(file: string, name: string, type = '', how: How =
     tell(
       error instanceof Error && /password/.test(error.message)
         ? error.message
-        : 'There is no text to read in that file.',
+        : error instanceof Error && error.message === 'locked'
+          ? 'This book is locked by the shop it came from, so only the shop’s own app can open it.'
+          : 'There is no text to read in that file.',
     );
   } finally {
     if (mine === turn || desk.busy === 'Opening it…') set({ busy: null });

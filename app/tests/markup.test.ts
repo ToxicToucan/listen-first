@@ -73,3 +73,50 @@ test('columns with the same name belong together, and a list of other stories do
     ...Array<string>(6).fill(long),
   ]);
 });
+
+test('a Word file from another country keeps its headings, and a text box is read once', () => {
+  const style = (id: string, name: string) =>
+    `<w:style w:styleId="${id}"><w:name w:val="${name}"/></w:style>`;
+  const line = (id: string, text: string) =>
+    `<w:p><w:pPr><w:pStyle w:val="${id}"/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const box = line('Normal', 'In a box.');
+  const xml = `<w:document><w:body>${line('TM1', 'Le phare 3')}${line('Titre1', 'Le phare')}<w:p><w:r><w:t>La lampe.</w:t></w:r><w:r><mc:AlternateContent><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r></w:p></w:body></w:document>`;
+  const styles = `<w:styles>${style('Titre1', 'heading 1')}${style('TM1', 'toc 1')}${style('Normal', 'Normal')}</w:styles>`;
+  const file = zipSync({ 'word/document.xml': strToU8(xml), 'word/styles.xml': strToU8(styles) });
+  expect(wordFileIn(file)).toEqual([
+    { text: 'Le phare', isHead: true },
+    { text: 'La lampe.', isHead: false },
+    { text: 'In a box.', isHead: false },
+  ]);
+});
+
+const bookOf = (page: string, more: Record<string, Uint8Array> = {}) =>
+  zipSync({
+    'META-INF/container.xml': strToU8('<container><rootfile full-path="book.opf"/></container>'),
+    'book.opf': strToU8(
+      '<package><manifest><item id="a" href="one.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>',
+    ),
+    'one.xhtml': strToU8(page),
+    ...more,
+  });
+
+test('a book is read without its page numbers, and an empty tag takes nothing with it', () => {
+  const page =
+    '<html><body><p>The lamp <span epub:type="pagebreak" id="p9"/>burns.<a epub:type="noteref" href="#n">1</a></p><div role="doc-pagebreak">10</div><script src="a.js"/><p>All night.</p><video>No video.</video></body></html>';
+  expect(bookIn(bookOf(page)).chapters).toEqual([
+    [
+      { text: 'The lamp burns.', isHead: false },
+      { text: 'All night.', isHead: false },
+    ],
+  ]);
+});
+
+test('a book that is locked says so', () => {
+  const lock = (file: string) => ({
+    'META-INF/encryption.xml': strToU8(
+      `<encryption><enc:CipherData><enc:CipherReference URI="${file}"/></enc:CipherData></encryption>`,
+    ),
+  });
+  expect(() => bookIn(bookOf('\u0001\u0002', lock('one.xhtml')))).toThrow('locked');
+  expect(bookIn(bookOf('<p>Free.</p>', lock('fonts/a.otf'))).chapters).toHaveLength(1);
+});

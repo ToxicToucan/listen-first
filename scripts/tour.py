@@ -331,6 +331,12 @@ def _():
     listen(3, "pdf")
 
 
+@check("Gets a PDF behind a link")
+def _():
+    paste("https://raw.githubusercontent.com/ToxicToucan/listen-first/main/scripts/samples/plain.pdf")
+    listen(3, "pdf-link")
+
+
 @check("Asks for the order of columns")
 def _():
     share(samples / "columns.pdf", "Two columns.pdf")

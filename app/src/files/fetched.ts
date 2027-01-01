@@ -1,4 +1,4 @@
-/** Fetches a file from the PC at home to this phone. */
+/** Fetches a file from the PC at home, or from a link, to this phone. */
 
 import { Directory, File, Paths } from 'expo-file-system';
 

@@ -7,8 +7,8 @@ import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
-import { mayOpen, pageFor, shortAddress } from '@/domain/address';
-import { takePage, tell } from '@/state/desk';
+import { looksLikeFile, mayOpen, pageFor, shortAddress } from '@/domain/address';
+import { takeAddress, takePage, tell } from '@/state/desk';
 import { Field } from '@/ui/field';
 import { Note } from '@/ui/note';
 import { goBack } from '@/ui/page';
@@ -64,6 +64,7 @@ export default function Web() {
     setStart(next);
   };
   const listen = () => {
+    if (looksLikeFile(shown)) return void takeAddress(shown);
     setAsking(true);
     if (loaded === 1) askPage();
     else wait.current = setTimeout(askPage, longestLoad);

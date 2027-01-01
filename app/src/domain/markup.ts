@@ -7,7 +7,7 @@ import { isTag, isText, type ChildNode, type Document, type Element } from 'domh
 import type { Paragraph } from './text';
 
 const skipped = new Set(
-  'script style noscript template svg math nav footer aside form button select iframe figure sup head'.split(
+  'script style noscript template svg math nav footer aside form button select textarea iframe figure sup head video audio object canvas'.split(
     ' ',
   ),
 );
@@ -26,6 +26,9 @@ function isSkipped(tag: Element): boolean {
   // `data-unseen` is what our own browser says isn't shown.
   if ('hidden' in tag.attribs || 'data-unseen' in tag.attribs || tag.attribs['aria-hidden'] === 'true')
     return true;
+  // A printed book's page numbers, and the numbers of its notes.
+  const kind = `${tag.attribs['epub:type'] ?? ''} ${tag.attribs.role ?? ''}`;
+  if (/\b(pagebreak|noteref)\b/.test(kind)) return true;
   if (['body', 'html', 'article', 'main'].includes(tag.name)) return false;
   return unwanted.test(`${tag.attribs.class ?? ''} ${tag.attribs.id ?? ''}`.replace(/_/g, ' '));
 }
@@ -66,6 +69,12 @@ function* tagsIn(node: Document | Element): Generator<Element> {
 const find = (node: Document | Element, name: string) => {
   for (const tag of tagsIn(node)) if (tag.name === name) return tag;
   return null;
+};
+
+const isInside = (tag: Element, name: string): boolean => {
+  for (let { parent } = tag; parent && isTag(parent); { parent } = parent)
+    if (parent.name === name) return true;
+  return false;
 };
 
 const wordsIn = (tag: Element): string =>
@@ -162,22 +171,44 @@ export function articleIn(html: string): { title: string; paragraphs: Paragraph[
   return { title, paragraphs };
 }
 
-/** The text of a Word file. Its headings are named by their style. */
+/** What belongs to a paragraph of a Word file itself, without the boxes that stand in it. */
+function* partsOf(paragraph: Element): Generator<Element> {
+  for (const child of paragraph.children) {
+    if (!isTag(child) || child.name === 'w:p') continue;
+    yield child;
+    yield* partsOf(child);
+  }
+}
+
+/** The text of a Word file. Its headings and its table of contents are named by their style. */
 export function wordFileIn(file: Uint8Array): Paragraph[] {
-  const inside = unzipSync(file, { filter: ({ name }) => name === 'word/document.xml' })['word/document.xml'];
+  const files = unzipSync(file, { filter: ({ name }) => /^word\/(document|styles)\.xml$/.test(name) });
+  const inside = files['word/document.xml'];
   if (!inside) throw new Error('no text');
+  // The names are in English in every Word, and the IDs aren't: in a French one "heading 1" is "Titre1".
+  const names = new Map<string, string>();
+  const styles = files['word/styles.xml'];
+  for (const tag of styles ? tagsIn(parseDocument(strFromU8(styles), { xmlMode: true })) : []) {
+    if (tag.name !== 'w:style') continue;
+    names.set(tag.attribs['w:styleId'], find(tag, 'w:name')?.attribs['w:val'] ?? '');
+  }
   const found: Paragraph[] = [];
   for (const tag of tagsIn(parseDocument(strFromU8(inside), { xmlMode: true }))) {
-    if (tag.name !== 'w:p') continue;
+    // An old Word gets a second copy of each text box.
+    if (tag.name !== 'w:p' || isInside(tag, 'mc:Fallback')) continue;
     let text = '';
-    let isHead = false;
+    let style = '';
     let isItem = false;
-    for (const part of tagsIn(tag)) {
+    for (const part of partsOf(tag)) {
       if (part.name === 'w:t') text += part.children.map((one) => (isText(one) ? one.data : '')).join('');
-      else if (part.name === 'w:tab' || part.name === 'w:br') text += ' ';
-      else if (part.name === 'w:pStyle') isHead = /^(heading|title)/i.test(part.attribs['w:val'] ?? '');
+      else if (part.name === 'w:tab' || part.name === 'w:br' || part.name === 'w:cr') text += ' ';
+      else if (part.name === 'w:noBreakHyphen') text += '-';
+      else if (part.name === 'w:pStyle') style = part.attribs['w:val'] ?? '';
       else if (part.name === 'w:numPr') isItem = true;
     }
+    const name = names.get(style) || style;
+    if (/^toc ?\d/i.test(name)) continue;
+    const isHead = /^(heading|title)/i.test(name);
     if (tidy(text)) found.push({ text: (isItem && !isHead ? '• ' : '') + tidy(text), isHead });
   }
   return found;
@@ -188,7 +219,8 @@ export function bookIn(file: Uint8Array): { title: string; chapters: Paragraph[]
   const files = unzipSync(file, { filter: ({ name }) => /\.(x?html?|opf|xml)$/i.test(name) });
   const read = (name: string, xmlMode = true) => {
     const found = files[name] ?? files[decodeURIComponent(name)];
-    return found ? parseDocument(strFromU8(found), { xmlMode }) : null;
+    // Books close empty tags in themselves. Without that a `<script/>` would take the rest of the page with it.
+    return found ? parseDocument(strFromU8(found), { xmlMode, recognizeSelfClosing: true }) : null;
   };
   const container = read('META-INF/container.xml');
   const path = container && find(container, 'rootfile')?.attribs['full-path'];
@@ -203,6 +235,13 @@ export function bookIn(file: Uint8Array): { title: string; chapters: Paragraph[]
     if (tag.name === 'itemref' && tag.attribs.linear !== 'no') order.push(tag.attribs.idref);
     if (tag.name === 'dc:title') title ||= wordsIn(tag);
   }
+  // Books from a shop can be locked, and then only the shop's own app opens them. Locked fonts don't matter.
+  const locks = read('META-INF/encryption.xml');
+  const locked = new Set<string>();
+  for (const tag of locks ? tagsIn(locks) : []) {
+    if (/CipherReference$/.test(tag.name)) locked.add(decodeURIComponent(tag.attribs.URI ?? ''));
+  }
+  if (order.some((id) => locked.has(decodeURIComponent(places.get(id) ?? '')))) throw new Error('locked');
   const chapters = order.flatMap((id) => {
     const page = places.get(id) && read(places.get(id)!, false);
     const paragraphs = page ? paragraphsIn(find(page, 'body') ?? page) : [];
