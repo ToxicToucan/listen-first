@@ -11,6 +11,8 @@ export type Merged = {
   rest: Entry[];
 };
 
+/** How a deck says what a word is, as in "(n.f.)". */
+const kindMark = /^\((?:n\. ?(?:m|f|mf)|v|adj|adv|prep|conj|pron|intj)\.\)\s*/;
 const inBrackets = /\(([^)]*)\)/g;
 const bare = (text: string) =>
   text
@@ -59,9 +61,12 @@ export function merged(meaning: string, entries: Entry[]): Merged {
       }),
     }))
     .filter(({ meanings }) => meanings.length > 0);
+  // "(n.f.) war" under "noun, feminine" says it twice. Different ones, as "to be" and "being", stay.
+  const marks = new Set(lines.map(({ text }) => kindMark.exec(text)?.[0].trim()));
+  const isTwice = same !== null && marks.size === 1;
   return {
     lines: lines.map(({ text, words, notes }) => ({
-      text,
+      text: isTwice ? text.replace(kindMark, '') : text,
       added: words.map((word) => `, ${word}`).join('') + (notes.length > 0 ? ` (${notes.join('; ')})` : ''),
     })),
     same,

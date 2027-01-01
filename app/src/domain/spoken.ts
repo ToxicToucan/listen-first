@@ -142,26 +142,31 @@ const around = /^([("“‘'[]*)(.*?)([)"”’'\],;:.!?…]*)$/su;
 /** The mark that the voice should still hear after a word that was replaced. */
 const heard = (tail: string) => /[.!?…]/.exec(tail)?.[0] ?? /[,;:]/.exec(tail)?.[0] ?? (tail ? ',' : '');
 
+// Made once. Made for each word, they took most of the time before a long text was heard.
+const prices = new RegExp(String.raw`^([$€£])(${number})[-–][$€£]?(${number})$`);
+const cost = new RegExp(String.raw`^([$€£])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i');
+const priceAfter = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£])$`);
+const measure = new RegExp(String.raw`^((?:${number})(?:\.\d+)?)(${unitNames})$`);
+
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
   let found: RegExpExecArray | null;
   if (Object.hasOwn(fractions, core)) return fractions[core];
+  // All that follows has a number or a dot in it, and most words don't.
+  if (!/[\d.]/.test(core)) return null;
   if ((found = /^(\d{1,2})[/](\d{1,2})[/](\d{4}|\d\d)$/.exec(core)))
     return dateWords(Number(found[1]), Number(found[2]), found[3]);
   if ((found = /^(\d{4})-(\d\d)-(\d\d)$/.exec(core)))
     return dateWords(Number(found[2]), Number(found[3]), found[1]);
   if ((found = /^(?:\+?1-)?(?:\d{3}-)?\d{3}-\d{4}$/.exec(core)))
     return core.replace('+', '').split('-').map(digits).join(', ');
-  if ((found = new RegExp(String.raw`^([$€£])(${number})[-–][$€£]?(${number})$`).exec(core)))
-    return `${found[2]} to ${found[3]} ${coins[found[1]].many}`;
-  if ((found = new RegExp(String.raw`^([$€£])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i').exec(core)))
+  if ((found = prices.exec(core))) return `${found[2]} to ${found[3]} ${coins[found[1]].many}`;
+  if ((found = cost.exec(core)))
     return moneyWords(found[1], found[2], found[3], sizes[found[4]?.toLowerCase()]);
-  if ((found = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£])$`).exec(core)))
-    return moneyWords(found[3], found[1], found[2]);
+  if ((found = priceAfter.exec(core))) return moneyWords(found[3], found[1], found[2]);
   if ((found = /^(\d{1,2}(?::\d\d)?)([ap])\.?m$/i.exec(core)))
     return `${found[1]} ${found[2].toUpperCase()} M`;
-  if ((found = new RegExp(String.raw`^((?:${number})(?:\.\d+)?)(${unitNames})$`).exec(core)))
-    return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
+  if ((found = measure.exec(core))) return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
   if ((found = /^(\d+(?:\.\d+)?)([KkMB])$/.exec(core)) && !/^[248]K$/.test(core))
     return `${found[1]} ${sizes[found[2].toLowerCase()]}`;
   if ((found = /^['’]?(\d\d)?([2-9])0['’]?s$/.exec(core))) {

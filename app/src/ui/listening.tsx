@@ -90,8 +90,10 @@ export function Listening() {
 /** These three are also on the page of settings, where the words have another color. */
 export function SpeedChoice({ color }: { color?: string }) {
   const speed = useNarrationPart((now) => now.speed);
+  // Beside the page on an open iPhone Duo six in a row are narrower than "0.75".
+  const [isNarrow, setNarrow] = useState(false);
   return (
-    <Choices color={color} name="Speed">
+    <Choices color={color} name="Speed" onWidth={(width) => setNarrow(width < 340)}>
       {speeds.map((one) => (
         <Key
           key={one}
@@ -99,7 +101,7 @@ export function SpeedChoice({ color }: { color?: string }) {
           says={`${one} times as fast`}
           isOn={one === speed}
           onPress={() => setSpeed(one)}
-          style={styles.key}
+          style={[styles.key, isNarrow && styles.third]}
         />
       ))}
     </Choices>
@@ -137,10 +139,12 @@ export function ScreenChoice({ color }: { color?: string }) {
 export function Choices({
   name,
   color,
+  onWidth,
   children,
 }: {
   name: string;
   color?: string;
+  onWidth?: (width: number) => void;
   children: React.ReactNode;
 }) {
   const theme = useTheme();
@@ -149,7 +153,11 @@ export function Choices({
       <Words kind="small" color={color ?? theme.onBarMuted}>
         {name}
       </Words>
-      <View style={styles.keys}>{children}</View>
+      <View
+        style={styles.keys}
+        onLayout={onWidth && (({ nativeEvent }) => onWidth(nativeEvent.layout.width))}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -157,7 +165,8 @@ export function Choices({
 const styles = StyleSheet.create({
   all: { gap: gap.md, paddingBottom: gap.sm, paddingRight: 3 },
   group: { gap: 6 },
-  keys: { flexDirection: 'row', gap: 4 },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   key: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 0, width: undefined },
+  third: { flexBasis: '30%' },
   wide: { flexGrow: 2.4, flexBasis: 0, paddingHorizontal: 0 },
 });

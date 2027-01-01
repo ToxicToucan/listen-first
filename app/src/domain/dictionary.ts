@@ -50,7 +50,7 @@ export class Dictionary {
     for (const one of this.lines.get(base)?.split('\t') ?? []) {
       const at = one.search(/[:=]/);
       const [kind, gender, rest] = [one[0], one.slice(1, at), one.slice(at + 1)];
-      if (one[at] === ':') found.push({ base, kind, gender, meanings: rest.split('¦') });
+      if (one[at] === ':') found.push({ base, kind, gender, meanings: withoutRepeats(rest.split('¦')) });
       // A form of a form, as a plural of a feminine, is followed twice.
       else if (depth < 2) found.push(...this.of(rest, depth + 1).filter((other) => other.kind === kind));
     }
@@ -61,6 +61,18 @@ export class Dictionary {
         ) === at,
     );
   }
+}
+
+const partsOf = (meaning: string) => meaning.split(/[;,]/).map((one) => one.trim());
+/** "To comprise" says nothing new after "to include; to comprise". */
+function withoutRepeats(meanings: string[]): string[] {
+  const said = new Set<string>();
+  return meanings.filter((meaning) => {
+    const parts = partsOf(meaning);
+    const isNew = parts.some((part) => !said.has(part));
+    parts.forEach((part) => said.add(part));
+    return isNew;
+  });
 }
 
 const wordsIn = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
