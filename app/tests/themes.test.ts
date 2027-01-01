@@ -31,6 +31,8 @@ test.each(themeIds)('%s can be read, and its light is easy to see', (id) => {
     words.map((_, at) => [at, true]),
   );
   expect(new Set(theme.phrases).size).toBe(5);
+  for (const color of theme.phrases) expect(contrast(color, theme.phraseLit)).toBeGreaterThan(3);
+  expect(contrast(theme.phraseLit, theme.surface)).toBeGreaterThan(1.12);
   // What is from the deck has to look different from the words around it.
   expect(distance(theme.onBarDeck, theme.onBar)).toBeGreaterThan(75);
   expect(contrast(theme.word, theme.lit)).toBeGreaterThan(2.4);

@@ -22,6 +22,8 @@ export type Theme = Palette & {
   onWord: string;
   /** Words that belong together in two languages, on a surface. */
   phrases: string[];
+  /** The light behind a phrase that is said, in both languages. Its color stays readable. */
+  phraseLit: string;
   /** What comes from the player's own deck, behind the same words as `onBar`. */
   onBarDeck: string;
 };
@@ -80,6 +82,10 @@ function finish(palette: Palette): Theme {
   const lit = mix(surface, accent, 0.26);
   const isClear = contrast(accent, lit) >= 2.5;
   const under = palette.isSolid ? palette.stripe : palette.header;
+  const phrases = phrasesOn(surface);
+  let share = 0.45;
+  while (share > 0.14 && phrases.some((color) => contrast(color, mix(surface, accent, share)) < 3.2))
+    share -= 0.03;
   const reads = (color: string, on: string, other: string) => (contrast(color, on) >= 4.5 ? color : other);
   return {
     ...palette,
@@ -91,7 +97,8 @@ function finish(palette: Palette): Theme {
     onLit: text,
     word: isClear ? accent : selected,
     onWord: isClear ? onAccent : onSelected,
-    phrases: phrasesOn(surface),
+    phrases,
+    phraseLit: mix(surface, accent, share),
     onBarDeck: deckOn(palette),
   };
 }

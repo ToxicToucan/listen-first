@@ -2,11 +2,12 @@
 
 import { getStringAsync } from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { type ScrollViewInstance, StyleSheet, View } from 'react-native';
 
 import type { Meaning, Translation } from '@/domain/translation';
-import { linesOf } from '@/domain/text';
+import type { Language } from '@/domain/language';
+import { linesIn } from '@/domain/text';
 import { narrator, translateDone, translateShows } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
 import { readStudy } from '@/state/study';
@@ -20,13 +21,14 @@ import { TranslationView } from '@/ui/translation-view';
 import { useDesk } from '@/ui/use-desk';
 import { useTranslating } from '@/ui/use-store';
 
-const hear = (text: string, isSlow: boolean) => {
-  const [line] = linesOf([{ text, isHead: false }], 'heard');
-  if (line) narrator.preview({ ...line, language: 'fr' }, isSlow ? 0.75 : 1);
-};
+const hear = (text: string, language: Language, isSlow: boolean) =>
+  narrator.preview(linesIn(text, language, language), isSlow ? 0.75 : 1);
+/** A word of the dictionary. It has a name of its own, so nothing of the sentence is lit. */
+const hearWord = (text: string) => narrator.preview(linesIn(text, 'fr', 'word'), 1);
 
 export default function Translate() {
   const theme = useTheme();
+  const page = useRef<ScrollViewInstance>(null);
   const { lines } = useDesk();
   const { line: asked, text: given } = useLocalSearchParams<{ line?: string; text?: string }>();
   const [line, setLine] = useState(asked === undefined ? -1 : Number(asked));
@@ -54,6 +56,8 @@ export default function Translate() {
   useEffect(() => translateShows(isReading ? line : -1), [isReading, line]);
   // The voice goes on when this page goes away.
   useEffect(() => translateDone, []);
+  // Another sentence makes this one quiet.
+  useEffect(() => () => narrator.hush(), [text]);
 
   const paste = async () => {
     const copied = (await getStringAsync().catch(() => '')).trim();
@@ -65,16 +69,11 @@ export default function Translate() {
   return (
     <Page
       title="Translate"
+      scroller={page}
+      isWide
       right={isReading && <Key label="Read on" icon="play" isMain onPress={goBack} />}
       over={
-        found && (
-          <WordSheet
-            found={found}
-            word={word}
-            onClose={() => setPicked(null)}
-            onHear={(said) => hear(said, false)}
-          />
-        )
+        found && <WordSheet found={found} word={word} onClose={() => setPicked(null)} onHear={hearWord} />
       }>
       {isReading ? (
         <View style={styles.keys}>
@@ -128,6 +127,7 @@ export default function Translate() {
           picked={word}
           onPick={(one) => setPicked({ in: found, word: one })}
           onHear={hear}
+          page={page}
         />
       ) : (
         text !== '' && (

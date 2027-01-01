@@ -79,3 +79,16 @@ test('no word is left without a meaning, also when the translator has no single 
   // The sentence says that it is the verb.
   expect(one('signe').entries[0].base).toBe('signer');
 });
+
+test('the words around one tell a noun from a verb', () => {
+  const first = (french: string, name: string) =>
+    translationOf(french, 'fr', { text: '', marks: [] }, new Map(), dictionary).words.find(
+      ({ word }) => word === name,
+    )?.entries[0];
+  const story = "Orla monte les marches, remonte l'horloge de la vieille lampe, et compte deux cents tours.";
+  expect(first(story, 'monte')?.base).toBe('monter');
+  expect(first(story, 'remonte')?.base).toBe('remonter');
+  expect(first(story, 'compte')?.base).toBe('compter');
+  expect(first(story, 'lampe')?.base).toBe('lampe');
+  expect(first('Il ouvre un compte.', 'compte')?.kind).toBe('n');
+});

@@ -78,13 +78,34 @@ const says = (meaning: string, here: string) => {
   return wordsIn(meaning.replace(/\([^)]*\)/g, '')).some((one) => there.some((other) => isAlike(one, other)));
 };
 
+const after = (words: string) => new Set(words.split(' '));
+const namers = after(
+  "le la l' les un une des du au aux ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs chaque quelques plusieurs deux trois quatre cinq six sept huit neuf dix cent cents",
+);
+const doers = after("je j' tu il elle on nous vous ils elles se s' me m' te t' ne n' y qui");
+
+/** If the words around one make it a noun or a verb: "la monte" or "Orla monte les marches". */
+export function kindAround(text: string, { from, to }: { from: number; to: number }): 'n' | 'v' | null {
+  const before = text.slice(0, from);
+  const word = /([\p{L}]+['’]?)\s*$/u.exec(before)?.[1] ?? '';
+  const last = bareWord(word);
+  if (namers.has(last)) return 'n';
+  if (doers.has(last)) return 'v';
+  const next = bareWord(/^\s*(\p{L}+['’]?)/u.exec(text.slice(to))?.[1] ?? '');
+  // A name, or the start of something, and then what is done to a thing.
+  const isStart = !word || last === 'et' || last === 'ou' || /^\p{Lu}/u.test(word);
+  return isStart && namers.has(next) ? 'v' : null;
+}
+
 /** Puts what fits this sentence first, among the kinds of word and among the meanings. */
-export function sortedFor(entries: Entry[], here: string | null): Entry[] {
-  if (!here) return entries;
+export function sortedFor(entries: Entry[], here: string | null, around: 'n' | 'v' | null = null): Entry[] {
+  const isAround = ({ kind }: Entry) => Number(kind === around);
+  if (!here) return [...entries].sort((a, b) => isAround(b) - isAround(a));
   const isFit = (meaning: string) => says(meaning, here);
   // "Is signing" is the verb, where "sign" could be both.
   const isVerb = /\b(is|are|was|were|will|to|has|have)\b|(ing|ed)\b/i.test(here);
-  const fits = ({ kind, meanings }: Entry) => (isFit(meanings[0]) ? 2 : 0) + Number(isVerb && kind === 'v');
+  const fits = (entry: Entry) =>
+    (isFit(entry.meanings[0]) ? 2 : 0) + (around ? isAround(entry) : Number(isVerb && entry.kind === 'v'));
   return entries
     .map((entry) => ({ ...entry, meanings: fitFirst(entry.meanings, isFit) }))
     .sort((a, b) => fits(b) - fits(a));

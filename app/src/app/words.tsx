@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { dueNow, type StudyWord } from '@/domain/study';
-import { linesOf } from '@/domain/text';
+import { linesIn } from '@/domain/text';
 import { dropDeck, openDeck } from '@/state/deck';
 import { narrator, tell } from '@/state/desk';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
@@ -14,10 +14,7 @@ import { gap, useTheme } from '@/ui/theme';
 import { pickFile } from '@/ui/pick';
 import { useDeck, useStudy } from '@/ui/use-store';
 
-const hear = (text: string) => {
-  const [line] = linesOf([{ text, isHead: false }], 'heard');
-  if (line) narrator.preview({ ...line, language: 'fr' });
-};
+const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'heard'));
 
 export default function StudyWords() {
   const theme = useTheme();

@@ -1,7 +1,7 @@
 /** A sentence in both languages, with the parts that belong together and what each word means by itself. */
 
 import type { Deck, DeckWord } from './deck';
-import { bareWord, Dictionary, shortMeaning, sortedFor, type Entry } from './dictionary';
+import { bareWord, Dictionary, kindAround, shortMeaning, sortedFor, type Entry } from './dictionary';
 import { meaningsOf, partsOf, type Part } from './gloss';
 import type { Language } from './language';
 import { phrasesOf, type Mark, type Piece } from './phrases';
@@ -69,20 +69,53 @@ export const unknownIn = (french: string, dictionary: Dictionary): string[] => [
   ),
 ];
 
-/** The largest letters that fit in a box, with rows broken between words. A letter of the font is 0.6 wide. */
+/** A letter of the font is 0.6 as wide as it is high. */
+const letterWidth = 0.6;
+/** Where each row starts when words are put in rows of this many letters. */
+export function rowStarts(text: string, letters: number): number[] {
+  const starts = [0];
+  for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+    const end = index + word.length;
+    if (end - starts.at(-1)! > letters && index > starts.at(-1)!) starts.push(index);
+    // A word that is longer than a row goes on in the next.
+    while (end - starts.at(-1)! > letters) starts.push(starts.at(-1)! + Math.max(1, letters));
+  }
+  return starts;
+}
+export const lettersIn = (width: number, size: number): number =>
+  Math.max(1, Math.floor((width + 0.01) / (size * letterWidth)));
+
+/** The largest letters that fit in a box, with rows broken between words. */
 export function sizeFor(text: string, width: number, height: number, rowHeight: number): number {
-  const words = text.split(/\s+/);
+  const longest = Math.max(...text.split(/\s+/).map((word) => word.length));
   for (let size = 20; size > 6; size -= 0.5) {
-    const most = Math.floor(width / (size * 0.6));
-    let [rows, at] = [1, 0];
-    for (const { length } of words) {
-      if (at > 0 && at + 1 + length > most) [rows, at] = [rows + 1, 0];
-      at += length + (at > 0 ? 1 : 0);
-    }
-    const fits = words.every(({ length }) => length <= most);
-    if (fits && rows * Math.round(size * rowHeight) <= height) return size;
+    const letters = lettersIn(width, size);
+    if (longest <= letters && rowStarts(text, letters).length * size * rowHeight <= height) return size;
   }
   return 6;
+}
+
+export const rowOf = (size: number): number => Math.round(size * 1.5);
+/**
+ * The letters for two texts that should be in view together, and how high each may be. They get smaller until both
+ * fit. Below the smallest size they scroll instead, and a short one leaves its room to the other.
+ */
+export function fitBoth(
+  texts: [string, string],
+  { width, height, largest, isBeside }: { width: number; height: number; largest: number; isBeside: boolean },
+): { size: number; heights: [number, number] } {
+  const smallest = Math.min(15, largest);
+  for (let size = largest; ; size = Math.max(smallest, size - 1)) {
+    const tall = texts.map((text) => rowStarts(text, lettersIn(width, size)).length * rowOf(size));
+    const isFit = isBeside ? Math.max(...tall) <= height : tall[0] + tall[1] <= height;
+    if (isFit) return { size, heights: [tall[0], tall[1]] };
+    if (size > smallest) continue;
+    const least = 3 * rowOf(size);
+    if (isBeside) return { size, heights: [Math.max(least, height), Math.max(least, height)] };
+    const half = Math.max(least, height / 2);
+    const share = (own: number, other: number) => Math.min(own, Math.max(half, height - other));
+    return { size, heights: [share(tall[0], tall[1]), share(tall[1], tall[0])] };
+  }
 }
 
 export function translationOf(
@@ -117,7 +150,7 @@ export function translationOf(
     const own = meaningsOf(part.word) ?? [];
     // A name stays as it is written.
     const isName = !!here && /^\p{Lu}/u.test(part.word) && bareWord(here) === bareWord(part.word);
-    const entries = isName ? [] : sortedFor(dictionary.of(part.word), here);
+    const entries = isName ? [] : sortedFor(dictionary.of(part.word), here, kindAround(french, part));
     const alone = single.get(part.word.toLowerCase());
     const short = isName
       ? part.word
