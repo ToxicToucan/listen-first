@@ -99,7 +99,7 @@ const starter =
   /^["“‘'(]*(?:The|This|That|These|Those|There|It|He|She|They|We|You|I|His|Her|Its|Their|Our|My|In|On|At|As|For|From|But|And|So|If|When|While|After|Before|However|What|Who|Why|How|Then)(?![\p{L}.-])/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Aa]pt|[Ll]v|[Vv]ol|[Aa]rt|[Éé]d|[Ee]nv|th|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Aa]pt|[Ll]v|tabl|[Vv]ol|[Aa]rt|[Éé]d|[Ee]nv|th|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -172,7 +172,7 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[@≠=≈+&<>≤≥×÷±§]$/;
+const englishSign = /^%[.,;:!?)]*$|^[@≠=≈+&<>≤≥×÷±§]$/;
 const frenchSign = /^[%€$£&+=°§][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;

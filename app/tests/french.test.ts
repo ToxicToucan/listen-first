@@ -56,6 +56,7 @@ it.each([
   ],
   ['Il mesure 1m80 et court 12 s.', 'Il mesure un mètre 80 et court 12 secondes.'],
   ['Ctrl+C dans notes.txt pour 12 €/mois', 'contrôle C dans notes point txt pour 12 euros par mois.'],
+  ['Ex. : St-Malo, le 2nd tour, max. 30', 'exemple: Saint Malo, le second tour, maximum 30'],
   ['Les 3/4 dans C:\\Mes\\Jeux', 'Les trois quarts dans C, Mes, Jeux'],
 ])('says "%s"', (written, said) => {
   expect(speechOf(wordsOf(written, 'fr')).text).toBe(said);

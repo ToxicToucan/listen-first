@@ -27,6 +27,12 @@ const short: Record<string, string> = {
   'n°': 'numéro',
   nº: 'numéro',
   'n°s': 'numéros',
+  'max.': 'maximum',
+  'min.': 'minimum',
+  '2nd': 'second',
+  '2nde': 'seconde',
+  '2nds': 'seconds',
+  '2ndes': 'secondes',
 };
 const beforeNumber: Record<string, string> = {
   'chap.': 'chapitre',
@@ -38,6 +44,8 @@ const beforeNumber: Record<string, string> = {
   'fig.': 'figure',
   'no.': 'numéro',
   'th.': 'thermostat',
+  'éd.': 'édition',
+  'tabl.': 'tableau',
 };
 /** After a number. */
 const units: Record<string, string> = {
@@ -54,6 +62,7 @@ const units: Record<string, string> = {
   '€/h': "euros de l'heure",
   '€/mois': 'euros par mois',
   '€/an': 'euros par an',
+  '€/jour': 'euros par jour',
   '€/m^2': 'euros le mètre carré',
   'min.': 'minutes',
   'm^2': 'mètres carrés',
@@ -84,6 +93,11 @@ const beforeName: Record<string, string> = {
   'Dr.': 'Docteur',
   Pr: 'Professeur',
   Me: 'Maître',
+  St: 'Saint',
+  Ste: 'Sainte',
+  Gal: 'Général',
+  Cdt: 'Commandant',
+  Cne: 'Capitaine',
 };
 
 const keys: Record<string, string> = {
@@ -130,6 +144,9 @@ export function sayFrench(words: string[]): string[] {
     }
     if (/^l['’]av\.$/.test(core) && /^\p{Lu}/u.test(next)) return put("l'avenue");
     if (low === 'p.' && /^ex\.?[,;:)]*$/i.test(next)) return put('par');
+    const saint = /^(Ste?)-(\p{Lu}.*)$/u.exec(core);
+    if (saint) return put(`${beforeName[saint[1]]} ${saint[2]}`);
+    if (low === 'ex.' && (tail.startsWith(':') || !next)) return put('exemple');
     if (/^ex\.?$/.test(low) && /^\(?p\.$/i.test(before)) return put('exemple');
     if (Object.hasOwn(days, core)) return put(days[core], mark(tail) || (isLast ? '.' : ''));
     if (Object.hasOwn(units, core) && /^\d[\d,.]*$/.test(before))

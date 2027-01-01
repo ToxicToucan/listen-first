@@ -154,6 +154,7 @@ const short: Record<string, string> = {
   'ph.d.': 'P H D',
   '24/7': '24 7',
   '=': 'equals',
+  '%': 'percent',
   '≈': 'about',
   '≠': 'is not',
   '∞': 'infinity',
