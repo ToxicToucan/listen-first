@@ -4,6 +4,7 @@ import { requireOptionalNativeModule, type NativeModule } from 'expo';
 
 import type { Mark } from '@/domain/phrases';
 
+import { madeUp } from './made-up';
 import type { Translator, TranslatorState } from './translator.types';
 
 declare class Native extends NativeModule {
@@ -19,7 +20,7 @@ declare class Native extends NativeModule {
 }
 const native = requireOptionalNativeModule<Native>('Translator');
 
-export const translator: Translator = {
+const apples: Translator = {
   state: async () => (native ? native.state('fr', 'en') : 'none'),
   download: async () => (native ? native.download('fr', 'en') : false),
   async translate(text, words, from) {
@@ -31,3 +32,6 @@ export const translator: Translator = {
     return native.single(words, 'fr', 'en');
   },
 };
+
+/** Only the app for a simulator has this on, to try the pages there. The file for an iPhone never does. */
+export const translator = process.env.EXPO_PUBLIC_MADE_UP === 'yes' ? madeUp : apples;

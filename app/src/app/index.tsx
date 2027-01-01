@@ -1,14 +1,16 @@
 /** The first page: Paste in front, other ways in under it, and what was read lately. */
 
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, toggleNext, type Desk } from '@/state/desk';
+import { openDoc, readRecent, removeDoc, toggleNext, type Desk } from '@/state/desk';
 import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
+import type { IconName } from '@/ui/icons';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
 import { pickFile, takePhoto } from '@/ui/pick';
@@ -16,11 +18,34 @@ import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
 
+/** Everything here starts something new. The order is the owner's. */
+const ways: { name: string; says: string; icon: IconName; open: () => void }[] = [
+  { name: 'Write', says: 'Write something to hear', icon: 'write', open: () => router.push('/write') },
+  {
+    name: 'Comic',
+    says: 'Pick the pages of a comic',
+    icon: 'comic',
+    open: () => void takePhoto('library', { kind: 'comic' }),
+  },
+  { name: 'File', says: 'Open a file', icon: 'file', open: () => void pickFile() },
+  {
+    name: 'Photo',
+    says: 'Pick photos to read',
+    icon: 'photo',
+    open: () => void takePhoto('library', { kind: 'page' }),
+  },
+  { name: 'Camera', says: 'Take a photo of a page', icon: 'camera', open: () => void takePhoto('camera') },
+  { name: 'Web', says: 'Open a website', icon: 'web', open: () => router.push('/web') },
+];
+
 export default function Home() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const desk = useDesk();
   // What is heard goes on here, so it can also be stopped here.
+  useFocusEffect(useCallback(() => readRecent(), []));
+  // While nothing was opened yet, the keys say what they are. After that the room is worth more.
+  const isNew = desk.isReady && desk.recent.length === 0;
   const isHeard = useNarrationPart(({ status }) => status === 'playing' || status === 'paused');
   return (
     <View style={styles.fill}>
@@ -42,42 +67,16 @@ export default function Home() {
         </View>
         <PasteKey isLarge />
         <View style={styles.keys}>
-          <Key
-            says="Write something to hear"
-            icon="write"
-            isTall
-            onPress={() => router.push('/write')}
-            style={styles.way}
-          />
-          <Key
-            says="Pick the pages of a comic"
-            icon="comic"
-            isTall
-            onPress={() => void takePhoto('library', { kind: 'comic' })}
-            style={styles.way}
-          />
-          <Key says="Open a file" icon="file" isTall onPress={() => void pickFile()} style={styles.way} />
-          <Key
-            says="Pick photos to read"
-            icon="photo"
-            isTall
-            onPress={() => void takePhoto('library', { kind: 'page' })}
-            style={styles.way}
-          />
-          <Key
-            says="Take a photo of a page"
-            icon="camera"
-            isTall
-            onPress={() => void takePhoto('camera')}
-            style={styles.way}
-          />
-          <Key
-            says="Open a website"
-            icon="web"
-            isTall
-            onPress={() => router.push('/web')}
-            style={styles.way}
-          />
+          {ways.map(({ name, says, icon, open }) => (
+            <View key={icon} style={styles.way}>
+              <Key says={says} icon={icon} isTall onPress={open} style={styles.wide} />
+              {isNew && (
+                <Words kind="small" color={theme.onBackgroundMuted} numberOfLines={1} style={styles.name}>
+                  {name}
+                </Words>
+              )}
+            </View>
+          ))}
         </View>
         <French />
         <VoiceOffer />
@@ -186,6 +185,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
   way: { flex: 1, paddingHorizontal: 2 },
+  wide: { width: '100%', paddingHorizontal: 2 },
+  name: { textAlign: 'center', marginTop: gap.sm },
   side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },

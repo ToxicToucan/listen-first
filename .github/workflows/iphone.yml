@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: app/simulator-app
-          key: simulator-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'app/patches/**', 'app/plugins/**', 'app/pods/**', 'app/modules/**', 'pokka/**') }}
+          key: simulator-2-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'app/patches/**', 'app/plugins/**', 'app/pods/**', 'app/modules/**', 'pokka/**') }}
       # The voice Pokka is written in Rust. It is only built again when its folder changes.
       - id: pokka
         if: steps.built.outputs.cache-hit != 'true'
@@ -85,6 +85,8 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
+          # A simulator has no translator, so the pages for it get made-up sentences there, and only there.
+          if [ "$TASK" = simulator ]; then export EXPO_PUBLIC_MADE_UP=yes; fi
           cd ios
           workspace=$(ls -d *.xcworkspace)
           if [ "$TASK" = simulator ]; then

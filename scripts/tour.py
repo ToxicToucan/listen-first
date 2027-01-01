@@ -466,11 +466,97 @@ def _():
     paste(lesson)
     listen(1, "before-translate")
     tap("Translate this sentence")
-    # A simulator has no translator, so the page has to say so, and still show the sentence.
+    # A simulator has no translator, so its build has made-up sentences. Everything else is as on an iPhone.
     expect("Send to Google Translate")
-    print("translator:", [label[:90] for label, _ in elements()], flush=True)
+    expect("Hear the English")
+    print("translated:", [label[:90] for label, _ in elements()], flush=True)
     shot("translate")
+    # A word opens its meanings, and a swipe down puts them away.
+    word = next(label for label, _ in elements() if re.fullmatch(r"[\w'’]+, .+", label) and not label.startswith("Word"))
+    tap(word)
+    sheet = expect("Keep ")
+    shot("meanings")
+    print("meanings:", [label[:90] for label, _ in elements()], flush=True)
+    tap("Keep ")
+    expect("In your words")
+    ui("swipe", int(sheet["x"] - 120), int(sheet["y"]), int(sheet["x"] - 120), int(sheet["y"] + 260), "--duration", "0.3")
+    time.sleep(1.5)
+    shot("meanings-away")
+    assert not find("In your words"), "the swipe didn't put it away"
+    for language in ("English", "French"):
+        tap(f"Hear the {language}")
+        time.sleep(1)
+        for number in range(3):
+            shot(f"heard-{language}-{number}")
+        if find("Stop"):
+            tap("Stop")
+    tap("The next sentence")
+    expect("Hear the English")
     tap("Back")
+    expect("Pause")
+    tap("Pause")
+
+
+@check("Translates the whole text")
+def _():
+    paste(lesson)
+    listen(1, "before-whole")
+    tap("Translate this sentence")
+    tap("Translate the whole text")
+    expect("Show one sentence")
+    shot("whole")
+    for language in ("French", "English"):
+        tap(f"Hear the {language} from here")
+        for number in range(4):
+            time.sleep(1.5)
+            shot(f"whole-{language}-{number}")
+        if find("Stop"):
+            tap("Stop")
+    tap("Larger")
+    # The French words of a line are parts of one text, so this taps where its first word is.
+    frame = next(f for label, f in elements() if label.startswith("Le billet") or label.startswith("Elle compte"))
+    ui("tap", int(frame["x"] + 12), int(frame["y"] + 10))
+    expect("Read from this sentence")
+    shot("whole-meanings")
+    tap("Read from this sentence")
+    time.sleep(2)
+    shot("whole-from-there")
+    tap("Smaller")
+    tap("Show one sentence")
+    expect("Hear the English")
+    shot("whole-to-one")
+    tap("Back")
+    expect("Pause")
+    tap("Pause")
+
+
+@check("Practices a word that was kept")
+def _():
+    tap("My words")
+    shot("words")
+    tap("Show what it means")
+    shot("words-shown")
+    tap("Knew it")
+    expect("All 1")
+    shot("words-after")
+    tap("Back")
+
+
+@check("Changes the name of a text, and finds a word in it")
+def _():
+    paste(story)
+    listen(1, "before-name")
+    tap("Pause")
+    tap("The last lamp")
+    write(" two", isGoing=True)
+    shot("named")
+    print("name:", [label[:60] for label, _ in elements()][:6], flush=True)
+    tap("Find, marks and contents")
+    tap("Words in this text")
+    write("crank")
+    expect("Found 1")
+    shot("found")
+    tap("Read from: ")
     expect("Pause")
     tap("Pause")
 
