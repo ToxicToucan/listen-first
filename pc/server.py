@@ -10,6 +10,7 @@ import argparse
 import hmac
 import json
 import os
+import queue
 import secrets
 import select
 import socket
@@ -137,12 +138,34 @@ class Studio:
             self.state = f"The voice didn’t start: {error}"
 
     def say(self, text, voice, is_over):
-        with self.lock:
-            if is_over():
-                return
-            speaking, speaker = self._ready(voice)
-            self.state = "Ready"
-            yield from speaking.say(text, speaker, is_over)
+        """Gives the pieces of a line. They are made on a thread of their own, so a phone that went out of reach
+        in the middle of one doesn't keep the next one waiting until its connection is given up."""
+        made = queue.SimpleQueue()
+        left = threading.Event()
+
+        def make():
+            try:
+                with self.lock:
+                    is_unwanted = lambda: left.is_set() or is_over()
+                    if not is_unwanted():
+                        speaking, speaker = self._ready(voice)
+                        self.state = "Ready"
+                        for piece in speaking.say(text, speaker, is_unwanted):
+                            if left.is_set():
+                                break
+                            made.put(piece)
+                made.put(None)
+            except Exception as error:
+                made.put(error)
+
+        threading.Thread(target=make, daemon=True).start()
+        try:
+            while (piece := made.get()) is not None:
+                if isinstance(piece, Exception):
+                    raise piece
+                yield piece
+        finally:
+            left.set()
 
 
 def is_far(address):

@@ -27,8 +27,14 @@ export class Take {
   private readonly times: { word: number; from: number }[] = [];
   private readonly over = new AbortController();
 
-  constructor(source: VoiceSource, voice: string, line: Line, tell: () => void, practice = noPractice) {
-    void this.fill(source, voice, line, tell, practice);
+  constructor(
+    source: VoiceSource,
+    voice: string,
+    line: Line,
+    tell: () => void,
+    readonly practiced = noPractice,
+  ) {
+    void this.fill(source, voice, line, tell, practiced);
   }
 
   private async fill(source: VoiceSource, voice: string, line: Line, tell: () => void, practice: Practice) {

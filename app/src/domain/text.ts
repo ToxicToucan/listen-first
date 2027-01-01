@@ -1,5 +1,6 @@
 /** Turns pasted text into paragraphs and lines, and works out how each word is said. */
 
+import { sayFrench } from './spoken-french';
 import { languageOf, type Language } from './language';
 import { sayWords } from './spoken';
 
@@ -81,7 +82,10 @@ const plain = (text: string) =>
 
 /** A dot after one of these doesn't end a sentence. */
 const short =
-  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
+/** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
+const shortBeforeNumber =
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -98,7 +102,10 @@ export function sentencesOf(text: string): string[] {
     /[.!?…]+(?:["”’')\]]|\s?»)*(?:\[\d+\])*\s+(?=(?:["“‘'([]|«\s?)*[\p{Lu}\p{N}])|[。！？]/gu,
   )) {
     const to = index + end.length;
-    if (!short.test(text.slice(start, to).trimEnd())) push(to);
+    const before = text.slice(start, to).trimEnd();
+    if (short.test(before)) continue;
+    if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;
+    push(to);
   }
   push(text.length);
   return found;
@@ -124,8 +131,8 @@ const placesOf = (text: string) => [...text.matchAll(/\S+/g)].map(({ index, 0: w
 export function wordsOf(text: string, language: Language = 'en'): Word[] {
   const places = placesOf(text.replace(sources, (found) => ' '.repeat(found.length)));
   const signs = language === 'fr' ? frenchSign : englishSign;
-  const own = places.map(({ word }) => (signs.test(word) ? word : spoken(word)));
-  const said = language === 'fr' ? own : sayWords(own);
+  const own = places.map(({ word }) => (signs.test(word) ? word : spoken(word, language)));
+  const said = language === 'fr' ? sayFrench(own) : sayWords(own);
   // A dot that stood behind a source belongs to the word before it. So does a mark that French puts a space before.
   places.forEach(({ word }, at) => {
     if (at > 0 && /^[.!?;:…]+$/.test(word) && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += word;
@@ -133,19 +140,22 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   return places.map(({ index, word }, at) => ({ from: index, to: index + word.length, say: said[at] }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[=≈+&]$/;
+const englishSign = /^[=≈+&<>≤≥×÷±]$/;
 const frenchSign = /^[%€$£&+=°][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
 
 /** An address is read as its site, and marks that are only for the eye are left out. */
-function spoken(word: string): string {
+function spoken(word: string, language: Language): string {
   const link = /^[(<["“]*(?:https?:\/\/|www\.)([^\s/?#)>\]]+)[^\s]*?([.,;:!?)]*)$/i.exec(word);
+  if (link && language === 'fr')
+    return `lien vers ${link[1].replace(/^www\./, '').replace(/\.(?=\p{L})/gu, ' point ')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
   if (link) return `link to ${link[1].replace(/^www\./, '')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
   const said = word
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
-    .replace(/[*_`#|<>~^•‣◦▪●■□→←↑↓✓✔]+/g, '')
+    .replace(/#(?!\d)/g, '')
+    .replace(/[*_`|<>~^•‣◦▪●■□→←↑↓✓✔]+/g, '')
     .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
   if (/^[-–—]+$/.test(said)) return '—';
   return /[\p{L}\p{N}]/u.test(said) ? said : '';

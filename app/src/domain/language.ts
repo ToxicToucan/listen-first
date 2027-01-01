@@ -5,12 +5,12 @@ export type Language = 'en' | 'fr';
 const setOf = (words: string) => new Set(words.split(' '));
 // Words that are common in both, such as "on", "or" and "son", say nothing and are left out.
 const french = setOf(
-  'le la les un une des du de et est sont était être avec pour dans sur pas ne que qui quoi où ce cette ces ' +
+  'le la les un une des à du de et est sont était être avec pour dans sur pas ne que qui quoi où ce cette ces ' +
     'je tu il elle nous vous ils elles mon ma mes ton ta tes sa ses notre votre leur leurs au aux mais donc ' +
     'car très bien plus moins tout tous toute toutes aussi comme quand comment pourquoi parce chez sans sous ' +
     'entre avant après depuis toujours jamais encore déjà ici là peu beaucoup fait faire dit dire va vais ' +
     'avait ont avons avez suis êtes sommes peut peux veux veut faut deux trois quatre cinq jour jours homme ' +
-    'femme petit petite grand grande',
+    'femme hommes femmes enfants petit petite grand grande petits petites grands grandes dix huit neuf cent mille',
 );
 const english = setOf(
   'the of and to in is are was were be been it its that this these those with for from by at he she they we ' +

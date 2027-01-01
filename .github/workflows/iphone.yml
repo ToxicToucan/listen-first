@@ -162,7 +162,7 @@ jobs:
           ios=app/modules/stream-player/ios
           xcrun -sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios18.0-simulator" -c $ios/SoundAttempt.m -o "$RUNNER_TEMP/attempt.o"
           build -suppress-warnings -D JAM -import-objc-header $ios/SoundAttempt.h "$RUNNER_TEMP/attempt.o" $ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
-          xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 240
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 120
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:

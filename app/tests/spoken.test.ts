@@ -7,6 +7,32 @@ import { speechOf, wordsOf } from '@/domain/text';
 
 // The reading test: made-up lines, and exactly what every voice gets for them.
 it.each([
+  ['It was -5°C, then -3 outside.', 'It was minus 5 degrees Celsius, then minus 3 outside.'],
+  ['On Jan. 5 and Sept. 12 for ¥3,000.', 'On January 5 and September 12 for 3,000 yen.'],
+  [
+    'Chapter IV of World War II, and World War I was worse.',
+    'Chapter 4 of World War 2, and World War 1 was worse.',
+  ],
+  [
+    "Henry VIII's wives, Elizabeth I, and Louis XIV.",
+    "Henry the 8th's wives, Elizabeth the 1st, and Louis the 14th.",
+  ],
+  ['The chapter I wrote, and Mary I think, on an IV', 'The chapter I wrote, and Mary I think, on an IV'],
+  ['II. Final Fantasy VII, Super Bowl LVIII', '2. Final Fantasy 7, Super Bowl 58'],
+  ['CPUs, APIs and TVs in A380s, an A380 at 50x', "CPU's, API's and TV's in A380s, an A 380 at 50 times"],
+  [
+    'Lt. Col. Gray met Gov. Hill near Mt. Hood.',
+    'Lieutenant Colonel Gray met Governor Hill near Mount Hood.',
+  ],
+  ['See §4 or #1, says @name at 5\'10".', 'See section 4 or number 1, says at name at 5 foot 10.'],
+  [
+    'If 3 < 5 and x > y, open Home > Settings',
+    'If 3 is less than 5 and X is more than Y, open Home Settings',
+  ],
+  [
+    'An MP3 on a PS5, H2O, COVID-19, 7/8 of his/her govt.',
+    'An MP 3 on a PS 5, H2O, COVID-19, seven eighths of his or her government',
+  ],
   ['It costs $3.50 now.', 'It costs 3 dollars and 50 cents now.'],
   ['Only $0.99, or £1.01!', 'Only 99 cents, or 1 pound and 1 penny!'],
   ['They raised $3.5 million.', 'They raised 3.5 million dollars.'],
@@ -33,7 +59,7 @@ it.each([
   ['J. K. Moss left the U.S. in the 1980s.', 'J K Moss left the U S in the 19 eighties.'],
   ['Add 1/2 cup and 3/4 more', 'Add one half cup and three quarters more'],
   ['Known facts [12] and more [3, 4] and [5–7].', 'Known facts and more and.'],
-  ['Write to me@example.com or open notes.txt', 'Write to me@example dot com or open notes dot txt'],
+  ['Write to me@example.com or open notes.txt', 'Write to me at example dot com or open notes dot txt'],
   ['Read p. 4 w/ care, 24/7', 'Read page 4 with care, 24 7'],
   ['Version 2.5 of A.I. and “B.”', 'Version 2.5 of A I and “B.”'],
 ])('says "%s"', (written, spoken) => {
@@ -96,4 +122,14 @@ it.each([
 
 it('says them the British way for a British voice', () => {
   expect(phonesOf('She broke the record', 'record', britishDictionary(american))).toBe('R EH1 K AH0 D');
+});
+
+it.each([
+  ['François Ier et Henri IV, au chapitre III.', 'François premier et Henri 4, au chapitre 3.'],
+  ['Au XXe siècle, p. ex. en 1950, cf. p. 12.', 'Au 20e siècle, par exemple en 1950, voir page 12.'],
+  ['Le Dr Petit voit l’étudiant(e) et les ami·e·s.', 'Le Docteur Petit voit l’étudiant et les amis.'],
+  ['En 52 av. J.-C., c.-à-d. avant.', "En 52 avant Jésus-Christ, c'est-à-dire avant."],
+  ['Écrivez à info@example.com, le n° 7.', 'Écrivez à info arobase example point com, le numéro 7.'],
+])('says "%s" in French', (written, spoken) => {
+  expect(speechOf(wordsOf(written, 'fr')).text).toBe(spoken);
 });
