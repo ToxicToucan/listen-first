@@ -225,6 +225,12 @@ function calmed(word: string, language: Language): string {
     .replace(/(\p{L})\1{2,}/giu, '$1');
 }
 
+const longCode = { en: 'a long code', fr: 'un long code' };
+/** A key or a picture that was copied as letters. Spelled out it took minutes. */
+const coded = /[A-Za-z0-9+/=_-]{32,}/g;
+const isCode = (text: string) =>
+  (text.match(/[a-z][A-Z]|[A-Z]{2}[a-z]|\d[A-Za-z]/g) ?? []).length >= 8 && /\d/.test(text);
+
 /** An address is read as its site, and marks that are only for the eye are left out. */
 function spoken(word: string, language: Language): string {
   if (/^[\p{L}'’]+[.,;:!?]?$/u.test(word)) return calmed(word, language);
@@ -233,8 +239,12 @@ function spoken(word: string, language: Language): string {
     return `lien vers ${link[1].replace(/^www\./, '').replace(/\.(?=\p{L})/gu, ' point ')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
   if (link) return `link to ${link[1].replace(/^www\./, '')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
   // Nobody wants to hear forty letters and numbers.
-  if (/^(?=.*\d)(?=.*[a-f])[\da-f-]{16,}[.,;:]?$/i.test(word))
-    return language === 'fr' ? 'un long code' : 'a long code';
+  if (/^(?=.*\d)(?=.*[a-f])[\da-f-]{16,}[.,;:]?$/i.test(word)) return longCode[language];
+  const readable =
+    word.length < 32
+      ? word
+      : word.replace(coded, (found) => (isCode(found) ? ` ${longCode[language]} ` : found));
+  if (readable !== word) return readable.trim().replace(/^\S*base64,?\s+/, '');
   const said = word
     .replace(unseen, '')
     .replace(/(?<=^|\d|\/)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
@@ -287,12 +297,17 @@ export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
     let end = 0;
     return sentences.map((sentence, at) => {
       const language = languageOf(sentence, usual);
+      const words = wordsOf(sentence, language);
+      const start = text.indexOf(sentence, end);
+      // A very long code is cut into many lines, and is named once.
+      if (at > 0 && start === end && words[0]?.say === longCode[language]) words[0].say = '';
+      end = start + sentence.length;
       return {
         // The letter where it starts, and not its number, so another way to cut sentences moves nothing.
-        id: `${para}:${(end = text.indexOf(sentence, end) + sentence.length) - sentence.length}`,
+        id: `${para}:${start}`,
         para,
         text: sentence,
-        words: wordsOf(sentence, language),
+        words,
         language,
         isHead,
         rest: at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,

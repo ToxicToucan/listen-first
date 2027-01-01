@@ -553,6 +553,7 @@ export function sayWords(words: string[]): string[] {
     )
       return void put(`${core.slice(0, 2)} ${core.slice(2)}`);
     if (/^\d+!$/.test(word) && words[at + 1] === '=') return void (said[at] = `${core} factorial`);
+    if (/^fl\.?$/.test(low) && /^oz\b/.test(words[at + 1] ?? '')) return void put('fluid', '');
     if (low === 'fl.' && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? '')) return void put('floor', after);
     if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
       return void put('century', after || (isLast ? '.' : ''));

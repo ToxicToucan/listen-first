@@ -104,3 +104,12 @@ it('goes on after initials and stops after a country', () => {
     sentencesOf('J.R.R. Tolkien left the U.S. The U.N. General Assembly met at 5 P.M. He spoke.'),
   ).toEqual(['J.R.R. Tolkien left the U.S.', 'The U.N. General Assembly met at 5 P.M.', 'He spoke.']);
 });
+
+it('names a picture or a key that came as letters once', () => {
+  const letters = Array.from({ length: 90 }, (_, at) => `aB${at % 10}xQ7/Zk+`).join('');
+  const said = (text: string) => linesOf(paragraphsOf(text), 'a').map((line) => speechOf(line.words).text);
+  expect(said(`Look ${letters} here.`).filter(Boolean)).toEqual(['Look a long code', 'here.']);
+  expect(said('Open GL-iNet-MT3000-Travel-Router-User-Manual-2024 now.')).toEqual([
+    'Open GL-iNet-MT3000-Travel-Router-User-Manual-2024 now.',
+  ]);
+});
