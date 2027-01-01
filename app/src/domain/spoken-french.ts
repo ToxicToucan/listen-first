@@ -203,7 +203,8 @@ export function sayFrench(written: string[]): string[] {
     const attached = /^(\d[\d,]*)([KMGT]o|[ck]?m\^[23])$/.exec(core);
     if (attached) return put(`${attached[1]} ${units[attached[2]]}`);
     if (low === 'av.' && !/^J\.-C/i.test(next)) return word;
-    if (Object.hasOwn(short, low) && core !== 'STP') return put(short[low], mark(tail) || (isLast ? '.' : ''));
+    if (Object.hasOwn(short, low) && core !== 'STP')
+      return put(short[low], mark(tail) || (isLast ? '.' : ''));
     if (Object.hasOwn(beforeNumber, low) && /^\d/.test(next)) return put(beforeNumber[low]);
     if (/^n[°º]\d/.test(low)) return put(`numéro ${core.slice(2)}`);
     if (core === '3/4') return put('trois quarts');
