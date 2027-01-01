@@ -11,7 +11,15 @@ import { gap } from './theme';
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Page({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+type PageProps = {
+  title: string;
+  right?: ReactNode;
+  /** What lies over the page, such as a sheet. */
+  over?: ReactNode;
+  children: ReactNode;
+};
+
+export function Page({ title, right, over, children }: PageProps) {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.fill}>
@@ -38,6 +46,7 @@ export function Page({ title, right, children }: { title: string; right?: ReactN
         </View>
         {children}
       </ScrollView>
+      {over}
       <Note bottom={insets.bottom + 18} />
     </View>
   );

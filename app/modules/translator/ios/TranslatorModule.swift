@@ -35,18 +35,27 @@ public final class TranslatorModule: Module {
     /// Words by themselves, for the line that goes word by word.
     AsyncFunction("single") { (words: [String], from: String, to: String) async throws -> [String] in
       guard #available(iOS 26.4, *) else { throw TranslatorProblem("This needs a newer iOS.") }
-      let session = TranslationSession(
-        installedSource: .init(identifier: from), target: .init(identifier: to), preferredStrategy: .lowLatency)
       let asked = words.enumerated().map { number, word in
         TranslationSession.Request(sourceText: word, clientIdentifier: String(number))
       }
-      var found = words.map { _ in "" }
-      for answer in try await session.translations(from: asked) {
-        if let number = answer.clientIdentifier.flatMap(Int.init), found.indices.contains(number) {
-          found[number] = answer.targetText
+      // A phone with Apple Intelligence can have only the models of the better one, and then the quick one fails.
+      var problem: Error?
+      for strategy in [TranslationSession.Strategy.lowLatency, .highFidelity] {
+        let session = TranslationSession(
+          installedSource: .init(identifier: from), target: .init(identifier: to), preferredStrategy: strategy)
+        do {
+          var found = words.map { _ in "" }
+          for answer in try await session.translations(from: asked) {
+            if let number = answer.clientIdentifier.flatMap(Int.init), found.indices.contains(number) {
+              found[number] = answer.targetText
+            }
+          }
+          return found
+        } catch {
+          problem = error
         }
       }
-      return found
+      throw problem ?? TranslatorProblem("Nothing came back.")
     }
   }
 

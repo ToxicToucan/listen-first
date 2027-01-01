@@ -1,15 +1,12 @@
 /** A sentence in French and English. Words that belong together have one color on both sides. */
 
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Piece } from '@/domain/phrases';
-import type { Translation } from '@/domain/translation';
-import { isKept, keepWord } from '@/state/study';
+import type { Meaning, Translation } from '@/domain/translation';
 
 import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
-import { useStudy } from './use-store';
 
 export function Colored({
   text,
@@ -46,20 +43,18 @@ export function Colored({
 
 export function TranslationView({
   found,
+  picked,
+  onPick,
   onHear,
 }: {
   found: Translation;
+  /** The word whose meanings are open. */
+  picked: Meaning | null;
+  onPick: (word: Meaning) => void;
   onHear: (text: string, isSlow: boolean) => void;
 }) {
   const theme = useTheme();
-  const { words: kept } = useStudy();
-  const [picked, setPicked] = useState(-1);
-  const word = found.words[picked];
   const { phrases: colors } = theme;
-  // Where the word stands in the sentence says more than what it means by itself.
-  const inside = word && found.englishPieces.find(({ phrase }) => phrase === word.phrase);
-  const here = inside && found.english.slice(inside.from, inside.to);
-  const isThere = !!word && isKept(kept, word.word);
   return (
     <>
       <Box
@@ -94,50 +89,26 @@ export function TranslationView({
       </Box>
       <Box title="Word by word">
         <View style={styles.row}>
-          {found.words.map(({ word: french, meanings, phrase, from }, at) => (
+          {found.words.map((word) => (
             <Pressable
-              key={from}
+              key={word.from}
               accessibilityRole="button"
-              accessibilityLabel={`${french}, ${meanings.join(', ')}`}
-              accessibilityState={{ selected: at === picked }}
-              onPress={() => setPicked(at === picked ? -1 : at)}
-              style={[styles.word, { borderColor: at === picked ? theme.mainLine : 'transparent' }]}>
-              <Words color={phrase >= 0 ? colors[phrase % colors.length] : theme.text}>{french}</Words>
+              accessibilityLabel={`${word.word}, ${word.short}`}
+              accessibilityHint="Opens its meanings"
+              onPress={() => onPick(word)}
+              style={[styles.word, { borderColor: word === picked ? theme.mainLine : 'transparent' }]}>
+              <Words color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}>
+                {word.word}
+              </Words>
               <Words kind="small" color={theme.muted}>
-                {meanings[0]}
+                {word.short}
               </Words>
             </Pressable>
           ))}
         </View>
-        {word ? (
-          <View style={[styles.picked, { borderColor: theme.line }]}>
-            <View style={styles.grow}>
-              <Words>{word.meanings.join(', ')}</Words>
-              {here && here.toLowerCase() !== word.meanings[0] && (
-                <Words kind="small" color={theme.muted}>{`Here: “${here}”`}</Words>
-              )}
-            </View>
-            <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => onHear(word.word, false)} />
-            <Key
-              label={isThere ? 'Kept' : 'Keep'}
-              says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
-              isDisabled={isThere}
-              isMain
-              onPress={() =>
-                void keepWord({
-                  word: word.word,
-                  meaning: word.meanings.join(', '),
-                  line: found.french,
-                  english: found.english,
-                })
-              }
-            />
-          </View>
-        ) : (
-          <Words kind="small" color={theme.muted} style={styles.hint}>
-            Tap a word for its other meanings, or to keep it.
-          </Words>
-        )}
+        <Words kind="small" color={theme.muted} style={styles.hint}>
+          Tap a word for all its meanings.
+        </Words>
       </Box>
     </>
   );
@@ -155,7 +126,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderWidth: 2,
   },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, padding: gap.md, borderTopWidth: 1 },
-  grow: { flex: 1 },
   hint: { paddingHorizontal: gap.md, paddingBottom: gap.md },
 });

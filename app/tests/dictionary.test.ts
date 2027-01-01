@@ -1,0 +1,81 @@
+/** The French dictionary, and what stands under each word of a sentence. */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { Dictionary, kindOf } from '@/domain/dictionary';
+import type { Mark } from '@/domain/phrases';
+import { placesToMark, translationOf, wordsOf } from '@/domain/translation';
+
+const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
+
+test('a word has its base form, its kind and its meanings', () => {
+  const [repeat] = dictionary.of('Répète');
+  expect(repeat).toMatchObject({ base: 'répéter', kind: 'v' });
+  expect(repeat.meanings[0]).toMatch(/^to repeat/);
+  expect(kindOf(dictionary.of('histoire')[0])).toBe('noun, feminine');
+  expect(dictionary.of('signe').map(({ base }) => base)).toEqual(['signe', 'signer']);
+  expect(dictionary.of('bandes dessinées')[0].base).toBe('bande dessinée');
+  expect(dictionary.of('Siobhan')).toEqual([]);
+});
+
+test('an expression is one word, and two small words are not', () => {
+  const words = (text: string) => wordsOf(text, dictionary).map(({ word }) => word);
+  expect(words('Il signe sa première bande dessinée, à travers la saga.')).toEqual([
+    'Il',
+    'signe',
+    'sa',
+    'première',
+    'bande dessinée',
+    'à travers',
+    'la',
+    'saga',
+  ]);
+  expect(words('Il y a de la haine.')).toEqual(['Il y a', 'de', 'la', 'haine']);
+});
+
+/** Each French part with the English it became. */
+const shown = (french: string, english: string, pairs: [string, string][]) => {
+  const places = placesToMark(french, 'fr');
+  const marks: Mark[] = pairs.map(([from, to]) => {
+    const number = places.findIndex(([start, end]) => french.slice(start, end) === from);
+    const at = english.indexOf(to);
+    return { from: at, to: at + to.length, first: number, last: number };
+  });
+  marks.sort((a, b) => a.from - b.from);
+  return translationOf(french, 'fr', { text: english, marks }, new Map(), dictionary).words;
+};
+
+test('no word is left without a meaning, also when the translator has no single words', () => {
+  const words = shown(
+    'Comme une histoire qui se répète, Boréal nous embarque avec Orla Finch, qui signe ici sa bande dessinée.',
+    'Like a story that repeats itself, Boréal takes us with Orla Finch, who is signing her comic book here.',
+    [
+      ['histoire', 'story'],
+      ['répète', 'repeats'],
+      ['Boréal', 'Boréal'],
+      ['nous', 'us'],
+      ['embarque', 'takes'],
+      ['Orla', 'Orla'],
+      ['signe', 'is signing'],
+      ['bande', 'book'],
+      ['dessinée', 'comic'],
+    ],
+  );
+  const said = Object.fromEntries(words.map(({ word, short }) => [word, short]));
+  expect(said).toMatchObject({
+    histoire: 'story',
+    répète: 'repeat',
+    Boréal: 'Boréal',
+    nous: 'us',
+    embarque: 'board',
+    Orla: 'Orla',
+    Finch: 'Finch',
+    signe: 'sign',
+    'bande dessinée': 'comic book',
+  });
+  const one = (name: string) => words.find(({ word }) => word === name)!;
+  expect(one('nous').here).toBe('us');
+  expect(one('bande dessinée').here).toBe('comic book');
+  // The sentence says that it is the verb.
+  expect(one('signe').entries[0].base).toBe('signer');
+});

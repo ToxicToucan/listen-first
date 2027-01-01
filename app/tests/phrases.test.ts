@@ -138,7 +138,7 @@ test('both sides of a translation get the same colors, whichever was written', (
     },
     single,
   );
-  expect(found.words.map(({ meanings }) => meanings[0])).toEqual(['I', 'live', 'to', 'Lyon']);
+  expect(found.words.map(({ short }) => short)).toEqual(['I', 'live', 'in', 'Lyon']);
   const shown = (text: string, pieces: { from: number; to: number; phrase: number }[]) =>
     pieces.map(({ from, to, phrase }) => `${phrase} ${text.slice(from, to)}`);
   expect(shown(french, found.frenchPieces)).toEqual(["0 J'", '1 habite', '2 à', '3 Lyon']);

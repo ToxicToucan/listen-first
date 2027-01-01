@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { Meaning, Translation } from '@/domain/translation';
 import { linesOf } from '@/domain/text';
 import { narrator, translateDone, translateShows } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
@@ -14,6 +15,7 @@ import { goBack, Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
 import { SendKeys } from '@/ui/send-keys';
 import { gap, useTheme } from '@/ui/theme';
+import { WordSheet } from '@/ui/word-sheet';
 import { TranslationView } from '@/ui/translation-view';
 import { useDesk } from '@/ui/use-desk';
 import { useTranslating } from '@/ui/use-store';
@@ -38,6 +40,10 @@ export default function Translate() {
   const { state } = known;
   const found = translationIn(known, text, language);
 
+  // The sentence it belongs to goes along, so another sentence closes it.
+  const [picked, setPicked] = useState<{ in: Translation; word: Meaning } | null>(null);
+  const word = picked && picked.in === found ? picked.word : null;
+
   useEffect(() => {
     void lookAtTranslator();
     void readStudy();
@@ -57,7 +63,19 @@ export default function Translate() {
   };
 
   return (
-    <Page title="Translate" right={isReading && <Key label="Read on" icon="play" isMain onPress={goBack} />}>
+    <Page
+      title="Translate"
+      right={isReading && <Key label="Read on" icon="play" isMain onPress={goBack} />}
+      over={
+        found && (
+          <WordSheet
+            found={found}
+            word={word}
+            onClose={() => setPicked(null)}
+            onHear={(said) => hear(said, false)}
+          />
+        )
+      }>
       {isReading ? (
         <View style={styles.keys}>
           <Key
@@ -104,7 +122,13 @@ export default function Translate() {
         </Words>
       )}
       {found ? (
-        <TranslationView key={text} found={found} onHear={hear} />
+        <TranslationView
+          key={text}
+          found={found}
+          picked={word}
+          onPick={(one) => setPicked({ in: found, word: one })}
+          onHear={hear}
+        />
       ) : (
         text !== '' && (
           <Box title={language === 'fr' ? 'French' : 'English'} isMain>
