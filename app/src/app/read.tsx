@@ -163,8 +163,12 @@ export default function Read() {
           onPress={() => setTurned(!isTurned)}
         />
       )}
-      {isPages && <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} />}
-      {isPages && !isText && <Key label="Order" says="Pick the order of the columns" onPress={order} />}
+      {isPages && (
+        <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} style={styles.fitsShort} />
+      )}
+      {isPages && !isText && (
+        <Key label="Order" says="Pick the order of the columns" onPress={order} style={styles.fitsShort} />
+      )}
     </View>
   );
   const page = isPicking ? (
@@ -269,6 +273,8 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   pen: { flexShrink: 0 },
   /** It takes what the other keys leave in the row, so none falls under it. */
+  /** With these two the keys above a PDF stay in one row, so the page has more room. */
+  fitsShort: { flexGrow: 1, flexBasis: 62, maxWidth: 100, paddingHorizontal: 0 },
   fits: { flexGrow: 1, flexBasis: 100, maxWidth: 140, paddingHorizontal: 4 },
   named: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, minHeight: 44 },
   top: { paddingHorizontal: gap.lg, paddingBottom: gap.md, gap: gap.md },
