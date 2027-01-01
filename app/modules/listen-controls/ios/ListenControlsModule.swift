@@ -8,6 +8,11 @@ public final class ListenControlsModule: Module {
   private var observers: [NSObjectProtocol] = []
   /// iOS puts an app to sleep in the short gap between two sentences when nothing plays, so silence does.
   private var silence: AVAudioPlayer?
+  /// Starting and stopping sound can take iOS long, so it never happens where the screen is drawn. `silence`
+  /// is only used here.
+  private let sound = DispatchQueue(label: "listen-controls", qos: .userInitiated)
+  /// The lock screen shows it.
+  private var isShown = false
   private var title = ""
   private var wantedObserver: NSObjectProtocol?
   private var skipSeconds = 5
@@ -31,29 +36,22 @@ public final class ListenControlsModule: Module {
       return wanted
     }
 
-    AsyncFunction("playing") { (title: String, done: Double, all: Double, speed: Double) throws in
-      let session = AVAudioSession.sharedInstance()
-      // Someone who taps Listen wants to hear it, so this also plays in silent mode, like an audiobook.
-      try session.setCategory(.playback, mode: .spokenAudio)
-      try session.setActive(true)
-      if self.silence == nil {
-        self.silence = try AVAudioPlayer(data: Self.oneQuietSecond)
-        self.silence?.numberOfLoops = -1
-      }
-      self.silence?.play()
+    AsyncFunction("playing") { (title: String, done: Double, all: Double, speed: Double) in
+      self.isShown = true
+      self.sound.async { self.holdSound() }
       self.listen()
       self.title = title
       self.show(done: done, all: all, speed: speed, isPlaying: true)
     }.runOnQueue(.main)
 
     AsyncFunction("moved") { (done: Double, all: Double, speed: Double) in
-      guard self.silence != nil else { return }
+      guard self.isShown else { return }
       self.show(done: done, all: all, speed: speed, isPlaying: true)
     }.runOnQueue(.main)
 
     AsyncFunction("paused") { (title: String, done: Double, all: Double) in
-      guard self.silence != nil else { return }
-      self.silence?.pause()
+      guard self.isShown else { return }
+      self.sound.async { self.silence?.pause() }
       self.title = title
       self.show(done: done, all: all, speed: 1, isPlaying: false)
     }.runOnQueue(.main)
@@ -71,6 +69,18 @@ public final class ListenControlsModule: Module {
       if let observer = self.wantedObserver { NotificationCenter.default.removeObserver(observer) }
       DispatchQueue.main.async { self.end() }
     }
+  }
+
+  private func holdSound() {
+    let session = AVAudioSession.sharedInstance()
+    // Someone who taps Listen wants to hear it, so this also plays in silent mode, like an audiobook.
+    try? session.setCategory(.playback, mode: .spokenAudio)
+    try? session.setActive(true)
+    if silence == nil {
+      silence = try? AVAudioPlayer(data: Self.oneQuietSecond)
+      silence?.numberOfLoops = -1
+    }
+    silence?.play()
   }
 
   /// The title, the time and the play button on the lock screen. The time is a guess, and a line of a book
@@ -145,17 +155,20 @@ public final class ListenControlsModule: Module {
 
   /// Gives everything back, so other apps can play again.
   private func end() {
-    guard silence != nil else { return }
-    silence?.stop()
-    silence = nil
+    guard isShown else { return }
+    isShown = false
     targets.forEach { $0.command.removeTarget($0.target) }
     targets = []
     observers.forEach { NotificationCenter.default.removeObserver($0) }
     observers = []
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     MPNowPlayingInfoCenter.default().playbackState = .stopped
-    // Lets music that was playing go on.
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    sound.async {
+      self.silence?.stop()
+      self.silence = nil
+      // Lets music that was playing go on.
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
   }
 
   /// A WAV file: 8,000 samples of 16 bits, all zero.

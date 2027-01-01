@@ -8,7 +8,7 @@ on:
     inputs:
       task:
         type: choice
-        options: [simulator, build-ipa]
+        options: [simulator, build-ipa, sound]
         default: simulator
       runner:
         description: Which Mac. GitHub can be out of the newer ones for hours.
@@ -140,6 +140,30 @@ jobs:
             base64 -i small.jpg | fold -w 1000
             echo "screen-end"
           done
+
+  # Plays and pauses thousands of times in a minute, to see that the app never has to wait for the sound.
+  sound:
+    name: Try the sound
+    if: inputs.task == 'sound'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Play and pause
+        working-directory: .
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone.*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" >/dev/null
+          build() { xcrun -sdk iphonesimulator swiftc -swift-version 5 -O -target "$(uname -m)-apple-ios18.0-simulator" "$@"; }
+          if [ -f scripts/sound-stress/Old.swift.txt ]; then
+            cp scripts/sound-stress/Old.swift.txt "$RUNNER_TEMP/Old.swift"
+            build "$RUNNER_TEMP/Old.swift" scripts/sound-stress/main.swift -o "$RUNNER_TEMP/old"
+            echo "== before"; xcrun simctl spawn "$device" "$RUNNER_TEMP/old" 180 || true
+          fi
+          build -D JAM app/modules/stream-player/ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
+          echo "== now"; xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 120
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:
