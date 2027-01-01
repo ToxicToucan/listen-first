@@ -42,7 +42,8 @@ export default function Find() {
     <Page title="Find">
       <Field
         label="Words in this text"
-        value={asked}
+        // Given back with each letter, what was typed while a long text was searched got lost.
+        defaultValue=""
         onChangeText={setAsked}
         autoCorrect={false}
         returnKeyType="search"
@@ -140,7 +141,7 @@ function MarkRow({ mark }: { mark: Placed }) {
         <View style={styles.more}>
           <Field
             label="Your note"
-            value={note}
+            defaultValue={mark.note}
             onChangeText={setText}
             autoFocus
             multiline

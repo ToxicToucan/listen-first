@@ -86,6 +86,17 @@ def tap(label, seconds=15):
     time.sleep(1)
 
 
+def stop():
+    """Quiet again. The sentence can also end by itself between looking and tapping."""
+    if frame := find("Stop"):
+        ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+        time.sleep(1)
+        # It was over already, and the tap started it.
+        if frame := find("Stop"):
+            ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+            time.sleep(1)
+
+
 def write(text, isGoing=False):
     """Types where the keyboard is, and taps its Go key when asked."""
     for at in range(0, len(text), 4):  # Faster than any thumb can, letters get lost on a slow Mac.
@@ -528,8 +539,7 @@ def _():
         time.sleep(1)
         for number in range(3):
             shot(f"heard-{language}-{number}")
-        if find("Stop"):
-            tap("Stop")
+        stop()
     tap("The next sentence")
     expect("Hear the English")
     tap("Back")
@@ -550,8 +560,7 @@ def _():
         for number in range(4):
             time.sleep(1.5)
             shot(f"whole-{language}-{number}")
-        if find("Stop"):
-            tap("Stop")
+        stop()
     tap("Larger")
     time.sleep(1)
     # French stands above English, and this word is in the last line, where the voice is.
