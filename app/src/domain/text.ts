@@ -99,7 +99,7 @@ const starter =
   /^["“‘'(]*(?:The|This|That|These|Those|There|It|He|She|They|We|You|I|His|Her|Its|Their|Our|My|In|On|At|As|For|From|But|And|So|If|When|While|After|Before|However|What|Who|Why|How|Then)(?![\p{L}.-])/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|[Ee]nv|th|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Aa]pt|[Vv]ol|[Aa]rt|[Éé]d|[Ee]nv|th|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -172,7 +172,7 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[@=≈+&<>≤≥×÷±§]$/;
+const englishSign = /^[@≠=≈+&<>≤≥×÷±§]$/;
 const frenchSign = /^[%€$£&+=°§][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
@@ -212,7 +212,8 @@ function calmed(word: string, language: Language): string {
   const whole = word.replace(/^(["“«'(]*)(\p{L})-(?=\2)(?!day|test|tauri)(?:\2-)*/iu, '$1');
   // "III" is a number, and "AAA" a battery.
   if (!/(\p{L})\1\1/iu.test(whole)) return whole;
-  if (/^(?:[IVXLCM]+(?:['’]s)?|(\p{Lu})\1{2,3})\P{L}*$/u.test(whole) || /^www/i.test(whole)) return whole;
+  if (/^(?:[IVXLCM]+(?:['’]s)?|(\p{Lu})\1{2,3})\P{L}*$/u.test(whole) || /^(?:www|IEEE)/i.test(whole))
+    return whole;
   if (/^s{2,}h+/i.test(whole)) return whole.replace(/^s+h+/i, 'Shh');
   const twice = whole.replace(/(\p{L})\1{2,}/giu, '$1$1');
   return language === 'en' && doubled.test(twice) ? twice : whole.replace(/(\p{L})\1{2,}/giu, '$1');
@@ -231,6 +232,7 @@ function spoken(word: string, language: Language): string {
   const said = word
     .replace(unseen, '')
     .replace(/(?<=^|\d)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
+    .replace(/^(\(?\p{L})([²³])/u, (_, letter, power) => `${letter}^${power === '²' ? 2 : 3}`)
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
@@ -243,7 +245,7 @@ function spoken(word: string, language: Language): string {
     .replace(/[*_`|<>•‣◦▪●■□→←↑↓✓✔]+/g, '')
     .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
   if (/^[-–—]+$/.test(said)) return '—';
-  return /[\p{L}\p{N}]/u.test(said) ? calmed(said, language) : '';
+  return /[\p{L}\p{N}∞]/u.test(said) ? calmed(said, language) : '';
 }
 
 /** What the voice gets for a line, and the word that each place in it belongs to. */

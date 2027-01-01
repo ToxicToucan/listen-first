@@ -134,6 +134,7 @@ const short: Record<string, string> = {
   ww1: 'World War 1',
   ww2: 'World War 2',
   macos: 'Mac O S',
+  ieee: 'I triple E',
   aka: 'also known as',
   'a.k.a.': 'also known as',
   'w/': 'with',
@@ -148,6 +149,9 @@ const short: Record<string, string> = {
   '24/7': '24 7',
   '=': 'equals',
   '≈': 'about',
+  '≠': 'is not',
+  '∞': 'infinity',
+  '50/50': '50 50',
   '+': 'plus',
   '&': 'and',
   '±': 'plus or minus',
@@ -210,6 +214,7 @@ const beforeNumber: Record<string, string> = {
   'ch.': 'chapter',
   'sec.': 'section',
   'para.': 'paragraph',
+  'apt.': 'apartment',
   'eq.': 'equation',
   'ext.': 'extension',
   'op.': 'opus',
@@ -219,6 +224,8 @@ const beforeNumber: Record<string, string> = {
   'd.': 'died',
   'r.': 'ruled',
 };
+const places =
+  /^(?:apt\.?|apartment|unit|room|suite|section|grade|class|gate|seat|row|exhibit|figure|fig\.|table|block|building|floor|level|part|no\.|number)$/i;
 const tens = 'twenties thirties forties fifties sixties seventies eighties nineties'.split(' ');
 
 const number = String.raw`\d{1,3}(?:,\d{3})+|\d+`;
@@ -280,6 +287,16 @@ const days: Record<string, string> = {
   Fri: 'Friday',
   Sat: 'Saturday',
   Sun: 'Sunday',
+};
+/** Names that the voices can't guess, in letters that they say right. */
+const names: Record<string, string> = {
+  siobhan: 'Shivawn',
+  sean: 'Shawn',
+  saoirse: 'Seersha',
+  aoife: 'Eefa',
+  caoimhe: 'Keeva',
+  eoin: 'Owen',
+  niamh: 'Neeve',
 };
 /** Null when it is no span of time, such as "Rhine–Danube". */
 function spanWords(core: string): string | null {
@@ -371,6 +388,13 @@ function coreWords(core: string): string | null {
     !/^\p{L}{2,}-/u.test(core)
   )
     return `${found[1]} ${found[2]}`;
+  if (/^0\d{2,}$/.test(core)) return digits(core);
+  if ((found = /^√(\d+|\p{L})$/u.exec(core))) return `the square root of ${found[1]}`;
+  if ((found = /^(\d+(?:\.\d+)?)[eE]([-−+]?)(\d{1,3})$/.exec(core)))
+    return `${found[1]} times 10 to the ${/[-−]/.test(found[2]) ? 'minus ' : ''}${found[3]}`;
+  if ((found = /^v(\d+(?:\.\d+)*)$/.exec(core))) return `version ${found[1]}`;
+  if ((found = /^(\d{1,2}(?::\d\d)?(?:[ap]m)?)[-–](\d{1,2}(?::\d\d)?[ap]m)$/i.exec(core)))
+    return `${coreWords(found[1]) ?? found[1]} to ${coreWords(found[2])}`;
   if ((found = /^(\d+)in$/.exec(core))) return `${found[1]} ${isOne(found[1]) ? 'inch' : 'inches'}`;
   if ((found = /^U-?(1\d|2[0-3])['’]?s$/.exec(core))) return `under ${teams[Number(found[1]) - 10]}`;
   if ((found = /^(\d+\.\d+)s$/.exec(core))) return `${found[1]} seconds`;
@@ -460,6 +484,18 @@ export function sayWords(words: string[]): string[] {
     }
     if (Object.hasOwn(beforeNumber, low) && startsWithNumber(at + 1))
       return void put(beforeNumber[low], after);
+    const name = names[core.toLowerCase().replace(/['’]s$/, '')];
+    if (name && /^\p{Lu}/u.test(core)) return void put(/['’]s$/.test(core) ? `${name}'s` : name);
+    // "Apartment 4B" is no four billion.
+    if (/^\d+[A-Z]$/.test(core) && places.test(words[at - 1] ?? ''))
+      return void put(core.replace(/(?=\D)/, ' '));
+    if (
+      /^2[1-9][1-9]\d$/.test(core) &&
+      /^(?:in|since|by|until|year|before|after)$/i.test(words[at - 1] ?? '')
+    )
+      return void put(`${core.slice(0, 2)} ${core.slice(2)}`);
+    if (/^\d+!$/.test(word) && words[at + 1] === '=') return void (said[at] = `${core} factorial`);
+    if (low === 'fl.' && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? '')) return void put('floor', after);
     if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
       return void put('century', after || (isLast ? '.' : ''));
     if (Object.hasOwn(shortMonths, dotted) && startsWithNumber(at + 1))

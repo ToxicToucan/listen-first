@@ -95,6 +95,15 @@ it.each([
   ],
   ['Nooooo! Sooo gooood, Whaaat? S-sorry. Tsk, tsk.', 'No! So good, What? sorry. tisk, tisk.'],
   ['Part III on D-Day, with AAA batteries', 'Part 3 on D-Day, with AAA batteries'],
+  [
+    'x² + y² = √2, 5! = 120, 1 ≠ ∞, 6.02e23',
+    'X squared plus Y squared equals the square root of 2, 5 factorial equals 120, 1 is not infinity, 6.02 times 10 to the 23',
+  ],
+  [
+    'Apt. 4B on the 2nd fl., 9am–5pm, by 2125, 50/50',
+    'apartment 4 B on the 2nd floor, 9 A M to 5 P M, by 21 25, 50 50',
+  ],
+  ["Siobhan's v2.0.1 by the IEEE, PIN 0420", "Shivawn's version 2.0.1 by the I triple E, PIN 0 4 2 0"],
   ['Version 2.5 of A.I. and “B.”', 'Version 2.5 of A I and “B.”'],
 ])('says "%s"', (written, spoken) => {
   expect(speechOf(wordsOf(written)).text).toBe(spoken);
