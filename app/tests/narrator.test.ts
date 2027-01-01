@@ -149,3 +149,24 @@ test('something said by itself tells its word, goes through all its lines, and e
   narrator.hush();
   expect(narrator.now.sample).toBe(null);
 });
+
+test('says lines that only come while it talks, and waits for them', async () => {
+  const narrator = new Narrator();
+  narrator.choose({ voices: [{ source: good('kokoro'), voice: '' }], phoneVoice: null });
+  const [one, two] = linesIn('Early line. Late line.', 'en', 'en');
+  for (const language of ['en', 'fr'] as const) {
+    let isThere = false;
+    mockSaid.length = 0;
+    const lines = [one, two].map((line) => ({ ...line, language }));
+    narrator.previewFrom('whole', 3, (at) =>
+      at === 3 ? lines[0] : at === 4 ? (isThere ? lines[1] : undefined) : null,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(mockSaid).toHaveLength(1);
+    expect(narrator.now.sample).toBe('whole');
+    isThere = true;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(mockSaid.map((said) => said.split(': ')[1])).toEqual(['Early line.', 'Late line.']);
+    expect(narrator.now.sample).toBe(null);
+  }
+});

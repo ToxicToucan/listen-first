@@ -112,6 +112,8 @@ export type Desk = {
   textSize: number;
   /** How much larger or smaller than what fits both languages are on Translate. */
   bothSteps: number;
+  /** Translate shows the whole text, and not one sentence. */
+  isWhole: boolean;
   /** Seconds of the two arrows. */
   skip: number;
   /** The screen stays on while something is read. */
@@ -146,6 +148,7 @@ let desk: Desk = {
   favorites: firstFavorites,
   textSize: 1,
   bothSteps: 0,
+  isWhole: false,
   skip: skipLengths[0],
   isAwake: false,
   before: null,
@@ -217,6 +220,7 @@ async function begin() {
     ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     bothSteps: Number(saved.bothSteps ?? 0),
+    isWhole: saved.whole === 'on',
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -519,6 +523,11 @@ export function changeBothSteps(by: number) {
   const bothSteps = Math.min(fitSteps.most, Math.max(fitSteps.least, desk.bothSteps + by));
   set({ bothSteps });
   void library.setSetting('bothSteps', String(bothSteps));
+}
+
+export function setWhole(isWhole: boolean) {
+  set({ isWhole });
+  void library.setSetting('whole', isWhole ? 'on' : 'off');
 }
 
 // ---- Where the voice is, kept for the next time

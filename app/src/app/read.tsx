@@ -3,7 +3,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PageLine } from '@/domain/pages';
@@ -22,7 +22,7 @@ import {
 import { Dock } from '@/ui/dock';
 import { Note } from '@/ui/note';
 import { largest, PagesView, PickView } from '@/ui/pages-view';
-import { Key, Words } from '@/ui/parts';
+import { Icon, Key, Words } from '@/ui/parts';
 import { ComicKeys } from '@/ui/comic-keys';
 import { SelectedKeys } from '@/ui/selected-keys';
 import { AddKeys } from '@/ui/paste';
@@ -80,9 +80,23 @@ export default function Read() {
           }}
         />
       ) : (
-        <Words kind="title" accessibilityRole="header" numberOfLines={isWide ? 3 : 1} style={styles.grow}>
-          {doc?.title ?? 'Nothing open'}
-        </Words>
+        // The name is its own key, because the row below has no room for one more.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={doc?.title ?? 'Nothing open'}
+          accessibilityHint="Changes the name"
+          disabled={!doc}
+          onPress={() => setNaming(true)}
+          style={[styles.grow, styles.named]}>
+          <Words kind="title" numberOfLines={isWide ? 3 : 1} style={styles.shrink}>
+            {doc?.title ?? 'Nothing open'}
+          </Words>
+          {doc && (
+            <View style={styles.pen}>
+              <Icon name="pen" color={theme.onBackgroundMuted} />
+            </View>
+          )}
+        </Pressable>
       )}
       {canAdd && !isNaming && (
         <Key label="Add" says="Add to the end of this" isOn={isAdding} onPress={() => setAdding(!isAdding)} />
@@ -138,6 +152,7 @@ export default function Read() {
         <Key
           label="Translate"
           says="Translate this sentence"
+          style={styles.fits}
           onPress={() => router.push({ pathname: '/translate', params: { line: translateBegin() } })}
         />
       )}
@@ -150,7 +165,6 @@ export default function Read() {
       )}
       {isPages && <Key label={isText ? 'Page' : 'Text'} onPress={() => setText(!isText)} />}
       {isPages && !isText && <Key label="Order" says="Pick the order of the columns" onPress={order} />}
-      {doc && <Key icon="pen" says="Change the name" isOn={isNaming} onPress={() => setNaming(!isNaming)} />}
     </View>
   );
   const page = isPicking ? (
@@ -252,6 +266,11 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   grow: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  pen: { flexShrink: 0 },
+  /** It takes what the other keys leave in the row, so none falls under it. */
+  fits: { flexGrow: 1, flexBasis: 100, maxWidth: 140, paddingHorizontal: 4 },
+  named: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, minHeight: 44 },
   top: { paddingHorizontal: gap.lg, paddingBottom: gap.md, gap: gap.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
   keys: { flexDirection: 'row', gap: gap.sm, flexWrap: 'wrap' },

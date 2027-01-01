@@ -93,16 +93,18 @@ type BoxProps = {
   right?: ReactNode;
   /** The one box a page is for. Its bar is striped or filled. */
   isMain?: boolean;
+  /** It takes all the room there is. */
+  isFull?: boolean;
   children: ReactNode;
 };
 
 /** A box with a bar on top that says what is in it. */
-export function Box({ title, right, isMain = false, children }: BoxProps) {
+export function Box({ title, right, isMain = false, isFull, children }: BoxProps) {
   const theme = useTheme();
   const isFilled = isMain && theme.isSolid;
   const color = isMain ? theme.barTitle : theme.onHeader;
   return (
-    <View style={boxLook(theme, isMain)}>
+    <View style={[boxLook(theme, isMain), isFull && styles.grow]}>
       <View
         style={[
           styles.boxBar,

@@ -3,21 +3,23 @@
 import { getStringAsync } from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { fitSteps, type Meaning, type Translation } from '@/domain/translation';
 import type { Language } from '@/domain/language';
 import { linesIn } from '@/domain/text';
-import { changeBothSteps, narrator, translateDone, translateShows } from '@/state/desk';
+import { changeBothSteps, narrator, setWhole, translateDone, translateShows } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
 import { readStudy } from '@/state/study';
+import { lineNow, sayFrom, stopSaying } from '@/state/whole';
 import { Field } from '@/ui/field';
 import { goBack, Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
 import { SendKeys } from '@/ui/send-keys';
 import { gap, useTheme } from '@/ui/theme';
 import { WordSheet } from '@/ui/word-sheet';
-import { TranslationView } from '@/ui/translation-view';
+import { TranslationView, wideEnough } from '@/ui/translation-view';
+import { WholeView } from '@/ui/whole-view';
 import { useDesk } from '@/ui/use-desk';
 import { useTranslating } from '@/ui/use-store';
 
@@ -29,12 +31,14 @@ const hearWord = (text: string) => narrator.preview(linesIn(text, 'fr', 'word'),
 export default function Translate() {
   const theme = useTheme();
   const page = useRef<ScrollViewInstance>(null);
-  const { lines } = useDesk();
+  const isRoomy = useWindowDimensions().width >= wideEnough;
+  const { lines, isWhole: wantsWhole } = useDesk();
   const { line: asked, text: given } = useLocalSearchParams<{ line?: string; text?: string }>();
   const [line, setLine] = useState(asked === undefined ? -1 : Number(asked));
   const [written, setWritten] = useState(given ?? '');
   const [typed, setTyped] = useState(given ?? '');
   const isReading = line >= 0 && !!lines[line] && !given;
+  const isWhole = isReading && wantsWhole;
   const text = isReading ? lines[line].text : typed.trim();
   // What is read keeps the language it was read in, and a hold or a typed sentence is looked at.
   const language = isReading ? lines[line].language : typedLanguage(text);
@@ -43,28 +47,79 @@ export default function Translate() {
   const found = translationIn(known, text, language);
 
   // The sentence it belongs to goes along, so another sentence closes it.
-  const [picked, setPicked] = useState<{ in: Translation; word: Meaning } | null>(null);
-  const word = picked && picked.in === found ? picked.word : null;
+  const [picked, setPicked] = useState<{ in: Translation; word: Meaning; line?: number } | null>(null);
+  const word = picked && (isWhole || picked.in === found) ? picked.word : null;
 
   useEffect(() => {
     void lookAtTranslator();
     void readStudy();
   }, []);
   useEffect(() => {
-    if (state === 'ready') askFor(text, { language });
-  }, [text, language, state]);
+    if (state === 'ready' && !isWhole) askFor(text, { language });
+  }, [text, language, state, isWhole]);
   useEffect(() => translateShows(isReading ? line : -1), [isReading, line]);
   // The voice goes on when this page goes away.
   useEffect(() => translateDone, []);
   // Another sentence makes this one quiet.
   useEffect(() => () => narrator.hush(), [text]);
 
+  /** From one sentence to all of it and back, at the same place. */
+  const turn = () => {
+    setPicked(null);
+    if (isWhole) {
+      setLine(lineNow());
+      stopSaying();
+    } else {
+      narrator.seek(line);
+    }
+    setWhole(!isWhole);
+  };
   const paste = async () => {
     const copied = (await getStringAsync().catch(() => '')).trim();
     if (!copied) return;
     setWritten(copied);
     setTyped(copied);
   };
+
+  const wholeKey = (
+    <Key
+      label={isWhole ? 'One sentence' : 'All text'}
+      says={isWhole ? 'Show one sentence' : 'Translate the whole text'}
+      onPress={turn}
+      style={(!isWhole || !isRoomy) && styles.grow}
+    />
+  );
+  if (isWhole && state === 'ready') {
+    return (
+      <Page
+        // On a narrow screen the keys need this row, and the two texts the next one.
+        title={isRoomy ? 'Translate' : ''}
+        isFixed
+        isWide
+        right={
+          <>
+            {wholeKey}
+            <SizeKeys />
+          </>
+        }
+        over={
+          picked && (
+            <WordSheet
+              found={picked.in}
+              word={word}
+              onClose={() => setPicked(null)}
+              onHear={hearWord}
+              onRead={() => {
+                sayFrom(picked.line ?? 0, 'fr');
+                setPicked(null);
+              }}
+            />
+          )
+        }>
+        <WholeView onPick={(one, word, at) => setPicked({ in: one, word, line: at })} />
+      </Page>
+    );
+  }
 
   return (
     <Page
@@ -78,19 +133,18 @@ export default function Translate() {
       {isReading ? (
         <View style={styles.keys}>
           <Key
-            label="Before"
+            icon="rewind"
             says="The sentence before"
             isDisabled={line === 0}
             onPress={() => setLine(line - 1)}
-            style={styles.grow}
           />
           <Key
-            label="Next"
+            icon="skip"
             says="The next sentence"
             isDisabled={line >= lines.length - 1}
             onPress={() => setLine(line + 1)}
-            style={styles.grow}
           />
+          {wholeKey}
           {found && <SizeKeys />}
         </View>
       ) : (

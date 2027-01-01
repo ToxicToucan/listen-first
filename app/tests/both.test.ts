@@ -1,0 +1,41 @@
+import { lineOn, litOn } from '@/domain/both';
+import { linesIn } from '@/domain/text';
+import { translationOf } from '@/domain/translation';
+
+const [line] = linesIn('Le robot est perdu !', 'fr', 'fr');
+const found = translationOf(
+  line.text,
+  'fr',
+  {
+    text: 'The robot is lost!',
+    marks: [
+      { from: 0, to: 3, first: 0, last: 0 },
+      { from: 4, to: 9, first: 1, last: 1 },
+      { from: 10, to: 17, first: 2, last: 3 },
+    ],
+  },
+  new Map(),
+);
+
+test('shows a line on both sides', () => {
+  expect(lineOn('fr', line, undefined)).toBe(line);
+  expect(lineOn('en', line, undefined)).toBe(null);
+  expect(lineOn('en', line, found)).toMatchObject({
+    text: 'The robot is lost!',
+    language: 'en',
+    para: line.para,
+  });
+  expect(lineOn('en', line, found)).toBe(lineOn('en', line, found));
+});
+
+test('lights the word that is said, and what it became', () => {
+  const words = (side: 'fr' | 'en', said: 'fr' | 'en', word: number) =>
+    litOn(side, said, word, line, found).map(({ from, to }) =>
+      lineOn(side, line, found)!.text.slice(from, to),
+    );
+  expect(words('fr', 'fr', 1)).toEqual(['robot']);
+  expect(words('en', 'fr', 1)).toEqual(['robot']);
+  expect(words('fr', 'en', 3).join(' ')).toMatch(/est perdu/);
+  expect(words('en', 'en', 9)).toEqual([]);
+  expect(litOn('en', 'fr', 1, line, undefined)).toEqual([]);
+});
