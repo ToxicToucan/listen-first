@@ -92,10 +92,14 @@ const plain = (text: string) =>
 
 /** A dot after one of these doesn't end a sentence. */
 const short =
-  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|MM|Bd|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op|U\.S|U\.K)\.["”’)]*$/u;
+  /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|MM|Bd|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|a\.k\.a|Op)\.["”’)]*$/u;
+/** "J.R.R. Tolkien" goes on and "in the U.S. The" doesn't, so the word that follows decides. */
+const letters = /(?:^|[\s("“])(?:\p{Lu}\.){2,}$/u;
+const starter =
+  /^["“‘'(]*(?:The|This|That|These|Those|There|It|He|She|They|We|You|I|His|Her|Its|Their|Our|My|In|On|At|As|For|From|But|And|So|If|When|While|After|Before|However|What|Who|Why|How|Then)(?![\p{L}.-])/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -113,7 +117,7 @@ export function sentencesOf(text: string): string[] {
   )) {
     const to = index + end.length;
     const before = text.slice(start, to).trimEnd();
-    if (short.test(before)) continue;
+    if (letters.test(before) ? !starter.test(text.slice(to)) : short.test(before)) continue;
     // The dots in a table of contents lead to the number of the page.
     if (/(?:\.\s?){4,}$/.test(before) && /^\p{N}/u.test(text.slice(to))) continue;
     // The number of a step belongs to it.
@@ -168,7 +172,7 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[=≈+&<>≤≥×÷±§]$/;
+const englishSign = /^[@=≈+&<>≤≥×÷±§]$/;
 const frenchSign = /^[%€$£&+=°§][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
@@ -220,6 +224,8 @@ function spoken(word: string, language: Language): string {
     .replace(/\^(?!-?\d)|~(?!\d)/g, '')
     // A footnote, as in "word^12".
     .replace(/(?<=\p{L}{3}[.,;:]?)\^\d+/gu, '')
+    // "snake_case" is two words.
+    .replace(/(?<=[\p{L}\d])_(?=[\p{L}\d])/gu, ' ')
     .replace(/[*_`|<>•‣◦▪●■□→←↑↓✓✔]+/g, '')
     .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
   if (/^[-–—]+$/.test(said)) return '—';

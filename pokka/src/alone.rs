@@ -18,10 +18,34 @@ const INSIDE: usize = 20;
 const ROOM: usize = 4;
 
 /// A text needs company when it is one word, or has no more letters than a long word has.
-pub fn needs_company(text: &str) -> bool {
+pub fn needs_company(text: &str, language: &str) -> bool {
     let letters = text.chars().filter(|one| one.is_alphanumeric()).count();
-    let words = text.split_whitespace().count();
-    letters > 0 && letters <= 16 && (words == 1 || (words <= 3 && letters <= 8))
+    // In French a mark such as "!" stands by itself.
+    let words = text
+        .split_whitespace()
+        .filter(|word| word.contains(char::is_alphanumeric))
+        .count();
+    let is_short = words == 1 || (words <= 3 && (letters <= 8 || stops(text) > 0));
+    // English says "Oh, no" and "Score: 3-0" well by itself. French goes on with words of its own.
+    let is_cut = has_long_number(text) || (stops(text) > 0 && language != "fr");
+    letters > 0 && letters <= 16 && is_short && !is_cut
+}
+
+/// How many stops there are between the words: one in "Oh, no".
+fn stops(text: &str) -> usize {
+    let text = text.trim_end_matches(|one: char| !one.is_alphanumeric());
+    text.split_whitespace()
+        .rev()
+        .skip(1)
+        .filter(|word| word.ends_with([',', ';', ':', '.', '!', '?', '…', '—', '–']))
+        .count()
+}
+
+/// "555-0142" is said with stops between its numbers.
+fn has_long_number(text: &str) -> bool {
+    let digits = text.chars().filter(|one| one.is_numeric()).count();
+    let text = text.trim_end_matches(|one: char| !one.is_alphanumeric());
+    digits > 2 && text.contains(['-', '–', ':', ',', '.', '/'])
 }
 
 /// Without a mark at its end, a line doesn't sound finished, and Pokka goes on with words of its own.
@@ -115,9 +139,17 @@ pub fn cut(sound: &[f32], text: &str) -> Option<Vec<f32>> {
     let (&(from, _), &(_, to)) = (inside.first()?, inside.last()?);
     // A slow voice also stops before the T of "peut-être", but shorter than between two sentences.
     let around = (from - before).min(after - to);
-    let is_one = inside
-        .windows(2)
-        .all(|two| two[1].0 - two[0].1 < around.min(INSIDE));
+    let stops = stops(text);
+    let is_one = if stops > 0 {
+        // "Oui, non" comes in two parts, or one of them went to the words around it. Without a stop at
+        // its comma it is one part that is long enough for both.
+        let letters = text.chars().filter(|one| one.is_alphanumeric()).count();
+        inside.len() == stops + 1 || (inside.len() <= stops && to - from >= 7 * letters)
+    } else {
+        inside
+            .windows(2)
+            .all(|two| two[1].0 - two[0].1 < around.min(INSIDE))
+    };
     (is_one && (least_steps(text)..=most_steps(text)).contains(&(to - from)))
         .then(|| part(sound, from, to))
 }
@@ -130,7 +162,7 @@ pub fn first_part(sound: &[f32], text: &str) -> Vec<f32> {
         return Vec::new();
     };
     for &(next, end) in &found[1..] {
-        if next - to >= INSIDE {
+        if stops(text) == 0 && next - to >= INSIDE {
             break;
         }
         to = end;
@@ -157,15 +189,21 @@ fn least_steps(text: &str) -> usize {
 /// The longest that so many letters take, in hundredths of a second. A number is said as whole words, and
 /// a capital can be said as a letter.
 fn most_steps(text: &str) -> usize {
+    // The capital of "Bonjour, Marie" isn't said as a letter.
+    let is_name = stops(text) > 0 && text.chars().any(char::is_lowercase);
     let letters: usize = text
         .chars()
         .map(|one| match one {
             _ if one.is_numeric() => 4,
-            _ if one.is_uppercase() => 2,
+            _ if one.is_uppercase() && !is_name => 2,
             _ => one.is_alphanumeric() as usize,
         })
         .sum();
-    34 + 8 * letters.max(2)
+    // With a stop inside, the word that comes after all of it must not fit in as well.
+    match stops(text) {
+        0 => 34 + 8 * letters.max(2),
+        stops => 34 + 7 * letters + 40 * stops,
+    }
 }
 
 fn part(sound: &[f32], from: usize, to: usize) -> Vec<f32> {
@@ -275,6 +313,28 @@ mod tests {
     }
 
     #[test]
+    fn keeps_both_words_around_a_comma() {
+        let both = said(&[
+            (0.5, true),
+            (0.3, false),
+            (0.2, true),
+            (0.35, false),
+            (0.2, true),
+            (0.3, false),
+            (0.4, true),
+        ]);
+        assert!(cut(&both, "Oui, non.").is_some());
+        let one = said(&[
+            (0.9, true),
+            (0.3, false),
+            (0.3, true),
+            (0.3, false),
+            (0.4, true),
+        ]);
+        assert!(cut(&one, "Oui, non.").is_none());
+    }
+
+    #[test]
     fn keeps_a_word_with_a_stop_in_it() {
         let sound = said(&[
             (0.5, true),
@@ -291,12 +351,20 @@ mod tests {
 
     #[test]
     fn knows_what_is_short() {
-        assert!(needs_company("qui") && needs_company("À toi.") && needs_company("Introduction"));
         assert!(
-            !needs_company("Je ne sais pas ce que c'est")
-                && !needs_company("...")
-                && !needs_company("")
+            needs_company("qui", "fr")
+                && needs_company("À toi.", "fr")
+                && needs_company("Introduction", "fr")
         );
+        assert!(
+            !needs_company("Je ne sais pas ce que c'est", "fr")
+                && !needs_company("...", "fr")
+                && !needs_company("", "fr")
+        );
+        assert!(!needs_company("Score: 3-0.", "en") && !needs_company("Oh, no!", "en"));
+        assert!(!needs_company("12-4-1", "fr") && needs_company("2027.", "en"));
+        assert!(needs_company("Ha ! Ha !", "fr") && needs_company("Un, deux, trois.", "fr"));
+        assert!(needs_company("Oui, non.", "fr") && stops("Un, deux, trois.") == 2);
         assert_eq!(ended("Chapter 1"), "Chapter 1.");
         assert_eq!(ended("Qui ?"), "Qui ?");
         assert!(least_steps("d'accord") > 13 && least_steps("qui") < 14);

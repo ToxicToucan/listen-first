@@ -187,7 +187,7 @@ impl Pokka {
         mut sound: impl FnMut(&[f32]) -> bool,
         mut words: impl FnMut(&[PokkaWord], usize, bool),
     ) -> Result<(), String> {
-        if alone::needs_company(text) {
+        if alone::needs_company(text, speaker.split('-').next().unwrap_or("en")) {
             for attempt in 0..ATTEMPTS {
                 let mut is_wanted = true;
                 let found = self.say_alone(speaker, text, temperature, attempt, || {

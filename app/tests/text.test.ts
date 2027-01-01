@@ -98,3 +98,11 @@ test('reads what ChatGPT and mail programs give: a table, steps and a quote that
     'Orla',
   ]);
 });
+
+it('goes on after initials and stops after a country', () => {
+  expect(sentencesOf('J.R.R. Tolkien left the U.S. The U.N. General Assembly met at 5 P.M. He spoke.')).toEqual([
+    'J.R.R. Tolkien left the U.S.',
+    'The U.N. General Assembly met at 5 P.M.',
+    'He spoke.',
+  ]);
+});

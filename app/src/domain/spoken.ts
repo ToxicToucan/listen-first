@@ -4,7 +4,7 @@
  * still knows where the voice is.
  */
 
-import { sayRoman } from './roman';
+import { romanNumber, sayRoman } from './roman';
 
 const months = 'January February March April May June July August September October November December'.split(
   ' ',
@@ -43,6 +43,8 @@ const units: Record<string, [string, string]> = {
   lb: ['pound', 'pounds'],
   lbs: ['pound', 'pounds'],
   oz: ['ounce', 'ounces'],
+  tsp: ['teaspoon', 'teaspoons'],
+  tbsp: ['tablespoon', 'tablespoons'],
   mph: ['mile per hour', 'miles per hour'],
   'km/h': ['kilometer per hour', 'kilometers per hour'],
   kph: ['kilometer per hour', 'kilometers per hour'],
@@ -137,6 +139,11 @@ const short: Record<string, string> = {
   'w/': 'with',
   'w/o': 'without',
   'and/or': 'and or',
+  '@': 'at',
+  '°c': 'degrees Celsius',
+  '°f': 'degrees Fahrenheit',
+  phd: 'P H D',
+  'ph.d.': 'P H D',
   '24/7': '24 7',
   '=': 'equals',
   '≈': 'about',
@@ -201,6 +208,7 @@ const beforeNumber: Record<string, string> = {
   'vol.': 'volume',
   'ch.': 'chapter',
   'sec.': 'section',
+  'para.': 'paragraph',
   'eq.': 'equation',
   'ext.': 'extension',
   'op.': 'opus',
@@ -286,6 +294,15 @@ function spanWords(core: string): string | null {
 /** "One half" after a whole number, as in "2 and a half". */
 const partly = (fraction: string) => fraction.replace(/^one /, 'a ');
 
+const keys: Record<string, string> = { Ctrl: 'Control', Cmd: 'Command', Win: 'Windows', Fn: 'Function' };
+/** Ages of teams from 10 on, as in "the U-17s". The voices stumble over "17s". */
+const teams =
+  'tens elevens twelves thirteens fourteens fifteens sixteens seventeens eighteens nineteens twenties twenty-ones twenty-twos twenty-threes'.split(
+    ' ',
+  );
+/** The ends of names of files that are said as letters. */
+const fileEnds = /(?<=\p{L})\.(html?|css|pdf|png|jpe?g|csv|xml|js|ts|py)$/iu;
+
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
   let found: RegExpExecArray | null;
@@ -293,11 +310,23 @@ function coreWords(core: string): string | null {
   if ((found = /^([#§¶])(\d.*)$/.exec(core)))
     return `${{ '#': 'number', '§': 'section', '¶': 'paragraph' }[found[1]]} ${found[2]}`;
   if (/^@\w/.test(core)) return `at ${core.slice(1)}`;
-  // Someone's height.
-  if ((found = /^(\d)['’′](\d{1,2})$/.exec(core))) return `${found[1]} foot ${found[2]}`;
+  // Someone's height. With more than 11 inches it is a time.
+  if ((found = /^(\d)['’′](\d|1[01])$/.exec(core))) return `${found[1]} foot ${found[2]}`;
   if ((found = /^(\p{L}{1,2}|\d.*)?([♭♯])(\p{L}*)$/u.exec(core)))
     return `${found[1] ?? ''} ${found[2] === '♭' ? 'flat' : 'sharp'} ${found[3]}`.trim();
   if (/^[~≈]\d/.test(core)) return `about ${coreWords(core.slice(1)) ?? core.slice(1)}`;
+  // Keys that are held together, and where something is on a computer.
+  if (/^(?:Ctrl|Cmd|Alt|Shift|Option|Win|Fn)(?:[+-][\p{L}\d]+)+$/u.test(core))
+    return core
+      .split(/[+-]/)
+      .map((key) => keys[key] ?? key)
+      .join(' ');
+  if (/^(?:[A-Z]:)?[\\/](?:[\w.-]+[\\/])+[\w.-]*$/.test(core))
+    return core
+      .split(/[\\/]/)
+      .filter(Boolean)
+      .map((part) => coreWords(part) ?? part.replace(':', ''))
+      .join(', ');
   if ((found = /^(\d[\d,.]*)\+$/.exec(core))) return `${found[1]} plus`;
   if ((found = /^(\d+)([½⅓⅔¼¾⅛⅜⅝⅞])$/.exec(core))) return `${found[1]} and ${partly(fractions[found[2]])}`;
   if ((found = /^(\p{L}|[\d.]+)\^(-?\d+)$/u.exec(core)) && !measure.test(core)) {
@@ -341,6 +370,10 @@ function coreWords(core: string): string | null {
     !/^\p{L}{2,}-/u.test(core)
   )
     return `${found[1]} ${found[2]}`;
+  if ((found = /^(\d+)in$/.exec(core))) return `${found[1]} ${isOne(found[1]) ? 'inch' : 'inches'}`;
+  if ((found = /^U-?(1\d|2[0-3])['’]?s$/.exec(core))) return `under ${teams[Number(found[1]) - 10]}`;
+  if ((found = /^(\d+\.\d+)s$/.exec(core))) return `${found[1]} seconds`;
+  if (/^\.\d+$/.test(core)) return `0${core}`;
   if ((found = measure.exec(core))) return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
   if ((found = /^(\d+(?:\.\d+)?)([KkMB])$/.exec(core)) && !/^[248]K$/.test(core))
     return `${found[1]} ${sizes[found[2].toLowerCase()]}`;
@@ -366,6 +399,8 @@ function coreWords(core: string): string | null {
       .replace(/\.(?=\p{L})/gu, ' ')
       .replace('.', '')
       .toUpperCase();
+  if ((found = fileEnds.exec(core)) && found.index > 0)
+    return `${core.slice(0, found.index).replace(/\./g, ' dot ')} dot ${[...found[1].toUpperCase()].join(' ')}`;
   // The dot in "example.com" is said.
   if (/\p{L}\.\p{L}/u.test(core)) return core.replace(/(?<=\p{L})\.(?=\p{L})/gu, ' dot ');
   return null;
@@ -413,8 +448,19 @@ export function sayWords(words: string[]): string[] {
     if (Object.hasOwn(beforeName, dotted) && /^\p{Lu}/u.test(words[at + 1] ?? ''))
       return void put(beforeName[dotted], after);
     if (Object.hasOwn(short, low)) return void put(short[low], after);
+    if (/^(?:°[CF]|PhD)$/.test(core)) return void put(short[core.toLowerCase()]);
+    // The pages before the first one have small numbers, as in "pp. ix–xii".
+    if (/^[ivxl]+(?:[-–][ivxl]+)?$/.test(core) && /^(?:pp?\.|pages?)$/i.test(words[at - 1] ?? '')) {
+      const pages = core.split(/[-–]/).map((one) => romanNumber(one.toUpperCase(), true));
+      if (!pages.includes(null)) {
+        said[at - 1] = pages.length > 1 ? 'pages' : 'page';
+        return void put(pages.join(' to '));
+      }
+    }
     if (Object.hasOwn(beforeNumber, low) && startsWithNumber(at + 1))
       return void put(beforeNumber[low], after);
+    if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
+      return void put('century', after || (isLast ? '.' : ''));
     if (Object.hasOwn(shortMonths, dotted) && startsWithNumber(at + 1))
       return void put(shortMonths[dotted], after);
     if (low === 'etc.') return void put('et cetera', after || (isLast ? '.' : ''));
