@@ -1,13 +1,11 @@
 /** Which voice reads: those that run on the iPhone, those on a PC once it is connected, and the ones iOS has. */
 
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import { connectPc, forgetPc, lookForPc, pickVoice, tell, type Desk } from '@/state/desk';
-import { Note } from '@/ui/note';
+import { Page } from '@/ui/page';
 import { ByGroup, PhoneVoices, Star } from '@/ui/phone-voices';
 import { Box, Key, VoiceRow, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
@@ -21,7 +19,6 @@ const pasteLink = async () => {
 };
 
 export default function Voices() {
-  const insets = useSafeAreaInsets();
   const desk = useDesk();
   const [phone, setPhone] = useState<PhoneVoice[]>([]);
   useEffect(() => {
@@ -30,51 +27,27 @@ export default function Voices() {
   }, []);
   const isPhone = desk.voice.from === 'phone';
   return (
-    <View style={styles.fill}>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(insets.top, 20),
-            paddingBottom: insets.bottom + 90,
-            paddingLeft: gap.lg + insets.left,
-            paddingRight: gap.lg + insets.right,
-          },
-        ]}>
-        <View style={styles.head}>
-          <Key
-            icon="back"
-            says="Back"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          />
-          <Words kind="title" accessibilityRole="header">
-            Voices
-          </Words>
-        </View>
-        <PhoneVoices desk={desk} />
-        <PcBox desk={desk} />
-        <Box title="The iPhone’s own voices">
+    <Page title="Voices">
+      <PhoneVoices desk={desk} />
+      <PcBox desk={desk} />
+      <Box title="The iPhone’s own voices">
+        <VoiceRow
+          name="The iPhone’s choice"
+          says="Works everywhere, also without internet"
+          isOn={isPhone && !desk.voice.id}
+          onPress={() => pickVoice({ from: 'phone', id: '' })}
+        />
+        {phone.map(({ id, name, language, isBetter }) => (
           <VoiceRow
-            name="The iPhone’s choice"
-            says="Works everywhere, also without internet"
-            isOn={isPhone && !desk.voice.id}
-            onPress={() => pickVoice({ from: 'phone', id: '' })}
+            key={id}
+            name={name}
+            says={[accents[language] ?? language, isBetter && 'better quality'].filter(Boolean).join(', ')}
+            isOn={isPhone && desk.voice.id === id}
+            onPress={() => pickVoice({ from: 'phone', id })}
           />
-          {phone.map(({ id, name, language, isBetter }) => (
-            <VoiceRow
-              key={id}
-              name={name}
-              says={[accents[language] ?? language, isBetter && 'better quality'].filter(Boolean).join(', ')}
-              isOn={isPhone && desk.voice.id === id}
-              onPress={() => pickVoice({ from: 'phone', id })}
-            />
-          ))}
-        </Box>
-      </ScrollView>
-      <Note bottom={insets.bottom + 18} />
-    </View>
+        ))}
+      </Box>
+    </Page>
   );
 }
 
@@ -149,9 +122,6 @@ function PcBox({ desk }: { desk: Desk }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
   side: { paddingRight: gap.md },
   words: { padding: gap.md, gap: gap.md },
 });
