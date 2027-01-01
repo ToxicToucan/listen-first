@@ -12,6 +12,7 @@ const coins: Record<string, { one: string; many: string; part: string; parts: st
   $: { one: 'dollar', many: 'dollars', part: 'cent', parts: 'cents' },
   '€': { one: 'euro', many: 'euros', part: 'cent', parts: 'cents' },
   '£': { one: 'pound', many: 'pounds', part: 'penny', parts: 'pence' },
+  '¥': { one: 'yen', many: 'yen', part: 'sen', parts: 'sen' },
 };
 const sizes: Record<string, string> = {
   k: 'thousand',
@@ -71,6 +72,14 @@ const units: Record<string, [string, string]> = {
 const unitNames = Object.keys(units)
   .sort((a, b) => b.length - a.length)
   .join('|');
+
+/** With their dot, and only before a number, because "Mar." and "Dec." could be names. */
+const shortMonths: Record<string, string> = Object.fromEntries(
+  months.flatMap((name) => [
+    [`${name.slice(0, 3)}.`, name],
+    [`${name.slice(0, 4)}.`, name],
+  ]),
+);
 
 const fractions: Record<string, string> = {
   '1/2': 'one half',
@@ -152,11 +161,11 @@ function coreWords(core: string): string | null {
     return dateWords(Number(found[2]), Number(found[3]), found[1]);
   if ((found = /^(?:\+?1-)?(?:\d{3}-)?\d{3}-\d{4}$/.exec(core)))
     return core.replace('+', '').split('-').map(digits).join(', ');
-  if ((found = new RegExp(String.raw`^([$€£])(${number})[-–][$€£]?(${number})$`).exec(core)))
+  if ((found = new RegExp(String.raw`^([$€£¥])(${number})[-–][$€£¥]?(${number})$`).exec(core)))
     return `${found[2]} to ${found[3]} ${coins[found[1]].many}`;
-  if ((found = new RegExp(String.raw`^([$€£])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i').exec(core)))
+  if ((found = new RegExp(String.raw`^([$€£¥])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i').exec(core)))
     return moneyWords(found[1], found[2], found[3], sizes[found[4]?.toLowerCase()]);
-  if ((found = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£])$`).exec(core)))
+  if ((found = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£¥])$`).exec(core)))
     return moneyWords(found[3], found[1], found[2]);
   if ((found = /^(\d{1,2}(?::\d\d)?)([ap])\.?m$/i.exec(core)))
     return `${found[1]} ${found[2].toUpperCase()} M`;
@@ -182,7 +191,7 @@ function coreWords(core: string): string | null {
 /** What is said for each of these words. There are always as many as came in. */
 export function sayWords(words: string[]): string[] {
   const said = [...words];
-  const startsWithNumber = (at: number) => /^[("“[]*[$€£]?\d/.test(words[at] ?? '');
+  const startsWithNumber = (at: number) => /^[("“[]*[$€£¥]?\d/.test(words[at] ?? '');
   words.forEach((word, at) => {
     if (!word) return;
     const [, lead, core, tail] = around.exec(word)!;
@@ -197,6 +206,8 @@ export function sayWords(words: string[]): string[] {
     if (Object.hasOwn(short, low)) return void put(short[low], after);
     if (Object.hasOwn(beforeNumber, low) && startsWithNumber(at + 1))
       return void put(beforeNumber[low], after);
+    if (Object.hasOwn(shortMonths, dotted) && startsWithNumber(at + 1))
+      return void put(shortMonths[dotted], after);
     if (low === 'etc.') return void put('et cetera', after || (isLast ? '.' : ''));
     if (low === 'vs.' || low === 'vs') return void put('versus', after);
     if (dotted === 'Dr.' || dotted === 'St.') {
@@ -216,7 +227,7 @@ export function sayWords(words: string[]): string[] {
         tail === '.' && !isLast && !/^\p{Lu}/u.test(words[at + 1]) ? '' : heard(tail),
       );
     const size = /^(?:thousand|million|billion|trillion)$/i.test(core);
-    const price = size && /^([$€£])([\d,]+(?:\.\d+)?)$/.exec(before[2]);
+    const price = size && /^([$€£¥])([\d,]+(?:\.\d+)?)$/.exec(before[2]);
     if (price && !before[3]) {
       said[at - 1] = price[2];
       return void put(`${core} ${coins[price[1]].many}`);
@@ -226,7 +237,9 @@ export function sayWords(words: string[]): string[] {
     if (/^[ap]\.?m$/i.test(core) && /^\d{1,2}(?::\d\d)?$/.test(before[2]))
       return void put(`${core[0].toUpperCase()} M`, tail === '.' && !isLast ? '' : heard(tail));
 
-    let own = coreWords(core);
+    // A minus is only one before a number that has a unit, or after a word. "5 -3" could be a range.
+    const below = /^[-−–](\d.*)$/.exec(core);
+    let own = below ? `minus ${coreWords(below[1]) ?? below[1]}` : coreWords(core);
     if (own !== null) {
       // "A $5 bill" is one of 5 dollar.
       if (/^(?:an?|another)$/i.test(words[at - 1] ?? '') && /^\p{Ll}/u.test(words[at + 1] ?? '') && !tail)

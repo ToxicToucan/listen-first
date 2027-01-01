@@ -82,6 +82,9 @@ const plain = (text: string) =>
 /** A dot after one of these doesn't end a sentence. */
 const short =
   /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
+/** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
+const shortBeforeNumber =
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -98,7 +101,10 @@ export function sentencesOf(text: string): string[] {
     /[.!?…]+(?:["”’')\]]|\s?»)*(?:\[\d+\])*\s+(?=(?:["“‘'([]|«\s?)*[\p{Lu}\p{N}])|[。！？]/gu,
   )) {
     const to = index + end.length;
-    if (!short.test(text.slice(start, to).trimEnd())) push(to);
+    const before = text.slice(start, to).trimEnd();
+    if (short.test(before)) continue;
+    if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;
+    push(to);
   }
   push(text.length);
   return found;

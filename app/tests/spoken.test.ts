@@ -7,6 +7,8 @@ import { speechOf, wordsOf } from '@/domain/text';
 
 // The reading test: made-up lines, and exactly what every voice gets for them.
 it.each([
+  ['It was -5°C, then -3 outside.', 'It was minus 5 degrees Celsius, then minus 3 outside.'],
+  ['On Jan. 5 and Sept. 12 for ¥3,000.', 'On January 5 and September 12 for 3,000 yen.'],
   ['It costs $3.50 now.', 'It costs 3 dollars and 50 cents now.'],
   ['Only $0.99, or £1.01!', 'Only 99 cents, or 1 pound and 1 penny!'],
   ['They raised $3.5 million.', 'They raised 3.5 million dollars.'],

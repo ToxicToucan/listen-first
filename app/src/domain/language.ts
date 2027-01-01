@@ -10,7 +10,7 @@ const french = setOf(
     'car très bien plus moins tout tous toute toutes aussi comme quand comment pourquoi parce chez sans sous ' +
     'entre avant après depuis toujours jamais encore déjà ici là peu beaucoup fait faire dit dire va vais ' +
     'avait ont avons avez suis êtes sommes peut peux veux veut faut deux trois quatre cinq jour jours homme ' +
-    'femme petit petite grand grande',
+    'femme hommes femmes enfants petit petite grand grande petits petites grands grandes dix huit neuf cent mille',
 );
 const english = setOf(
   'the of and to in is are was were be been it its that this these those with for from by at he she they we ' +

@@ -62,6 +62,10 @@ const lookAgain = 250;
 /** The iPhone's voice says nothing when it can't start, so after this many milliseconds it counts as gone. The
  * first time after the phone started can take a while. */
 const longestQuiet = 25_000;
+/** A downloaded voice or the PC gets this many seconds to give the next piece, and then another reads on. One that
+ * was silent before gets less. It is counted while the app runs, so a phone that slept changes nothing. */
+const longestWait = 30;
+const shortWait = 6;
 /** A letter lasts about this long, until enough was heard to know it better. */
 const usualLetter = 1 / 15;
 
@@ -86,6 +90,8 @@ export class Narrator {
   private level = 0;
   /** The voice that was picked goes on after this line, because it only can't say this one. */
   private isOneLine = false;
+  /** The voice that goes on after that line. */
+  private levelAfter = 0;
   private takes = new Map<number, Take>();
   /** The next piece for the player: its line and its number there. */
   private next = { line: 0, piece: 0, skip: 0 };
@@ -109,6 +115,9 @@ export class Narrator {
   /** Goes up with each start and stop, so a late answer of an old one doesn't count. */
   private run = 0;
   private phoneSpoke = false;
+  /** Seconds since a piece came, while nothing is heard. */
+  private waited = 0;
+  private silent = new Set<VoiceSource>();
   /** For the French lines. */
   private practice = noPractice;
   /** How often the iPhone's voice said this line already, and when it began. */
@@ -261,7 +270,11 @@ export class Narrator {
       this.isOneLine = false;
       this.dropTakes();
     }
-    this.dropTakes((one) => !this.takes.get(one)!.problem);
+    this.dropTakes((one) => {
+      const take = this.takes.get(one)!;
+      // One that was made to be said twice may no longer be wanted that way.
+      return !take.problem && take.practiced === this.practiceOf(one);
+    });
     const { sleep } = this.state;
     const isOver = sleep !== null && sleep !== 'part' && sleep.until <= Date.now();
     this.set({
@@ -298,7 +311,11 @@ export class Narrator {
     // A slower example may have been heard.
     player.setSpeed(this.state.speed);
     this.next = { line: this.state.line, piece: 0, skip: this.state.word };
-    this.timer = setInterval(() => this.look(), looks);
+    this.waited = 0;
+    this.timer = setInterval(() => {
+      this.look();
+      this.minds();
+    }, looks);
     this.pump();
   }
 
@@ -406,6 +423,7 @@ export class Narrator {
       if (!using) return void (left = at);
       let given = 0;
       const take: Take = new Take(using.source, using.voice, line, () => {
+        this.waited = 0;
         if (mine !== this.run || left >= 0) return take.drop();
         for (; given < take.pieces.length; given++) {
           player.add(at, take.pieces[given].sound, take.pieces[given].from);
@@ -440,6 +458,8 @@ export class Narrator {
       }
       askMore();
       if (place && !place.isDry) return;
+      const making = this.samples.get(asked);
+      if (left < 0 && making && !making.isDone && this.waited > longestWait) left = asked;
       if (left >= 0) this.previewOnPhone(name, left, lineAt, speed);
       else if (
         isAll &&
@@ -449,7 +469,12 @@ export class Narrator {
         this.hush();
     };
     look();
-    if (mine === this.run) this.timer = setInterval(look, looks);
+    if (mine !== this.run) return;
+    this.waited = 0;
+    this.timer = setInterval(() => {
+      this.waited += looks / 1000;
+      look();
+    }, looks);
   }
   private previewOnPhone(name: string, at: number, lineAt: LineAt, speed: number) {
     const line = lineAt(at);
@@ -582,15 +607,20 @@ export class Narrator {
     const old = this.takes.get(line);
     if (old) return old;
     const { length } = this.lines[line].text;
-    const { language } = this.lines[line];
     const tell = () => {
+      this.waited = 0;
+      if (take.pieces.length > 0) this.silent.delete(using.source);
       if (take.isDone) this.learn(length, take.spoken);
       if (this.takes.get(line) === take && this.state.status === 'playing' && !this.isOnPhone) this.pump();
     };
-    const practice = language === 'fr' ? this.practice : noPractice;
+    const practice = this.practiceOf(line);
     const take: Take = new Take(using.source, using.voice, this.lines[line], tell, practice);
     this.takes.set(line, take);
     return take;
+  }
+
+  private practiceOf(line: number): Practice {
+    return this.lines[line]?.language === 'fr' ? this.practice : noPractice;
   }
 
   /** Learns how fast this voice talks. What was long ago counts less. */
@@ -641,6 +671,19 @@ export class Narrator {
     }
   }
 
+  /** Gives up on a voice that says neither a word nor that something is wrong. */
+  private minds() {
+    const take = this.takes.get(this.next.line);
+    if (!this.state.isWaiting || this.state.status !== 'playing' || this.isOnPhone || !take) return;
+    this.waited += looks / 1000;
+    const voice = this.voiceFor(this.lines[this.next.line], this.choice.voices[this.level]);
+    if (take.isDone || take.problem || !voice) return;
+    if (this.waited < (this.silent.has(voice.source) ? shortWait : longestWait)) return;
+    this.silent.add(voice.source);
+    take.problem = new Error('That voice gave no answer.');
+    this.standIn(this.next.line);
+  }
+
   /** A voice is gone, such as one on a PC that was turned off. What it made is still played, and then the next goes on. */
   private standIn(broken: number) {
     const place = player.place();
@@ -656,6 +699,7 @@ export class Narrator {
     this.dropTakes();
     // When the French voice fails, the other one is still there for the next line in its own language.
     this.isOneLine = take?.problem instanceof CantSay || this.lines[broken].language === 'fr';
+    if (this.isOneLine) this.levelAfter = this.level;
     this.level = this.isOneLine ? this.choice.voices.length : this.level + 1;
     this.set({ line: broken, word, isStandIn: !this.isOneLine, isWaiting: true });
     this.begin();
@@ -726,7 +770,8 @@ export class Narrator {
         if (mine !== this.run) return;
         if (!this.isOneLine) return this.sayLine();
         this.isOneLine = false;
-        this.level = 0;
+        this.level = this.levelAfter;
+        this.set({ isWaiting: true });
         this.begin();
       }, this.lines[line].rest * 1000);
     };
