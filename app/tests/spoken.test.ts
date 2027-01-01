@@ -158,7 +158,7 @@ it.each([
   ],
   [
     'Voir § 4, pp. 3-5, près de l’av. Foch, 15/20 à 12:30',
-    'Voir paragraphe 4, pages 3 à 5, près de l'avenue Foch, 15 sur 20 à 12h30',
+    "Voir paragraphe 4, pages 3 à 5, près de l'avenue Foch, 15 sur 20 à 12h30",
   ],
   ['Écrivez à info@example.com, le n° 7.', 'Écrivez à info arobase example point com, le numéro 7.'],
 ])('says "%s" in French', (written, spoken) => {
