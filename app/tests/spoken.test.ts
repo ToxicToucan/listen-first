@@ -33,6 +33,20 @@ it.each([
     'An MP3 on a PS5, H2O, COVID-19, 7/8 of his/her govt.',
     'An MP 3 on a PS 5, H2O, COVID-19, seven eighths of his or her government',
   ],
+  [
+    'From the mid-1910s and 2000s, 1950s–60s, 1973–present, Mon–Fri',
+    'From the mid 19 tens and two thousands, 19 fifties to sixties, 1973 to present, Monday to Friday',
+  ],
+  [
+    'Op. 27 No. 2 in E♭, (b. 1770) c. 1800, AD 14',
+    'opus 27 number 2 in E flat, (born 1770) around 1800, A D 14',
+  ],
+  [
+    'A 3x3 grid at 1080p, 1:50,000, 129/130 and US$1.1 billion',
+    'A 3 by 3 grid at 1080 P, 1 to 50,000, 129 slash 130 and 1.1 billion U S dollars',
+  ],
+  ['The ex\u00adample of π, λόγος and 東京 is ±0.2.', 'The example of pi, logos and is plus or minus 0.2.'],
+  ['Rhine–Danube and 5/6 in WWII', 'Rhine–Danube and 5/6 in World War 2'],
   ['It costs $3.50 now.', 'It costs 3 dollars and 50 cents now.'],
   ['Only $0.99, or £1.01!', 'Only 99 cents, or 1 pound and 1 penny!'],
   ['They raised $3.5 million.', 'They raised 3.5 million dollars.'],

@@ -20,6 +20,8 @@ const short: Record<string, string> = {
   qqch: 'quelque chose',
   'qqn.': "quelqu'un",
   qqn: "quelqu'un",
+  clef: 'clé',
+  clefs: 'clés',
   'n°': 'numéro',
   nº: 'numéro',
   'n°s': 'numéros',

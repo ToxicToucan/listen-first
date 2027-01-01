@@ -85,7 +85,7 @@ const short =
   /(?:^|[\s("“])(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|Lt|Col|Sgt|Capt|Cpt|Cmdr|Maj|Gen|Gov|Rev|Hon|Sen|Rep|Mt|Ft|Messrs|Mmes?|Mlles?|vs|Fig|Figs|No|Nos|pp?|vol|ch|al|etc|approx|e\.g|i\.e|cf|a\.m|p\.m|U\.S|U\.K)\.["”’)]*$/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Ss]ec|[Ee]q|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -131,7 +131,13 @@ const placesOf = (text: string) => [...text.matchAll(/\S+/g)].map(({ index, 0: w
 export function wordsOf(text: string, language: Language = 'en'): Word[] {
   const places = placesOf(text.replace(sources, (found) => ' '.repeat(found.length)));
   const signs = language === 'fr' ? frenchSign : englishSign;
-  const own = places.map(({ word }) => (signs.test(word) ? word : spoken(word, language)));
+  const leavesOut = unknown.test(text) && isMostlyLatin(text);
+  const own = places.map(({ word }) => {
+    if (signs.test(word)) return word;
+    return leavesOut && unknown.test(word) && !/\p{Script=Latin}/u.test(word)
+      ? ''
+      : withoutGreek(spoken(word, language));
+  });
   const said = language === 'fr' ? sayFrench(own) : sayWords(own);
   // A dot that stood behind a source belongs to the word before it. So does a mark that French puts a space before.
   places.forEach(({ word }, at) => {
@@ -145,13 +151,45 @@ const frenchSign = /^[%€$£&+=°][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
 
+/** Signs that only tell where a word may be cut. In the middle of one they make a voice stumble. */
+const unseen = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/g;
+/** Letters that no voice here knows. In a line of other letters they came out as made-up words. */
+const unknown =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Tibetan}]/u;
+const isMostlyLatin = (text: string) => {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  return letters.filter((letter) => /\p{Script=Latin}/u.test(letter)).length * 2 > letters.length;
+};
+const greek =
+  'α alpha β beta γ gamma δ delta ε epsilon ζ zeta η eta θ theta κ kappa λ lambda μ mu µ micro ξ xi π pi ρ rho σ sigma τ tau φ phi χ chi ψ psi ω omega Δ delta Σ sigma Ω omega Π pi Φ phi Ψ psi Θ theta Λ lambda Γ gamma'.split(
+    ' ',
+  );
+/** A Greek letter by itself is its name, and a Greek word is written in our letters. */
+const withoutGreek = (word: string) =>
+  word.replace(/\p{Script=Greek}+|µ/gu, (letters) => {
+    const name = greek[greek.indexOf(letters) + 1];
+    if (letters.length === 1 && greek.includes(letters)) return name;
+    const plain = letters.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    return [...plain].map((letter) => latin[letter] ?? '').join('');
+  });
+const latin: Record<string, string> = Object.fromEntries(
+  'α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ h ψ ps ω o'
+    .split(' ')
+    .flatMap((one, at, all) => (at % 2 === 0 ? [[one, all[at + 1]]] : [])),
+);
+
 /** An address is read as its site, and marks that are only for the eye are left out. */
 function spoken(word: string, language: Language): string {
   const link = /^[(<["“]*(?:https?:\/\/|www\.)([^\s/?#)>\]]+)[^\s]*?([.,;:!?)]*)$/i.exec(word);
   if (link && language === 'fr')
     return `lien vers ${link[1].replace(/^www\./, '').replace(/\.(?=\p{L})/gu, ' point ')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
   if (link) return `link to ${link[1].replace(/^www\./, '')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
+  // Nobody wants to hear forty letters and numbers.
+  if (/^(?=.*\d)(?=.*[a-f])[\da-f-]{16,}[.,;:]?$/i.test(word))
+    return language === 'fr' ? 'un long code' : 'a long code';
   const said = word
+    .replace(unseen, '')
+    .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
     .replace(/#(?!\d)/g, '')

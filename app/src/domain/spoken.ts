@@ -58,6 +58,7 @@ const units: Record<string, [string, string]> = {
   kHz: ['kilohertz', 'kilohertz'],
   MHz: ['megahertz', 'megahertz'],
   GHz: ['gigahertz', 'gigahertz'],
+  fps: ['frame per second', 'frames per second'],
   kW: ['kilowatt', 'kilowatts'],
   kWh: ['kilowatt hour', 'kilowatt hours'],
   ms: ['millisecond', 'milliseconds'],
@@ -109,6 +110,11 @@ const short: Record<string, string> = {
   'e.g.': 'for example',
   'i.e.': 'that is',
   'approx.': 'approximately',
+  wwi: 'World War 1',
+  wwii: 'World War 2',
+  ww1: 'World War 1',
+  ww2: 'World War 2',
+  macos: 'Mac O S',
   'w/': 'with',
   'w/o': 'without',
   'and/or': 'and or',
@@ -176,6 +182,12 @@ const beforeNumber: Record<string, string> = {
   'ch.': 'chapter',
   'sec.': 'section',
   'eq.': 'equation',
+  'op.': 'opus',
+  'c.': 'around',
+  'ca.': 'around',
+  'b.': 'born',
+  'd.': 'died',
+  'r.': 'ruled',
 };
 const tens = 'twenties thirties forties fifties sixties seventies eighties nineties'.split(' ');
 
@@ -208,10 +220,47 @@ const around = /^([("“‘'[]*)(.*?)([)"”’'\],;:.!?…]*)$/su;
 const heard = (tail: string) => /[.!?…]/.exec(tail)?.[0] ?? /[,;:]/.exec(tail)?.[0] ?? (tail ? ',' : '');
 
 // Made once. Made for each word, they took most of the time before a long text was heard.
+/** Whose dollars they are, as in "US$5". */
+const lands: Record<string, string> = {
+  US: 'U S',
+  A: 'Australian',
+  AU: 'Australian',
+  C: 'Canadian',
+  CA: 'Canadian',
+  NZ: 'New Zealand',
+  HK: 'Hong Kong',
+};
 const prices = new RegExp(String.raw`^([$€£¥])(${number})[-–][$€£¥]?(${number})$`);
 const cost = new RegExp(String.raw`^([$€£¥])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i');
 const priceAfter = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£¥])$`);
 const measure = new RegExp(String.raw`^((?:${number})(?:\.\d+)?)(${unitNames})$`);
+
+/** Words that can stand at the end of a span, as in "1973–present" and "April–June". */
+const spans = /^(\d{4}s?|[A-Z][a-z]+)[-–](\d{4}s?|\d\ds|[Pp]resent|[Nn]ow|[Tt]oday|[A-Z][a-z]+)$/;
+const times = new Set([
+  ...months,
+  ...months.map((name) => name.slice(0, 3)),
+  ...'Monday Tuesday Wednesday Thursday Friday Saturday Sunday Mon Tue Wed Thu Fri Sat Sun'.split(' '),
+]);
+const days: Record<string, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
+/** Null when it is no span of time, such as "Rhine–Danube". */
+function spanWords(core: string): string | null {
+  const [, from, to] = spans.exec(core) ?? [];
+  if (!from) return null;
+  const isTime = (one: string) => /^\d/.test(one) || times.has(one);
+  if (!isTime(from) || !(isTime(to) || /^(?:present|now|today)$/i.test(to))) return null;
+  const whole = (one: string) =>
+    days[one] ?? months.find((name) => one.length === 3 && name.startsWith(one)) ?? coreWords(one) ?? one;
+  return `${whole(from)} to ${whole(to)}`;
+}
 
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
@@ -222,12 +271,23 @@ function coreWords(core: string): string | null {
   if (/^@\w/.test(core)) return `at ${core.slice(1)}`;
   // Someone's height.
   if ((found = /^(\d)['’′](\d{1,2})$/.exec(core))) return `${found[1]} foot ${found[2]}`;
+  if ((found = /^(\p{L}{1,2}|\d.*)?([♭♯])(\p{L}*)$/u.exec(core)))
+    return `${found[1] ?? ''} ${found[2] === '♭' ? 'flat' : 'sharp'} ${found[3]}`.trim();
+  if (/^±\d/.test(core)) return `plus or minus ${coreWords(core.slice(1)) ?? core.slice(1)}`;
   // The voices would run "me@" together, and say "CPUs" as one word.
   if (/\S@\S/.test(core)) {
     const [name, site] = core.split('@');
     return `${coreWords(name) ?? name} at ${coreWords(site) ?? site}`;
   }
   if ((found = /^(\p{Lu}{2,5})s$/u.exec(core))) return `${found[1]}'s`;
+  // "AD" would sound like "add".
+  if (core === 'AD') return 'A D';
+  if (/[-–]/.test(core)) {
+    const span = spanWords(core);
+    if (span) return span;
+    found = /^(mid|early|late|pre|post)[-–](\d{4}['’]?s)$/i.exec(core);
+    if (found) return `${found[1]} ${coreWords(found[2]) ?? found[2]}`;
+  }
   // All that follows has a number or a dot in it, and most words don't.
   if (!/[\d.]/.test(core)) return null;
   if ((found = /^(\d{1,2})[/](\d{1,2})[/](\d{4}|\d\d)$/.exec(core)))
@@ -250,6 +310,18 @@ function coreWords(core: string): string | null {
   if ((found = measure.exec(core))) return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
   if ((found = /^(\d+(?:\.\d+)?)([KkMB])$/.exec(core)) && !/^[248]K$/.test(core))
     return `${found[1]} ${sizes[found[2].toLowerCase()]}`;
+  if ((found = /^(1\d|20)([01])0['’]?s$/.exec(core))) {
+    if (found[2] === '1') return `${found[1]} tens`;
+    return found[1] === '20' ? 'two thousands' : `${found[1]} hundreds`;
+  }
+  if ((found = /^(\d+):(\d{1,3}(?:,\d{3})+)$/.exec(core))) return `${found[1]} to ${found[2]}`;
+  if ((found = /^(\d+)[x×](\d+)$/.exec(core))) return `${found[1]} by ${found[2]}`;
+  if ((found = /^(\d{3,4})([pi])$/.exec(core))) return `${found[1]} ${found[2].toUpperCase()}`;
+  // Small ones are parts, as in "5/6", and the voices say them right.
+  if ((found = /^(\d{1,4})[/](\d{1,4})$/.exec(core)) && (Number(found[1]) > 9 || Number(found[2]) > 10))
+    return `${found[1]} slash ${found[2]}`;
+  if ((found = /^(US|AU?|CA?|NZ|HK)([$].+)$/.exec(core)))
+    return coreWords(found[2])?.replace(/\b(?=dollar)/, `${lands[found[1]]} `) ?? null;
   if ((found = /^['’]?(\d\d)?([2-9])0['’]?s$/.exec(core))) {
     const decade = tens[Number(found[2]) - 2];
     return found[1] ? `${found[1]} ${decade}` : decade;
@@ -315,10 +387,11 @@ export function sayWords(words: string[]): string[] {
         tail === '.' && !isLast && !/^\p{Lu}/u.test(words[at + 1]) ? '' : heard(tail),
       );
     const size = /^(?:thousand|million|billion|trillion)$/i.test(core);
-    const price = size && /^([$€£¥])([\d,]+(?:\.\d+)?)$/.exec(before[2]);
+    const price = size && /^(US|AU?|CA?|NZ|HK)?([$€£¥])([\d,]+(?:\.\d+)?)$/.exec(before[2]);
     if (price && !before[3]) {
-      said[at - 1] = price[2];
-      return void put(`${core} ${coins[price[1]].many}`);
+      said[at - 1] = price[3];
+      const land = price[1] ? `${lands[price[1]]} ` : '';
+      return void put(`${core} ${land}${coins[price[2]].many}`);
     }
     if (/^\d{3}$/.test(core) && word.startsWith('(') && /^\d{3}-\d{4}/.test(words[at + 1] ?? ''))
       return void (said[at] = `${digits(core)},`);
