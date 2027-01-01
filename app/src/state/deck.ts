@@ -1,8 +1,8 @@
 /** The player's own deck from Anki. Its words are marked wherever French is shown with English. */
 
-import { Deck, type DeckFile } from '@/domain/deck';
-import { bytesOf } from '@/files/bytes';
-import { keepDeck, keptDeck, readDeck } from '@/storage/deck-file';
+import { Deck, type DeckFile, type DeckWord } from '@/domain/deck';
+import { deckMedia, keepDeck, keptDeck, readDeck } from '@/storage/deck-file';
+import { stopSample, turnSample } from '@/voice/sample';
 
 import { store } from './store';
 
@@ -15,7 +15,7 @@ export const openDeck = (): Promise<void> => (reading ??= keptDeck().then(put, (
 /** True when there were words in it. The deck that was there before is replaced. */
 export async function takeDeck(file: string, name: string): Promise<boolean> {
   await openDeck();
-  const deck = await readDeck(await bytesOf(file), name).catch(() => null);
+  const deck = await readDeck(file, name).catch(() => null);
   if (!deck?.words.length) return false;
   keepDeck(deck);
   put(deck);
@@ -32,3 +32,16 @@ export function dropDeck(): () => void {
   change(null);
   return () => change(old);
 }
+
+/** A file of the deck that is in use. */
+export const mediaOf = async (name: string | undefined): Promise<string | null> => {
+  const file = decks.get().deck?.file;
+  return file && name ? deckMedia(file, name).catch(() => null) : null;
+};
+/** Plays what was recorded for a card. False when there is nothing, and then a voice can say it. */
+export async function playCard(card: DeckWord, what: 'sound' | 'lineSound'): Promise<boolean> {
+  const file = await mediaOf(card[what]);
+  if (file) turnSample(file);
+  return !!file;
+}
+export const stopCard = stopSample;

@@ -79,7 +79,7 @@ export default function StudyWords() {
         }>
         <Words color={theme.muted} style={styles.deck}>
           {deck
-            ? `${deck.file.words.length} words. They are underlined when you translate, and a tap shows the card.`
+            ? `${deck.file.words.length} words. They are underlined when you translate, and a tap shows the card, with its own sound and picture.`
             : 'Export a deck from Anki as an .apkg file, and add it here. Its words get a line when you translate. It stays on this iPhone.'}
         </Words>
       </Box>

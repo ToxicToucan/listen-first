@@ -1,12 +1,15 @@
 /** A small dictionary that comes up for one word: what it is, all it can mean, and what it means in this sentence. */
 
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isOnCard } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
 import { merged } from '@/domain/merged';
 import { meaningsIn, type Meaning, type Translation } from '@/domain/translation';
+import { mediaOf, playCard, stopCard } from '@/state/deck';
+import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
 import { Key, Words } from './parts';
@@ -61,6 +64,20 @@ function Entries({
   const { entries, own, here, short, card } = word;
   const { deck } = useDeck();
   const both = card && merged(card.meaning, entries);
+  const [picture, setPicture] = useState<string | null>(null);
+  useEffect(() => {
+    let isHere = true;
+    void mediaOf(card?.picture).then((file) => isHere && setPicture(file));
+    return () => {
+      isHere = false;
+      stopCard();
+    };
+  }, [card]);
+  /** What the deck has recorded comes before a voice. */
+  const hear = async (text: string, what: 'sound' | 'lineSound') => {
+    narrator.hush();
+    if (!card || (what === 'sound' && !isOnCard(card, text)) || !(await playCard(card, what))) onHear(text);
+  };
   const aboutIt = (entry: Entry) =>
     [bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ');
   // Our own list is only for words that the dictionary doesn't have.
@@ -71,7 +88,7 @@ function Entries({
         <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
           {word.word}
         </Words>
-        <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => onHear(word.word)} />
+        <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
         <Key
           label={isThere ? 'Kept' : 'Keep'}
           says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
@@ -100,21 +117,40 @@ function Entries({
               <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
               {both.same && ` · ${aboutIt(both.same)}`}
             </Words>
-            {both.lines.map(({ text, added }, at) => (
-              <Words key={text} color={theme.onBar}>
-                <Text style={{ color: theme.onBarDeck }}>
-                  {both.lines.length > 1 ? `${at + 1}. ${text}` : text}
-                </Text>
-                {added}
-              </Words>
-            ))}
+            <View style={styles.example}>
+              <View style={styles.grow}>
+                {both.lines.map(({ text, added }, at) => (
+                  <Words key={text} color={theme.onBar}>
+                    <Text style={{ color: theme.onBarDeck }}>
+                      {both.lines.length > 1 ? `${at + 1}. ${text}` : text}
+                    </Text>
+                    {added}
+                  </Words>
+                ))}
+                {card.forms.length > 0 && (
+                  <Words kind="small" color={theme.onBarDeck}>{`Also: ${card.forms.join(', ')}`}</Words>
+                )}
+              </View>
+              {picture && (
+                <Image
+                  source={{ uri: picture }}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                  style={[styles.picture, { borderColor: theme.onBarMuted }]}
+                />
+              )}
+            </View>
             {!!card.line && (
               <View style={styles.example}>
                 <View style={styles.grow}>
                   <Words color={theme.onBarDeck}>{card.line}</Words>
                   {!!card.english && <Words color={theme.onBarDeck}>{card.english}</Words>}
                 </View>
-                <Key icon="speaker" says="Hear the example" onPress={() => onHear(card.line)} />
+                <Key
+                  icon="speaker"
+                  says="Hear the example"
+                  onPress={() => void hear(card.line, 'lineSound')}
+                />
               </View>
             )}
           </View>
@@ -144,5 +180,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   grow: { flex: 1 },
   example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
+  picture: { width: 84, height: 84, borderWidth: 2 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });

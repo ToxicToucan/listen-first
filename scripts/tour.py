@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import traceback
+import zipfile
 from pathlib import Path
 
 app = Path(sys.argv[1])
@@ -509,8 +510,16 @@ def make_deck(file):
     db.executemany("INSERT INTO notes VALUES (?, 1, ?)", [(1, "la lampe\x1flamp"), (2, "remonter\x1fto wind up")])
     db.commit()
     db.close()
+    # The newer kind packs each file by itself, and has an old one that only says that Anki is too old.
+    packer = shutil.which("zstd")
     with zipfile.ZipFile(file, "w") as deck:
-        deck.write(data, "collection.anki21")
+        if packer:
+            run(packer, "-qf", data, "-o", file.with_suffix(".zst"))
+            deck.writestr("collection.anki2", b"An old Anki reads this")
+            deck.write(file.with_suffix(".zst"), "collection.anki21b")
+        else:
+            deck.write(data, "collection.anki21")
+    print("deck:", "new kind" if packer else "old kind", flush=True)
 
 
 @check("Keeps a deck from Anki")
