@@ -1,10 +1,10 @@
 /** Finds words in what is open, and lists its marks and its parts. Each is a tap away. */
 
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { findIn, partsOf } from '@/domain/find';
-import { jumpTo } from '@/state/desk';
+import { jumpTo, tell } from '@/state/desk';
 import { dropMark, placed, sendMarks, setNote, type Placed } from '@/state/marks';
 import { Field } from '@/ui/field';
 import { goBack, Page } from '@/ui/page';
@@ -27,6 +27,8 @@ export default function Find() {
   const now = useNarrationPart(({ line }) => line);
   const [asked, setAsked] = useState('');
   const [isWhole, setWhole] = useState(false);
+  // "Marked. Find has all marks" has done its job here, and lay over the list.
+  useEffect(() => tell(null), []);
   const wanted = useDeferredValue(asked);
   const hits = useMemo(() => findIn(lines, wanted), [lines, wanted]);
   const parts = useMemo(() => partsOf(lines, sections), [lines, sections]);

@@ -440,6 +440,7 @@ def _():
     paste(story)
     listen(1, "before-hold")
     tap("Pause")
+    time.sleep(2)  # The page may still be moving along with the voice.
     frame = expect("Nobody at Gull Point calls")
     hold(frame["x"] + 30, frame["y"] + 12)
     shot("held")
