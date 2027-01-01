@@ -45,9 +45,17 @@ export function paragraphsOf(pasted: string): Paragraph[] {
 
   const found: Paragraph[] = [];
   let last = '';
-  for (const line of lines) {
+  for (const raw of lines) {
+    // A quote in an email, and a row of a table in Markdown, which ChatGPT gives.
+    const line = raw.replace(/^\s*>+\s?/, '').replace(/^\s*\|(.*)\|\s*$/, (_, cells: string) =>
+      cells
+        .split('|')
+        .map((cell) => cell.trim())
+        .filter(Boolean)
+        .join(', '),
+    );
     const head = /^\s{0,3}#{1,6}\s+(.*?)\s*#*$/.exec(line);
-    if (!line.trim() || /^\s*(?:[-*_=]\s*){3,}$/.test(line) || /^\s*```/.test(line)) {
+    if (!line.trim() || /^\s*(?:[-*_=:,]\s*){3,}$/.test(line) || /^\s*```/.test(line)) {
       last = '';
       continue;
     }
@@ -56,10 +64,12 @@ export function paragraphsOf(pasted: string): Paragraph[] {
       last = '';
       continue;
     }
-    const goesOn = isWrapped && last.length > longest * 0.6 && !bullet.test(line);
+    // A long row without an end, and then a small letter, is a cut of some mail program.
+    const isCut = last.length >= 55 && !/[.!?:;…]["”’»)]*$/.test(last) && /^\p{Ll}/u.test(line);
+    const goesOn = (isCut || (isWrapped && last.length > longest * 0.6)) && !bullet.test(line);
     const before = found.at(-1);
     if (goesOn && before) before.text = join(before.text, plain(line.trim()));
-    else found.push({ text: plain(line.replace(/^\s*>+\s?/, '').trim()), isHead: false });
+    else found.push({ text: plain(line.trim()), isHead: false });
     last = line;
   }
   return found.filter(({ text }) => /[\p{L}\p{N}]/u.test(text));
@@ -106,6 +116,8 @@ export function sentencesOf(text: string): string[] {
     if (short.test(before)) continue;
     // The dots in a table of contents lead to the number of the page.
     if (/(?:\.\s?){4,}$/.test(before) && /^\p{N}/u.test(text.slice(to))) continue;
+    // The number of a step belongs to it.
+    if (start === 0 && /^\d{1,3}\.$/.test(before)) continue;
     // "av. Foch" and "pl. Monge" are streets.
     if (/(?:^|\s|['’])(?:[Aa]v|[Pp]l)\.$/.test(before)) continue;
     if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;

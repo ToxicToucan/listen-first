@@ -76,3 +76,25 @@ test('makes lines with IDs of their own, and a title', () => {
     ),
   ).toMatch(/…$/);
 });
+
+test('reads what ChatGPT and mail programs give: a table, steps and a quote that was cut', () => {
+  const pasted = `| Name | Price |
+|------|------:|
+| Lamp | $4 |
+
+1. Fill the lamp. Then wait.
+
+> The crank is broken again and we need to get a new one before the storm that
+> is coming on Friday.
+> Thanks,
+> Orla`;
+  expect(linesOf(paragraphsOf(pasted), 'x').map(({ text }) => text)).toEqual([
+    'Name, Price',
+    'Lamp, $4',
+    '1. Fill the lamp.',
+    'Then wait.',
+    'The crank is broken again and we need to get a new one before the storm that is coming on Friday.',
+    'Thanks,',
+    'Orla',
+  ]);
+});
