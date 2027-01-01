@@ -16,14 +16,30 @@ import { fonts, gap, useTheme, widestText } from './theme';
 import { useDesk, useNarrationPart } from './use-desk';
 import { useExtras, useMarks } from './use-store';
 
-type Item = { key: string; from: number; lines: Line[]; section?: { section: Section; number: number } };
+type Item = {
+  key: string;
+  from: number;
+  lines: Line[];
+  /** The paragraph goes on in the next one. */
+  isCut?: true;
+  section?: { section: Section; number: number };
+};
+
+/** A text without paragraphs is cut for the list, or all of it would be drawn at once. */
+const longest = 2400;
 
 function itemsOf(lines: Line[], sections: Section[]): Item[] {
   const items: Item[] = [];
   let shown = '';
+  let letters = 0;
   lines.forEach((line, number) => {
     const last = items.at(-1);
-    if (last && last.lines.length > 0 && last.lines[0].para === line.para) return void last.lines.push(line);
+    const goesOn = !!last && last.lines.length > 0 && last.lines[0].para === line.para;
+    if (goesOn && letters < longest) {
+      letters += line.text.length;
+      return void last.lines.push(line);
+    }
+    letters = line.text.length;
     const id = line.para.split('.')[0];
     const at = sections.findIndex((section) => section.id === id);
     if (sections.length > 1 && at >= 0 && id !== shown) {
@@ -35,7 +51,8 @@ function itemsOf(lines: Line[], sections: Section[]): Item[] {
         section: { section: sections[at], number: at + 1 },
       });
     }
-    items.push({ key: line.para, from: number, lines: [line] });
+    if (goesOn) last.isCut = true;
+    items.push({ key: goesOn ? line.id : line.para, from: number, lines: [line] });
   });
   return items;
 }
@@ -168,6 +185,7 @@ const Paragraph = memo(
           styles.paragraph,
           { color: theme.text, fontSize: size, lineHeight: Math.round(size * 1.6) },
           isHead && { fontFamily: fonts.head, fontSize, color: theme.heading },
+          item.isCut && styles.goesOn,
           isHeld && styles.under,
         ]}>
         {item.lines.map((line, number) => (
@@ -354,6 +372,7 @@ const styles = StyleSheet.create({
     maxWidth: widestText + gap.lg * 2,
     alignSelf: 'center',
   },
+  goesOn: { marginBottom: 0 },
   under: { opacity: 0 },
   paragraph: { fontFamily: fonts.body, marginBottom: 16 },
   section: {

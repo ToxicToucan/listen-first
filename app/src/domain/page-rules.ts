@@ -25,12 +25,19 @@ export const sameText = (text: string): string =>
 
 const textOf = (row: Row) => row.words.map(({ text }) => text).join(' ');
 
-/** A header can have the number of the page at either end. Numbers inside it are part of its words. */
-function headerText(row: Row): string {
+/**
+ * A header can have the number of the page at either end. Numbers inside it are part of its words, and so are all
+ * of them in large letters: "Chapter 2" and "Chapter 3" aren't one header.
+ */
+function headerText(row: Row, usual: number): string {
   const text = textOf(row).toLowerCase();
+  if (row.h > usual * 1.25) return text;
   if (/^\W*(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?\W*$/.test(text)) return '#';
   return text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ');
 }
+
+const usualHeight = ({ rows }: Page) =>
+  rows.map(({ h }) => h).sort((a, b) => a - b)[Math.floor(rows.length / 2)] ?? 0;
 
 /** Finds the headers and footers of a file, by the rows near an edge that come back at one height. */
 export class Headers {
@@ -39,20 +46,24 @@ export class Headers {
 
   add(page: Page) {
     const number = this.count++;
+    const usual = usualHeight(page);
     page.rows.forEach((row) => {
       const at = placeOf(row, page);
       if (at === null) return;
-      const key = headerText(row);
+      const key = headerText(row, usual);
       if (!key) return;
-      this.seen.set(key, [...(this.seen.get(key) ?? []), { page: number, at }]);
+      const before = this.seen.get(key);
+      if (before) before.push({ page: number, at });
+      else this.seen.set(key, [{ page: number, at }]);
     });
   }
 
   /** The rows of a page that also stand on another page. Left and right pages can take turns. */
   on(page: Page): Set<number> {
+    const usual = usualHeight(page);
     const found = page.rows.flatMap((row, number) => {
       const at = placeOf(row, page);
-      const others = this.seen.get(headerText(row)) ?? [];
+      const others = this.seen.get(headerText(row, usual)) ?? [];
       const pages = new Set(
         others.filter((one) => at !== null && Math.abs(one.at - at) < 0.02).map((one) => one.page),
       );

@@ -139,3 +139,20 @@ test('each entry of a table of contents stands by itself', () => {
   const lines = pageLines([one, two], [readingOf(one), readingOf(two)]);
   expect(lines.map(({ text }) => text).slice(0, 3)).toEqual(['Lamps ........ 2', 'Oil ........ 14', 'Lamps']);
 });
+
+test('a long book without a full stop is ready in time', () => {
+  const pages = Array.from({ length: 150 }, () =>
+    page(
+      Array.from({ length: 30 }, (_, at) =>
+        row('the lamp turned all night and nobody saw it', 50, 80 + at * 14),
+      ),
+    ),
+  );
+  const began = Date.now();
+  const lines = pageLines(
+    pages,
+    pages.map((one) => readingOf(one)),
+  );
+  expect(Date.now() - began).toBeLessThan(5000);
+  expect(lines.flatMap(({ spots }) => spots)).toHaveLength(150 * 30 * 9);
+});

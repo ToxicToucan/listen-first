@@ -72,7 +72,12 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
   const list = useRef<FlatList<OpenPage>>(null);
   const [isFollowing, setFollowing] = useState(true);
   const width = Math.max(0, (size.width - edge * 2) * zoom);
-  const heights = pages.map(({ page }) => (page.height / page.width) * width + 12);
+  /** Where each page starts, and at the end where the last one is over. */
+  const tops = useMemo(() => {
+    const found = [0];
+    for (const { page } of pages) found.push(found.at(-1)! + (page.height / page.width) * width + 12);
+    return found;
+  }, [pages, width]);
   const [first] = light;
 
   // Two fingers make the page larger. While they move only the picture grows, and then it is laid out again.
@@ -104,8 +109,7 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
 
   const goTo = (isAnimated: boolean) => {
     if (!first || !size.height) return;
-    const top = heights.slice(0, first.page).reduce((sum, height) => sum + height, 0);
-    const at = top + (first.y / pages[first.page].page.width) * width;
+    const at = tops[first.page] + (first.y / pages[first.page].page.width) * width;
     list.current?.scrollToOffset({ offset: Math.max(0, at - size.height * 0.3), animated: isAnimated });
   };
   const go = useRef(goTo);
@@ -137,8 +141,8 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
               keyExtractor={(_, number) => String(number)}
               getItemLayout={(_, index) => ({
                 index,
-                length: heights[index],
-                offset: heights.slice(0, index).reduce((sum, height) => sum + height, 0),
+                length: tops[index + 1] - tops[index],
+                offset: tops[index],
               })}
               initialNumToRender={2}
               windowSize={3}

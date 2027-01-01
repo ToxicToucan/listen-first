@@ -280,7 +280,7 @@ type Piece = {
 
 /** In a table of contents a row of dots and a number ends each entry. */
 const isEntry = /(?:[.·_…]\s?){5,}\s*[\divxlc]{0,6}$/i;
-const isOver = (text: string) => /[.!?:"”’)]$/.test(text) || isEntry.test(text);
+const isOver = (text: string) => /[.!?:"”’)]$/.test(text) || isEntry.test(text.slice(-200));
 
 const textIn = (row: Row) => row.words.map(({ text }) => text).join(' ');
 const hasLetters = (row: Row) => /[\p{L}\p{N}]/u.test(textIn(row));
@@ -311,7 +311,7 @@ function piecesOf(page: Page, { areas, order, comic }: Reading, number: number):
         row.x - areas[area].x > row.h * 0.8 ||
         Math.min(row.h, last.h) / Math.max(row.h, last.h) < 0.75 ||
         (isOver(lastText) && last.w < width * 0.85) ||
-        isEntry.test(lastText);
+        isEntry.test(lastText.slice(-200));
       // A title of two rows stands in the middle, so its rows don't start at one edge.
       const isTitle: boolean =
         !!last &&
@@ -378,6 +378,9 @@ function add(piece: Piece, row: Row, number: number, page: number, change = (tex
 const isOpenEnd = ({ text, isHead, isBubble, isNote }: Piece) =>
   !isHead && !isBubble && !isNote && !isOver(text);
 
+/** A list or a table without a full stop would go on for the whole book, and be made again with every page. */
+const longestPiece = 6000;
+
 /**
  * The lines of pages that come in one after the other. A paragraph that goes on overleaf is read as one, so a
  * new page can still change the last line, and nothing before that.
@@ -396,7 +399,8 @@ export class PageLiner {
     for (const piece of found) piece.usual = usual;
     const [first] = found;
     const before = this.pieces.at(-1);
-    if (first && before && !first.isHead && !first.isBubble && isOpenEnd(before)) {
+    const goesOn = !!first && !first.isHead && !first.isBubble;
+    if (goesOn && before && isOpenEnd(before) && before.text.length < longestPiece) {
       const text = join(before.text, first.text);
       const shift = text.length - first.text.length;
       before.words.push(...first.words.map((word) => ({ ...word, at: word.at + shift })));
@@ -427,6 +431,16 @@ export const missingPage: Page = { width: 612, height: 792, image: '', rows: [] 
 
 function linesOfPiece({ text, words, isHead, isNote, usual }: Piece): PageLine[] {
   const sentences = sentencesOf(text);
+  // Where a place in the text stands on the page. A word that was cut stands in two rows, and gets the first.
+  const sourceOf = (place: number) => {
+    let [low, high] = [0, words.length];
+    while (low < high) {
+      const half = (low + high) >> 1;
+      if (words[half].at < place) low = half + 1;
+      else high = half;
+    }
+    return words[low]?.at === place ? words[low] : words[Math.max(0, low - 1)];
+  };
   let start = 0;
   return sentences.map((sentence, at) => {
     start = text.indexOf(sentence, start);
@@ -434,9 +448,6 @@ function linesOfPiece({ text, words, isHead, isNote, usual }: Piece): PageLine[]
     start += sentence.length;
     const language = languageOf(sentence, usual);
     const shown = wordsOf(sentence, language);
-    // The last one that starts before the end of the word. A word that was cut stands in two rows, and gets the first.
-    const sourceOf = (place: number) =>
-      words.find((one, next) => one.at >= place || (words[next + 1]?.at ?? Infinity) > place) ?? words[0];
     const first = sourceOf(from);
     // Two sentences can start in one word, where a language has no spaces.
     const into = from > first.at ? `+${from - first.at}` : '';

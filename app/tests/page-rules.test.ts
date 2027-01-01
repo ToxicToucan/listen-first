@@ -114,3 +114,12 @@ test('small print at the bottom is known as that', () => {
     withLess(lines, { ...leavesNothing, footnotes: true }, []).filter(({ isSkipped }) => isSkipped),
   ).toHaveLength(2);
 });
+
+test('large letters with another number are the start of a chapter, and no header', () => {
+  const pages = [1, 2, 3].map((one) =>
+    page([row(60, 60, `Chapter ${one}`, 20), ...column(60, 110, `text${one}`)]),
+  );
+  const headers = new Headers();
+  pages.forEach((one) => headers.add(one));
+  expect(headers.on(pages[1]).size).toBe(0);
+});
