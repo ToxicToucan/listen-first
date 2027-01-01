@@ -91,8 +91,57 @@ public final class DocPagesModule: Module {
   private static func read(_ page: PDFPage) throws -> [String: Any] {
     let (box, size) = try sizes(of: page)
     let rows = words(on: page, box: box, size: size)
-    // A scan has no words of its own, so they are read off the picture.
-    return answer(size, rows.isEmpty ? try look(at: draw(page, size: size), size: size) : rows)
+    let own = letters(in: rows)
+    // A scan has no words of its own, so they are read off the picture. Some only have the line that a library
+    // put above it, and in some files the words come out as signs that mean nothing.
+    guard own.count < 200 || own.strange * 5 > own.count else { return answer(size, rows) }
+    guard rows.isEmpty || own.strange * 5 > own.count || hasLargePicture(page) else { return answer(size, rows) }
+    let seen = try look(at: draw(page, size: size), size: size)
+    let isBetter = own.strange * 5 > own.count ? !seen.isEmpty : letters(in: seen).count > own.count * 2
+    return answer(size, isBetter ? seen : rows)
+  }
+
+  /// How many letters were found, and how many of them stand for nothing outside of their own file.
+  private static func letters(in rows: [[[String: Any]]]) -> (count: Int, strange: Int) {
+    var (count, strange) = (0, 0)
+    for case let text as String in rows.joined().map({ $0["text"] }) {
+      for letter in text.unicodeScalars {
+        count += 1
+        if letter.value < 32 || letter.value == 0xFFFD || letter.properties.generalCategory == .privateUse { strange += 1 }
+      }
+    }
+    return (count, strange)
+  }
+
+  /// True when a picture as large as a scanned page is on it.
+  private static func hasLargePicture(_ page: PDFPage) -> Bool {
+    var holder = page.pageRef?.dictionary
+    // A page can have its pictures listed in what it belongs to.
+    for _ in 0..<8 {
+      guard let found = holder else { return false }
+      var resources: CGPDFDictionaryRef?
+      var pictures: CGPDFDictionaryRef?
+      if CGPDFDictionaryGetDictionary(found, "Resources", &resources), let resources {
+        guard CGPDFDictionaryGetDictionary(resources, "XObject", &pictures), let pictures else { return false }
+        var isLarge = false
+        CGPDFDictionaryApplyBlock(pictures, { _, object, _ in
+          var stream: CGPDFStreamRef?
+          var kind: UnsafePointer<CChar>?
+          var (width, height): (CGPDFInteger, CGPDFInteger) = (0, 0)
+          guard CGPDFObjectGetValue(object, .stream, &stream), let stream,
+            let about = CGPDFStreamGetDictionary(stream),
+            CGPDFDictionaryGetName(about, "Subtype", &kind), let kind, String(cString: kind) == "Image",
+            CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height)
+          else { return true }
+          isLarge = width * height > 500_000
+          return !isLarge
+        }, nil)
+        return isLarge
+      }
+      var parent: CGPDFDictionaryRef?
+      holder = CGPDFDictionaryGetDictionary(found, "Parent", &parent) ? parent : nil
+    }
+    return false
   }
 
   /// The words of a PDF, row by row. Each word is asked for its place as a selection. `characterBounds` counts

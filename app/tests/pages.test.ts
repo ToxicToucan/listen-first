@@ -116,3 +116,26 @@ test('mends rows that came in parts, also ones cut inside a word, and leaves col
   expect(said(mendRows(cut))).toEqual(said(rows));
   expect(readingOf(page(mendRows(cut))).areas).toHaveLength(2);
 });
+
+test('a title of two rows is one, and the marks of notes are neither a block nor read', () => {
+  const one = page([
+    row('The last lamp that burned', 120, 40, 20),
+    row('on Gull Point', 170, 62, 20),
+    row('*', 262, 98, 6),
+    ...left.map((text, number) => row(text, 50, 100 + number * 14)),
+    row('3', 210, 112, 6),
+  ]);
+  const reading = readingOf(one);
+  expect(reading.areas).toHaveLength(2);
+  expect(pageLines([one], [reading]).map(({ text }) => text)).toEqual([
+    'The last lamp that burned on Gull Point',
+    left.join(' '),
+  ]);
+});
+
+test('each entry of a table of contents stands by itself', () => {
+  const one = page([row('Lamps ........ 2', 50, 100), row('Oil ........ 14', 50, 114)]);
+  const two = page([row('Lamps', 50, 100), ...left.map((text, number) => row(text, 50, 130 + number * 14))]);
+  const lines = pageLines([one, two], [readingOf(one), readingOf(two)]);
+  expect(lines.map(({ text }) => text).slice(0, 3)).toEqual(['Lamps ........ 2', 'Oil ........ 14', 'Lamps']);
+});

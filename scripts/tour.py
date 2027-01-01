@@ -337,6 +337,15 @@ def _():
     listen(3, "pdf-link")
 
 
+@check("Reads a scan that has a line of its own")
+def _():
+    share(samples / "scan.pdf", "Scan.pdf")
+    time.sleep(3)
+    tap("Text")
+    expect("The harbor stays quiet")
+    listen(1, "scan")
+
+
 @check("Asks for the order of columns")
 def _():
     share(samples / "columns.pdf", "Two columns.pdf")

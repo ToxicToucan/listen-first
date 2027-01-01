@@ -114,7 +114,28 @@ export function areasOf(rows: Row[]): Area[] {
     if (home) home.push(number);
     else areas.push([number]);
   }
-  return joinParagraphs(areas.map((area) => ({ ...around(area.map((one) => rows[one])), rows: area })));
+  const found = joinParagraphs(
+    areas.map((area) => ({ ...around(area.map((one) => rows[one])), rows: area })),
+  );
+  return found.filter((area) => !isMark(area, found, rows));
+}
+
+/** A star or a small number beside a word, for a note elsewhere. A PDF gives it as a row of its own. */
+function isMark(area: Area, areas: Area[], rows: Row[]): boolean {
+  if (area.rows.length > 1) return false;
+  const text = textIn(rows[area.rows[0]]);
+  if (!hasLetters(rows[area.rows[0]])) return true;
+  if (!/^[\d,*†‡§\s]{1,5}$|^\p{Ll}$/u.test(text)) return false;
+  return areas.some(
+    (one) =>
+      one !== area &&
+      one.rows.length > 1 &&
+      area.h < middle(one.rows.map((row) => rows[row].h)) * 0.9 &&
+      area.x >= one.x &&
+      right(area) <= right(one) + area.h &&
+      area.y >= one.y - area.h &&
+      bottom(area) <= bottom(one),
+  );
 }
 
 /** Paragraphs of one column belong together, so they need one tap and not ten. */
@@ -257,17 +278,24 @@ type Piece = {
   isNote?: true;
 };
 
+/** In a table of contents a row of dots and a number ends each entry. */
+const isEntry = /(?:[.·_…]\s?){5,}\s*[\divxlc]{0,6}$/i;
+const isOver = (text: string) => /[.!?:"”’)]$/.test(text) || isEntry.test(text);
+
 const textIn = (row: Row) => row.words.map(({ text }) => text).join(' ');
+const hasLetters = (row: Row) => /[\p{L}\p{N}]/u.test(textIn(row));
 
 /** The paragraphs of a page in the order that was picked. */
 function piecesOf(page: Page, { areas, order, comic }: Reading, number: number): Piece[] {
   if (comic) return order.map((area) => bubblePiece(page, areas[area], number));
   const usual = middle(page.rows.map((row) => row.h));
   const pieces: Piece[] = [];
+  let latest: Row | null = null;
   for (const area of order) {
     let last: Row | null = null;
     for (const at of areas[area].rows) {
       const row = page.rows[at];
+      if (!hasLetters(row)) continue;
       const before = pieces.at(-1);
       const lastText = before?.text ?? '';
       const isHead = row.h > usual * 1.25;
@@ -282,19 +310,33 @@ function piecesOf(page: Page, { areas, order, comic }: Reading, number: number):
         row.y - bottom(last) > last.h * 0.75 ||
         row.x - areas[area].x > row.h * 0.8 ||
         Math.min(row.h, last.h) / Math.max(row.h, last.h) < 0.75 ||
-        (/[.!?:"”’)]$/.test(lastText) && last.w < width * 0.85);
+        (isOver(lastText) && last.w < width * 0.85) ||
+        isEntry.test(lastText);
+      // A title of two rows stands in the middle, so its rows don't start at one edge.
+      const isTitle: boolean =
+        !!last &&
+        isHead &&
+        !!before?.isHead &&
+        row.y - bottom(last) <= last.h * 0.75 &&
+        Math.min(row.h, last.h) / Math.max(row.h, last.h) > 0.9 &&
+        !isOver(lastText);
+      // A short row right above is a small heading.
+      const isUnderShort: boolean =
+        !!latest && latest.w < width * 0.6 && shared(latest, row) > latest.w * 0.5 && row.y > latest.y;
       // A sentence that isn't over goes on in the next column.
       const goesOver =
         !last &&
+        !isUnderShort &&
         !!before &&
         !before.isHead &&
         !before.isNote &&
         !isHead &&
         !isNote &&
-        !/[.!?:"”’)]$/.test(lastText);
-      if (before && (!starts || goesOver)) add(before, row, at, number);
+        !isOver(lastText);
+      if (before && (!starts || goesOver || isTitle)) add(before, row, at, number);
       else pieces.push(add({ text: '', words: [], isHead, ...(isNote && { isNote }) }, row, at, number));
       last = row;
+      latest = row;
     }
   }
   return pieces;
@@ -334,7 +376,7 @@ function add(piece: Piece, row: Row, number: number, page: number, change = (tex
 }
 
 const isOpenEnd = ({ text, isHead, isBubble, isNote }: Piece) =>
-  !isHead && !isBubble && !isNote && !/[.!?:"”’)]$/.test(text);
+  !isHead && !isBubble && !isNote && !isOver(text);
 
 /**
  * The lines of pages that come in one after the other. A paragraph that goes on overleaf is read as one, so a

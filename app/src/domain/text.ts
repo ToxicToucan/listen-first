@@ -104,6 +104,8 @@ export function sentencesOf(text: string): string[] {
     const to = index + end.length;
     const before = text.slice(start, to).trimEnd();
     if (short.test(before)) continue;
+    // The dots in a table of contents lead to the number of the page.
+    if (/(?:\.\s?){4,}$/.test(before) && /^\p{N}/u.test(text.slice(to))) continue;
     // "av. Foch" and "pl. Monge" are streets.
     if (/(?:^|\s|['’])(?:[Aa]v|[Pp]l)\.$/.test(before)) continue;
     if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;
@@ -146,7 +148,12 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   places.forEach(({ word }, at) => {
     if (at > 0 && /^[.!?;:…]+$/.test(word) && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += word;
   });
-  return places.map(({ index, word }, at) => ({ from: index, to: index + word.length, say: said[at] }));
+  return places.map(({ index, word }, at) => ({
+    from: index,
+    to: index + word.length,
+    // A row of dots in a table of contents is a short pause.
+    say: said[at].replace(/\.{4,}$/, ','),
+  }));
 }
 // These stand by themselves and are said.
 const englishSign = /^[=≈+&<>≤≥×÷±§]$/;
