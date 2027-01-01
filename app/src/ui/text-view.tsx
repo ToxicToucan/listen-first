@@ -9,6 +9,7 @@ import { jumpTo, removeSection, reselect, select, setNever, tell, textSizes, uns
 import { placed } from '@/state/marks';
 
 import { BackKeys } from './back-keys';
+import { useListPart } from './list-part';
 import { Key, Words } from './parts';
 import { SelectText } from './select-text';
 import { fonts, gap, useTheme, widestText } from './theme';
@@ -52,6 +53,8 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
   const heights = useRef(new Map<string, number>());
   const [isFollowing, setFollowing] = useState(true);
   const active = items.findLastIndex((item) => item.lines.length > 0 && item.from <= line);
+  const { start, number, addAbove, keepsPlace } = useListPart(active, isFollowing);
+  const shown = useMemo(() => (start > 0 ? items.slice(start) : items), [items, start]);
 
   const goTo = (isAnimated: boolean) => {
     const item = items[active];
@@ -60,8 +63,9 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
     const before = item.lines.slice(0, line - item.from).reduce((sum, { text }) => sum + text.length, 0);
     const all = item.lines.reduce((sum, { text }) => sum + text.length, 0);
     const into = (before / Math.max(1, all)) * (heights.current.get(item.key) ?? 0);
+    if (active < start) return;
     list.current?.scrollToIndex({
-      index: active,
+      index: active - start,
       animated: isAnimated,
       viewOffset: height.current * 0.28 - into,
     });
@@ -70,9 +74,14 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
   useEffect(() => {
     go.current = goTo;
   });
+  // A little further it glides. On a longer way nothing would be drawn yet, so there it jumps.
+  const latest = useRef({ active: -1, start: 0 });
   useEffect(() => {
-    if (isFollowing) go.current(true);
-  }, [line, isFollowing]);
+    if (!isFollowing) return;
+    const before = latest.current;
+    go.current(before.start === start && before.active >= 0 && Math.abs(active - before.active) < 12);
+    latest.current = { active, start };
+  }, [line, active, start, isFollowing]);
   // A selection of a page that is gone means nothing.
   useEffect(() => () => unselect(false), []);
   const held = selected
@@ -82,22 +91,29 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
   return (
     <View style={[styles.fill, { backgroundColor: theme.surface }]}>
       <FlatList
+        key={number}
         ref={list}
-        data={items}
-        extraData={[active, held, isHiding, marked]}
+        data={shown}
+        extraData={[active, held, isHiding, marked, start]}
         keyExtractor={({ key }) => key}
-        ListHeaderComponent={top}
+        ListHeaderComponent={start > 0 ? undefined : top}
+        maintainVisibleContentPosition={keepsPlace}
+        onStartReached={() => !isFollowing && addAbove()}
         contentContainerStyle={styles.content}
         initialNumToRender={12}
         windowSize={7}
         onLayout={({ nativeEvent }) => (height.current = nativeEvent.layout.height)}
-        onScrollBeginDrag={() => setFollowing(false)}
+        onScrollBeginDrag={({ nativeEvent }) => {
+          setFollowing(false);
+          if (nativeEvent.contentOffset.y < height.current * 2) addAbove();
+        }}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
           setTimeout(() => go.current(false), 60);
         }}
-        renderItem={({ item, index }) =>
-          item.section ? (
+        renderItem={({ item, index: at }) => {
+          const index = at + start;
+          return item.section ? (
             <SectionHead {...item.section} from={item.from} />
           ) : (
             <Paragraph
@@ -111,8 +127,8 @@ export function TextView({ top }: { top?: React.ReactElement | undefined }) {
               }
               onHeight={(value) => heights.current.set(item.key, value)}
             />
-          )
-        }
+          );
+        }}
       />
       <BackKeys isFollowing={isFollowing} onFollow={() => setFollowing(true)} />
     </View>

@@ -11,6 +11,7 @@ import { textSizes, translateShows } from '@/state/desk';
 import { askFor, forget } from '@/state/translating';
 import { getReady, lineNow, saidNow, sayFrom, stopSaying } from '@/state/whole';
 
+import { useListPart } from './list-part';
 import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
 import { Colored, wideEnough } from './translation-view';
@@ -82,18 +83,26 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
     setWasQuiet(isQuiet);
     setFollowing(true);
   }
+  const { start, number, addAbove, keepsPlace } = useListPart(at, isFollowing);
+  const shown = useMemo(() => (start > 0 ? lines.slice(start) : lines), [lines, start]);
   const goTo = (isAnimated: boolean) => {
-    if (at >= lines.length || room.height === 0) return;
+    if (at >= lines.length || at < start || room.height === 0) return;
     const middle = (last.row + 0.5) * rowOf(size);
-    list.current?.scrollToIndex({ index: at, animated: isAnimated, viewOffset: room.height / 2 - middle });
+    list.current?.scrollToIndex({
+      index: at - start,
+      animated: isAnimated,
+      viewOffset: room.height / 2 - middle,
+    });
   };
   const go = useRef(goTo);
   useEffect(() => {
     go.current = goTo;
   });
+  const latest = useRef(number);
   useEffect(() => {
-    if (isFollowing) go.current(true);
-  }, [at, last.row, isFollowing, size, room.height]);
+    if (isFollowing) go.current(latest.current === number);
+    latest.current = number;
+  }, [at, last.row, isFollowing, size, room.height, start, number]);
 
   return (
     <View style={styles.fill}>
@@ -109,32 +118,41 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
           />
         }>
         <FlatList
+          key={number}
           ref={list}
-          data={lines}
-          extraData={at}
+          data={shown}
+          maintainVisibleContentPosition={keepsPlace}
+          onStartReached={() => !isFollowing && addAbove()}
+          extraData={`${at} ${start}`}
           keyExtractor={({ id }) => id}
           initialNumToRender={8}
           windowSize={5}
           onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
           // Translations that arrive above it push it away.
           onContentSizeChange={() => isFollowing && go.current(false)}
-          onScrollBeginDrag={() => setFollowing(false)}
+          onScrollBeginDrag={({ nativeEvent }) => {
+            setFollowing(false);
+            if (nativeEvent.contentOffset.y < room.height * 2) addAbove();
+          }}
           onScrollToIndexFailed={({ index, averageItemLength }) => {
             list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
             setTimeout(() => go.current(false), 60);
           }}
           contentContainerStyle={styles.words}
-          renderItem={({ item, index }) => (
-            <Row
-              language={language}
-              line={item}
-              number={index}
-              isHere={index === at}
-              isLast={lines[index + 1]?.para !== item.para}
-              size={size}
-              onPick={onPick}
-            />
-          )}
+          renderItem={({ item, index: place }) => {
+            const index = place + start;
+            return (
+              <Row
+                language={language}
+                line={item}
+                number={index}
+                isHere={index === at}
+                isLast={lines[index + 1]?.para !== item.para}
+                size={size}
+                onPick={onPick}
+              />
+            );
+          }}
         />
       </Box>
     </View>

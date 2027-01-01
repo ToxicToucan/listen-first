@@ -325,6 +325,26 @@ def _():
     tap("Back")
 
 
+@check("Goes far into a long text")
+def _():
+    paste("\n\n".join(f"# Chapter {n}\n\nThis is where chapter {n} starts.\n\n" + "\n\n".join(["The lamp turned all night."] * 6) for n in range(1, 31)))
+    tap("Pause", 40)
+    tap("Find, marks and contents")
+    tap("Words in this text")
+    time.sleep(3)
+    write("chapter 27")
+    tap("Read from: ")
+    time.sleep(2)
+    shot("far")
+    expect("This is where chapter 27 starts")
+    tap("Pause")
+    for _ in range(4):  # What is above it comes in on the way up.
+        ui("swipe", 120, 300, 120, 650, "--duration", "0.3")
+        time.sleep(1)
+    shot("far-up")
+    assert any(re.search(r"chapter 2[56]", label) for label, _ in elements()), "nothing came above it"
+
+
 @check("Reads a PDF at once")
 def _():
     share(samples / "plain.pdf", "Plain page.pdf")
