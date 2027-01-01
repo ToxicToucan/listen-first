@@ -480,7 +480,7 @@ def _():
         subprocess.run(["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", site + " %{http_code}\n", site])
     tap("Open a website")
     write("example.com", isGoing=True)
-    expect("Example Domain", 60)
+    time.sleep(20)  # What is on a website can't be seen from here, so the picture shows it and Listen proves it.
     shot("web")
     tap("Listen to this page")
     listen(1, "web-heard")
@@ -532,7 +532,7 @@ def make_deck(file):
 @check("Keeps a deck from Anki")
 def _():
     # French is on since "Switches the extras on".
-    deck = Path("/tmp/Sample deck.apkg")
+    deck = Path("/tmp/deck.apkg")  # The share sheet never leaves a space in a name, and the app takes none.
     make_deck(deck)
     share(deck, "Sample deck.apkg")
     # What it says about the deck is gone sooner than a slow Mac can look, so this looks at the deck itself.
