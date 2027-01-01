@@ -104,7 +104,10 @@ const sayNumbers = (text: string) =>
     .replace(/\b[x×](?=\d)/gi, 'times ')
     .replace(/(\d)[x×](?![a-z\d])/gi, '$1 times')
     .replace(/(\d)\s*%/g, '$1 percent')
-    .replace(/\b(\d{1,9})(?:st|nd|rd|th)\b/gi, (_, digits: string) => ` ${ordinalWords(digits)} `)
+    .replace(
+      /\b(\d{1,9})(?:st|nd|rd|th)('s)?\b/gi,
+      (_, digits: string, ending?: string) => ` ${ordinalWords(digits)}${ending ?? ''} `,
+    )
     .replace(
       new RegExp(String.raw`(${number})(?:\.(\d+))?`, 'g'),
       (_, whole: string, part?: string) =>
@@ -216,6 +219,12 @@ function sayWord(word: string, { find, guess }: Dictionary): string[][] {
 
 const vowel = /\d$/;
 
+/** True for the letter in "A D 14" and "an A 380", and not for the small word, as in "A 5 dollar bill". */
+const isLetterA = (words: string[], at: number) =>
+  words[at] === 'A' &&
+  (/^[B-Z]\b/.test(words[at + 1] ?? '') ||
+    (/^\d{2,4}\b/.test(words[at + 1] ?? '') && /[a-z\d]$/.test(words[at - 1] ?? '')));
+
 /** Turns words into sounds and pauses. Each sound knows its word, so the light finds it again. */
 export function readAloud(words: string[], dictionary: Dictionary): Sound[] {
   const sounds: Sound[] = [];
@@ -229,6 +238,10 @@ export function readAloud(words: string[], dictionary: Dictionary): Sound[] {
     for (const [part] of said.matchAll(/[a-z]+(?:'[a-z]+)*|\.{3}|[.,!?;:—–()]/gi)) {
       if (here && /[a-z]/i.test(part)) {
         sounds.push({ phones: dictionary.turn?.(part.toLowerCase(), here) ?? here, word });
+        continue;
+      }
+      if (isLetterA(words, word)) {
+        sounds.push({ phones: ['EY1'], word });
         continue;
       }
       if (/[a-z]/i.test(part)) {

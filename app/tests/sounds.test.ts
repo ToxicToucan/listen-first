@@ -179,3 +179,12 @@ it('knows when each word is said, also one that is written as a number', () => {
   times.slice(1).forEach(({ from }, at) => expect(from).toBeGreaterThan(times[at].from));
   expect(times[2].to).toBeCloseTo(0.25 + piece.numbers.length * 0.1);
 });
+
+it('tells the letter A from the small word', () => {
+  const first = (text: string, at: number) =>
+    readAloud(text.split(' '), dictionary).find((sound) => 'phones' in sound && sound.word === at);
+  expect(first('In A D 14', 1)).toMatchObject({ phones: ['EY1'] });
+  expect(first('on an A 380 today', 2)).toMatchObject({ phones: ['EY1'] });
+  expect(first('A 20 dollar bill', 0)).toMatchObject({ phones: ['AH0'] });
+  expect(first('THIS IS A 20 DOLLAR BILL', 2)).toMatchObject({ phones: ['AH0'] });
+});
