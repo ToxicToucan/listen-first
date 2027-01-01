@@ -1,7 +1,7 @@
 /** Turns pasted text into paragraphs and lines, and works out how each word is said. */
 
 import { sayFrench } from './spoken-french';
-import { languageOf, type Language } from './language';
+import { languageOf, sideOf, type Language } from './language';
 import { sayWords } from './spoken';
 
 /** A word on the page. `say` is what the voice gets, which can be nothing or more than one word. */
@@ -162,6 +162,8 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   const said = language === 'fr' ? sayFrench(own) : sayWords(own);
   // A dot that stood behind a source belongs to the word before it. So does a mark that French puts a space before.
   places.forEach(({ word }, at) => {
+    // "beau / belle" has a pause in between.
+    if (at > 0 && word === '/' && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += ',';
     if (at > 0 && /^[.!?;:…]+$/.test(word) && /[\p{L}\p{N}]$/u.test(said[at - 1])) said[at - 1] += word;
   });
   return places.map(({ index, word }, at) => ({
@@ -287,17 +289,38 @@ export function speechOf(words: Word[], first = 0): { text: string; wordAt: (pla
 
 const headRest = 0.45;
 const paragraphRest = 0.3;
+/** Between a word and what it means. */
+const sideRest = 0.3;
+
+const between = /\s(?:[—–=:→-]|->)\s/g;
+/** "le chat — the cat" in a list of words: each side is a line of its own, in its own language. */
+function sidesOf(sentence: string): { text: string; language: Language | null; isFirstSide?: boolean }[] {
+  const marks = [...sentence.matchAll(between)];
+  if (marks.length === 1) {
+    const end = marks[0].index + marks[0][0].length;
+    const sides = [sentence.slice(0, end).trim(), sentence.slice(end).trim()];
+    const [first, second] = sides.map(sideOf);
+    if (first && second && first !== second)
+      return [
+        { text: sides[0], language: first, isFirstSide: true },
+        { text: sides[1], language: second },
+      ];
+  }
+  return [{ text: sentence, language: null }];
+}
 
 /** All lines of some paragraphs. `prefix` keeps the IDs of two sections apart. */
 export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
   const usual = languageOf(paragraphs.map(({ text }) => text).join(' '));
   return paragraphs.flatMap(({ text, isHead }, number) => {
     const para = `${prefix}.${number}`;
-    const sentences = sentencesOf(text);
+    const sentences = sentencesOf(text).flatMap(sidesOf);
     let end = 0;
-    return sentences.map((sentence, at) => {
-      const language = languageOf(sentence, usual);
+    return sentences.map(({ text: sentence, language: own, isFirstSide }, at) => {
+      const language = own ?? languageOf(sentence, usual);
       const words = wordsOf(sentence, language);
+      // The sign between the two sides is only for the eye.
+      if (isFirstSide) words[words.length - 1].say = '';
       const start = text.indexOf(sentence, end);
       // A very long code is cut into many lines, and is named once.
       if (at > 0 && start === end && words[0]?.say === longCode[language]) words[0].say = '';
@@ -310,7 +333,7 @@ export function linesOf(paragraphs: Paragraph[], prefix: string): Line[] {
         words,
         language,
         isHead,
-        rest: at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,
+        rest: isFirstSide ? sideRest : at < sentences.length - 1 ? 0 : isHead ? headRest : paragraphRest,
       };
     });
   });

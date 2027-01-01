@@ -43,6 +43,12 @@ function score(text: string) {
   return { fr, en };
 }
 
+/** For a few words that stand beside their translation: even one word is enough. Null when nothing tells. */
+export function sideOf(text: string): Language | null {
+  const { fr, en } = score(text);
+  return fr > en ? 'fr' : en > fr ? 'en' : null;
+}
+
 /** `usual` is the language around it. A sentence only leaves that when its words are clear. */
 export function languageOf(text: string, usual: Language = 'en'): Language {
   const { fr, en } = score(text);

@@ -29,12 +29,24 @@ const short: Record<string, string> = {
   'n°': 'numéro',
   nº: 'numéro',
   'n°s': 'numéros',
+  svp: "s'il vous plaît",
+  stp: "s'il te plaît",
+  rdv: 'rendez-vous',
+  'adj.': 'adjectif',
+  'adv.': 'adverbe',
   'max.': 'maximum',
   'min.': 'minimum',
   '2nd': 'second',
   '2nde': 'seconde',
   '2nds': 'seconds',
   '2ndes': 'secondes',
+};
+const kinds: Record<string, string> = {
+  m: 'masculin',
+  f: 'féminin',
+  pl: 'pluriel',
+  sg: 'singulier',
+  inv: 'invariable',
 };
 const beforeNumber: Record<string, string> = {
   'chap.': 'chapitre',
@@ -175,6 +187,12 @@ export function sayFrench(written: string[]): string[] {
     }
     if (/^l['’]av\.$/.test(core) && /^\p{Lu}/u.test(next)) return put("l'avenue");
     if (low === 'p.' && /^ex\.?[,;:)]*$/i.test(next)) return put('par');
+    // In a list of words: "le chien (m.)" and "maison, n. f.".
+    const kind =
+      /^\((?:n\.)?(m|f|pl|sg|inv)\.?\)/.exec(word)?.[1] ??
+      (/^n\.$/.test(before) ? /^(m|f|pl)\./.exec(word)?.[1] : null);
+    if (kind) return put(kinds[kind], ',');
+    if (low === 'n.' && /^(?:m|f|pl)\./.test(next)) return put('nom');
     const saint = /^(Ste?)-(\p{Lu}.*)$/u.exec(core);
     if (saint) return put(`${beforeName[saint[1]]} ${saint[2]}`);
     if (low === 'ex.' && (tail.startsWith(':') || !next)) return put('exemple');
@@ -185,7 +203,7 @@ export function sayFrench(written: string[]): string[] {
     const attached = /^(\d[\d,]*)([KMGT]o|[ck]?m\^[23])$/.exec(core);
     if (attached) return put(`${attached[1]} ${units[attached[2]]}`);
     if (low === 'av.' && !/^J\.-C/i.test(next)) return word;
-    if (Object.hasOwn(short, low)) return put(short[low], mark(tail) || (isLast ? '.' : ''));
+    if (Object.hasOwn(short, low) && core !== 'STP') return put(short[low], mark(tail) || (isLast ? '.' : ''));
     if (Object.hasOwn(beforeNumber, low) && /^\d/.test(next)) return put(beforeNumber[low]);
     if (/^n[°º]\d/.test(low)) return put(`numéro ${core.slice(2)}`);
     if (core === '3/4') return put('trois quarts');

@@ -74,3 +74,21 @@ it('takes a short French line for French', () => {
   expect(linesOf(paragraphsOf('Faites cuire 20 min à 180 °C.'), 'a')[0].language).toBe('fr');
   expect(linesOf(paragraphsOf('Le Monde is a newspaper.'), 'a')[0].language ?? 'en').toBe('en');
 });
+
+it('gives both sides of a list of words their own voice', () => {
+  const lines = linesOf(
+    paragraphsOf('le chat — the cat\n\nles enfants = the children\n\nHe left — and the cat stayed.'),
+    'a',
+  );
+  expect(lines.map(({ language, words }) => `${language}: ${speechOf(words).text}`)).toEqual([
+    'fr: le chat',
+    'en: the cat',
+    'fr: les enfants',
+    'en: the children',
+    'en: He left — and the cat stayed.',
+  ]);
+  expect(lines[0].text).toBe('le chat —');
+  expect(speechOf(wordsOf('le chien (m.), la maison (f.), beau / belle', 'fr')).text).toBe(
+    'le chien (masculin, la maison (féminin, beau, belle',
+  );
+});
