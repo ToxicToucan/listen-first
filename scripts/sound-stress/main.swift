@@ -49,6 +49,12 @@ Thread.detachNewThread {
   }
 }
 
+NSSetUncaughtExceptionHandler { problem in
+  let (name, began) = timing.withLock { (what, since) }
+  print("in \(name) since \(Int((ProcessInfo.processInfo.systemUptime - began) * 1000)) ms")
+  tell("CRASHED: \(problem.reason ?? "")")
+}
+
 func tone(_ length: Double) -> Data {
   var samples = [Int16](repeating: 0, count: Int(length * 24_000))
   for at in samples.indices { samples[at] = Int16(6000 * sin(Double(at) * 0.06)) }
@@ -58,7 +64,7 @@ func tone(_ length: Double) -> Data {
 Thread.detachNewThread {
   // First whether the place is right: two lines of a second and a half, looked at while they play.
   do {
-    for _ in 0..<5 { try call("add") { try row.add(line: 0, samples: tone(0.3), from: 0) } }
+    for at in 0..<5 { try call("add") { try row.add(line: 0, samples: tone(0.3), from: Double(at) * 0.3) } }
     var wasBack = false
     var before = -1.0
     let begun = ProcessInfo.processInfo.systemUptime
@@ -112,8 +118,8 @@ Thread.detachNewThread {
   }
   print("stuck: a new engine after \(ProcessInfo.processInfo.systemUptime - jammed) s")
   call("clear") { row.clear() }
-  for _ in 0..<3 { try? call("add") { try row.add(line: 9, samples: tone(0.3), from: 0) } }
-  Thread.sleep(forTimeInterval: 0.7)
+  for at in 0..<3 { try? call("add") { try row.add(line: 9, samples: tone(0.3), from: Double(at) * 0.3) } }
+  Thread.sleep(forTimeInterval: 0.8)
   guard let place = call("place", { row.place() }), place.line == 9, place.seconds > 0.2 else {
     tell("SILENT after it was stuck")
     exit(1)

@@ -57,6 +57,17 @@ final class SoundRow {
   func jam(_ seconds: Double) { lock.withLock { deck }.jam(seconds) }
 }
 
+private struct SoundProblem: Error { let words: String }
+
+/// iOS can throw in a way that closes the app, such as "player did not see an IO cycle" while something else
+/// takes the sound. Here it becomes a usual error.
+private func attempt(_ work: () throws -> Void) throws {
+  var problem: Error?
+  let thrown = SoundAttempt { do { try work() } catch { problem = error } }
+  if let thrown { throw SoundProblem(words: thrown) }
+  if let problem { throw problem }
+}
+
 /// One engine of iOS with everything that plays on it.
 private final class Deck {
   private struct Piece {
@@ -78,9 +89,9 @@ private final class Deck {
   /// How often in a row the sound couldn't start.
   private var failures = 0
   private lazy var format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)!
-  private lazy var engine = AVAudioEngine()
-  private lazy var node = AVAudioPlayerNode()
-  private lazy var stretch = AVAudioUnitTimePitch()
+  private var engine = AVAudioEngine()
+  private var node = AVAudioPlayerNode()
+  private var stretch = AVAudioUnitTimePitch()
   private var isBuilt = false
   private var clock: DispatchSourceTimer?
   private var observer: NSObjectProtocol?
@@ -142,7 +153,7 @@ private final class Deck {
   private func fallSilent() {
     clock?.cancel()
     clock = nil
-    if isBuilt { engine.stop() }
+    if isBuilt { try? attempt { engine.stop() } }
   }
 
   func jam(_ seconds: Double) { run { _ in Thread.sleep(forTimeInterval: seconds) } }
@@ -160,7 +171,8 @@ private final class Deck {
     run { deck in
       deck.clock?.cancel()
       deck.clock = nil
-      if deck.isBuilt { deck.node.stop() }
+      guard deck.isBuilt else { return }
+      do { try attempt { deck.node.stop() } } catch { deck.startOver() }
     }
   }
 
@@ -185,10 +197,23 @@ private final class Deck {
         try deck.put(line: line, samples: samples, count: count, from: from, into: mine)
         deck.failures = 0
       } catch {
+        deck.startOver()
         deck.tryLater(mine)
       }
       deck.lock.withLock { if deck.number == mine { deck.coming -= 1 } }
     }
+  }
+
+  /// An engine that failed isn't used again.
+  private func startOver() {
+    clock?.cancel()
+    clock = nil
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+    observer = nil
+    if isBuilt { try? attempt { engine.stop() } }
+    isBuilt = false
+    (engine, node, stretch) = (AVAudioEngine(), AVAudioPlayerNode(), AVAudioUnitTimePitch())
+    stretch.rate = Float(lock.withLock { speed })
   }
 
   /// Such as while another app holds the sound. The app starts again from the same word, a few times at most.
@@ -214,7 +239,7 @@ private final class Deck {
       }
     }
 
-    try start()
+    try attempt { try start() }
     let now = heard() ?? 0
     let time = lock.withLock { () -> AVAudioTime?? in
       guard number == mine else { return .none }
@@ -228,6 +253,12 @@ private final class Deck {
       return .some(time)
     }
     guard let time else { return }
+    try attempt { schedule(buffer, at: time, of: mine) }
+    look()
+    watch()
+  }
+
+  private func schedule(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime?, of mine: Int) {
     node.scheduleBuffer(buffer, at: time, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
       // Never on this thread: iOS would wait for itself when the row is cleared meanwhile.
       DispatchQueue.global(qos: .userInitiated).async {
@@ -236,8 +267,6 @@ private final class Deck {
       }
     }
     if !node.isPlaying { node.play() }
-    look()
-    watch()
   }
 
   func place() -> (line: Int, seconds: Double, isDry: Bool)? {

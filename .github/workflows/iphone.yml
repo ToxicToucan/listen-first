@@ -160,10 +160,12 @@ jobs:
           if [ -f scripts/sound-stress/Old.swift.txt ]; then
             cp scripts/sound-stress/Old.swift.txt "$RUNNER_TEMP/Old.swift"
             build "$RUNNER_TEMP/Old.swift" scripts/sound-stress/main.swift -o "$RUNNER_TEMP/old"
-            echo "== before"; xcrun simctl spawn "$device" "$RUNNER_TEMP/old" 180 || true
+            echo "== before"; xcrun simctl spawn "$device" "$RUNNER_TEMP/old" 120 2>/dev/null || true; xcrun simctl spawn "$device" "$RUNNER_TEMP/old" 120 2>/dev/null || true
           fi
-          build -D JAM app/modules/stream-player/ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
-          echo "== now"; xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 120
+          ios=app/modules/stream-player/ios
+          xcrun -sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios18.0-simulator" -c $ios/SoundAttempt.m -o "$RUNNER_TEMP/attempt.o"
+          build -suppress-warnings -D JAM -import-objc-header $ios/SoundAttempt.h "$RUNNER_TEMP/attempt.o" $ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
+          echo "== now"; xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 240
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:
