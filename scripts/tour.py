@@ -155,7 +155,8 @@ def shot(name):
 
 def check(name):
     def wrap(go):
-        if only and name != "Opens" and not re.search(only, name):
+        # Translate and the words are only there with the extras on.
+        if only and name not in ("Opens", "Switches the extras on") and not re.search(only, name):
             return
         began = time.time()
         try:
