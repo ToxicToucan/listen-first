@@ -38,6 +38,8 @@ const longestFarHello = 6000;
 /** Addresses that Tailscale gives, 100.64.0.0 to 100.127.255.255. They lead to the PC from anywhere. */
 export const isFar = (at: string) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(at);
 const longestFirstSound = 25_000;
+/** Once it talks, the rest comes faster than it is heard. Silence then means that the PC or the way there is gone. */
+const longestGap = 8000;
 
 export class Pc implements VoiceSource {
   /** The address that answered last. */
@@ -141,12 +143,14 @@ export class Pc implements VoiceSource {
       if (!answer.ok || !answer.body) throw new PcGone();
       const reader = answer.body.getReader();
       const pieces = new PieceReader();
+      let hasBegun = false;
       while (!pieces.isEnded) {
         clearTimeout(timer);
         // The PC may have to open the voice first, or finish another line.
-        timer = setTimeout(stop, longestFirstSound);
+        timer = setTimeout(stop, hasBegun ? longestGap : longestFirstSound);
         const { done, value } = await reader.read();
         if (done) break;
+        hasBegun = true;
         yield* pieces.take(value);
       }
       if (!pieces.isEnded) throw new PcGone();

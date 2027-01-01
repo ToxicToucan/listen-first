@@ -76,6 +76,9 @@ test('the deck and the dictionary become one card, and nothing that adds somethi
   expect(story.lines).toEqual([{ text: 'story', added: ', tale' }]);
   expect(story.rest[0].meanings).toEqual(['history']);
   expect(merged('first', [entry('a', ['first'])]).rest).toEqual([]);
+  const textsOf = (meaning: string) => merged(meaning, [entry('n', ['lamp'])]).lines.map(({ text }) => text);
+  expect(textsOf('(n.f.) lamp')).toEqual(['lamp']);
+  expect(textsOf('(n.f.) lamp\n(v.) to light')).toEqual(['(n.f.) lamp', '(v.) to light']);
 });
 
 test('a deck with two definitions, forms, sounds and a picture is read whole', () => {

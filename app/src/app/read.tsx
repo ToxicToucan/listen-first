@@ -88,7 +88,7 @@ export default function Read() {
           disabled={!doc}
           onPress={() => setNaming(true)}
           style={[styles.grow, styles.named]}>
-          <Words kind="title" numberOfLines={isWide ? 3 : 1} style={styles.shrink}>
+          <Words kind="title" numberOfLines={isWide ? 4 : 1} style={styles.shrink}>
             {doc?.title ?? 'Nothing open'}
           </Words>
           {doc && (

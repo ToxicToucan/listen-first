@@ -114,10 +114,26 @@ async function listen(seed: number) {
   Object.assign(mockRow, { pieces: [], moved: [], lost: [], speed: 1 });
   const narrator = new Narrator();
   const choices = [
-    { voices: [{ source: voice(next, 'good'), voice: 'a' }], french: { source: voice(next, 'good'), voice: 'f' } },
-    { voices: [{ source: voice(next, 'moody'), voice: 'b' }, { source: voice(next, 'good'), voice: 'c' }] },
-    { voices: [{ source: voice(next, 'moody'), voice: 'd' }], french: { source: voice(next, 'moody'), voice: 'g' } },
-    { voices: [{ source: voice(next, 'mute'), voice: 'h' }, { source: voice(next, 'good'), voice: 'i' }] },
+    {
+      voices: [{ source: voice(next, 'good'), voice: 'a' }],
+      french: { source: voice(next, 'good'), voice: 'f' },
+    },
+    {
+      voices: [
+        { source: voice(next, 'moody'), voice: 'b' },
+        { source: voice(next, 'good'), voice: 'c' },
+      ],
+    },
+    {
+      voices: [{ source: voice(next, 'moody'), voice: 'd' }],
+      french: { source: voice(next, 'moody'), voice: 'g' },
+    },
+    {
+      voices: [
+        { source: voice(next, 'mute'), voice: 'h' },
+        { source: voice(next, 'good'), voice: 'i' },
+      ],
+    },
     { voices: [{ source: nobody, voice: '' }], french: { source: voice(next, 'good'), voice: 'f' } },
     { voices: [] },
   ].map((one) => ({ phoneVoice: null, french: null, ...one }));
@@ -135,6 +151,7 @@ async function listen(seed: number) {
     skip: () => narrator.skip(pick([-1, 1]) * pick(skipLengths)),
     speed: () => narrator.setSpeed(pick(speeds)),
     choose: () => narrator.choose(pick(choices)),
+    'PC is back': () => narrator.choose(pick(choices), true),
     lost: () => {
       mockRow.pieces = [];
       mockRow.lost.forEach((tell) => tell());
@@ -200,6 +217,66 @@ async function listen(seed: number) {
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
+
+/** One voice that can be switched off and on, as the PC is, and how it is heard when it comes back. */
+async function goesBack(others: { source: VoiceSource; voice: string }[]) {
+  Object.assign(mockRow, { pieces: [], moved: [], lost: [], speed: 1 });
+  const next = random(1);
+  const usual = voice(next, 'good');
+  const pc = { isOn: true, said: [] as string[] };
+  const source: VoiceSource = {
+    prepare: () => Promise.resolve(),
+    async *say(line, name, signal) {
+      if (!pc.isOn) throw new Error('gone');
+      pc.said.push(line);
+      yield* usual.say(line, name, signal);
+    },
+  };
+  const lines = linesOf(
+    paragraphsOf(Array.from({ length: 60 }, (_, at) => `This is line ${at} of it.`).join('\n\n')),
+    'a',
+  );
+  const narrator = new Narrator();
+  const choice = { voices: [{ source, voice: 'pc' }, ...others], phoneVoice: null, french: null };
+  narrator.choose(choice);
+  narrator.open(lines, 'Test');
+  narrator.play();
+  const heard: number[] = [];
+  const on = async (seconds: number) => {
+    for (let at = 0; at < seconds; at += 0.1) {
+      await jest.advanceTimersByTimeAsync(100);
+      if (heard.at(-1) !== narrator.now.line) heard.push(narrator.now.line);
+    }
+  };
+  await on(5);
+  pc.isOn = false;
+  await on(12);
+  expect(narrator.now.isStandIn).toBe(true);
+  pc.isOn = true;
+  await on(25);
+  expect(narrator.now.isStandIn).toBe(false);
+  const { length } = pc.said;
+  await on(8);
+  expect(pc.said.length).toBeGreaterThan(length);
+  // Every line was heard, in order.
+  expect(heard).toEqual(heard.map((_, at) => at));
+
+  // One that was gone from the start comes in the same way.
+  narrator.choose({ ...choice, voices: others });
+  await on(3);
+  pc.said = [];
+  narrator.choose(choice, true);
+  await on(12);
+  expect(narrator.now.isStandIn).toBe(false);
+  expect(pc.said.length).toBeGreaterThan(1);
+  expect(heard).toEqual(heard.map((_, at) => at));
+  narrator.close();
+  jest.clearAllTimers();
+}
+test('the voice that was picked goes on when it is back, and no line is lost', async () => {
+  await goesBack([{ source: voice(random(2), 'good'), voice: 'b' }]);
+  await goesBack([]);
+});
 
 const first = Number(process.env.SEED ?? 1);
 test('nothing that is tapped makes it get stuck or lose its place', async () => {

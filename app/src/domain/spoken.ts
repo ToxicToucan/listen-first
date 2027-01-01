@@ -4,6 +4,8 @@
  * still knows where the voice is.
  */
 
+import { sayRoman } from './roman';
+
 const months = 'January February March April May June July August September October November December'.split(
   ' ',
 );
@@ -92,6 +94,14 @@ const fractions: Record<string, string> = {
   '⅔': 'two thirds',
   '¼': 'one quarter',
   '¾': 'three quarters',
+  '1/8': 'one eighth',
+  '3/8': 'three eighths',
+  '5/8': 'five eighths',
+  '7/8': 'seven eighths',
+  '⅛': 'one eighth',
+  '⅜': 'three eighths',
+  '⅝': 'five eighths',
+  '⅞': 'seven eighths',
 };
 
 /** Said as written here wherever they stand. */
@@ -107,6 +117,52 @@ const short: Record<string, string> = {
   '≈': 'about',
   '+': 'plus',
   '&': 'and',
+  '±': 'plus or minus',
+  '×': 'times',
+  '÷': 'divided by',
+  'he/she': 'he or she',
+  'she/he': 'she or he',
+  's/he': 'she or he',
+  'his/her': 'his or her',
+  'her/his': 'her or his',
+  'him/her': 'him or her',
+  'himself/herself': 'himself or herself',
+  'yes/no': 'yes or no',
+  'dept.': 'department',
+  dept: 'department',
+  'govt.': 'government',
+  govt: 'government',
+  "gov't": 'government',
+  'mtg.': 'meeting',
+  mtg: 'meeting',
+  'incl.': 'including',
+  'excl.': 'excluding',
+  'max.': 'maximum',
+};
+/** Said only between numbers. In "Home > Settings" it is a picture. */
+const compared: Record<string, string> = {
+  '<': 'is less than',
+  '>': 'is more than',
+  '≤': 'is at most',
+  '≥': 'is at least',
+};
+/** Only before a name, as in "Lt. Gray". */
+const beforeName: Record<string, string> = {
+  'Lt.': 'Lieutenant',
+  'Col.': 'Colonel',
+  'Sgt.': 'Sergeant',
+  'Capt.': 'Captain',
+  'Cpt.': 'Captain',
+  'Cmdr.': 'Commander',
+  'Maj.': 'Major',
+  'Gen.': 'General',
+  'Gov.': 'Governor',
+  'Rev.': 'Reverend',
+  'Hon.': 'Honorable',
+  'Sen.': 'Senator',
+  'Rep.': 'Representative',
+  'Mt.': 'Mount',
+  'Ft.': 'Fort',
 };
 /** Said this way only before a number, as in "Fig. 3". */
 const beforeNumber: Record<string, string> = {
@@ -151,26 +207,47 @@ const around = /^([("“‘'[]*)(.*?)([)"”’'\],;:.!?…]*)$/su;
 /** The mark that the voice should still hear after a word that was replaced. */
 const heard = (tail: string) => /[.!?…]/.exec(tail)?.[0] ?? /[,;:]/.exec(tail)?.[0] ?? (tail ? ',' : '');
 
+// Made once. Made for each word, they took most of the time before a long text was heard.
+const prices = new RegExp(String.raw`^([$€£¥])(${number})[-–][$€£¥]?(${number})$`);
+const cost = new RegExp(String.raw`^([$€£¥])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i');
+const priceAfter = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£¥])$`);
+const measure = new RegExp(String.raw`^((?:${number})(?:\.\d+)?)(${unitNames})$`);
+
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
   let found: RegExpExecArray | null;
   if (Object.hasOwn(fractions, core)) return fractions[core];
+  if ((found = /^([#§¶])(\d.*)$/.exec(core)))
+    return `${{ '#': 'number', '§': 'section', '¶': 'paragraph' }[found[1]]} ${found[2]}`;
+  if (/^@\w/.test(core)) return `at ${core.slice(1)}`;
+  // Someone's height.
+  if ((found = /^(\d)['’′](\d{1,2})$/.exec(core))) return `${found[1]} foot ${found[2]}`;
+  // The voices would run "me@" together, and say "CPUs" as one word.
+  if (/\S@\S/.test(core)) {
+    const [name, site] = core.split('@');
+    return `${coreWords(name) ?? name} at ${coreWords(site) ?? site}`;
+  }
+  if ((found = /^(\p{Lu}{2,5})s$/u.exec(core))) return `${found[1]}'s`;
+  // All that follows has a number or a dot in it, and most words don't.
+  if (!/[\d.]/.test(core)) return null;
   if ((found = /^(\d{1,2})[/](\d{1,2})[/](\d{4}|\d\d)$/.exec(core)))
     return dateWords(Number(found[1]), Number(found[2]), found[3]);
   if ((found = /^(\d{4})-(\d\d)-(\d\d)$/.exec(core)))
     return dateWords(Number(found[2]), Number(found[3]), found[1]);
   if ((found = /^(?:\+?1-)?(?:\d{3}-)?\d{3}-\d{4}$/.exec(core)))
     return core.replace('+', '').split('-').map(digits).join(', ');
-  if ((found = new RegExp(String.raw`^([$€£¥])(${number})[-–][$€£¥]?(${number})$`).exec(core)))
-    return `${found[2]} to ${found[3]} ${coins[found[1]].many}`;
-  if ((found = new RegExp(String.raw`^([$€£¥])(${number})(?:\.(\d+))?(k|m|mn|bn?|t)?$`, 'i').exec(core)))
+  if ((found = prices.exec(core))) return `${found[2]} to ${found[3]} ${coins[found[1]].many}`;
+  if ((found = cost.exec(core)))
     return moneyWords(found[1], found[2], found[3], sizes[found[4]?.toLowerCase()]);
-  if ((found = new RegExp(String.raw`^(${number})(?:[.,](\d\d))?([$€£¥])$`).exec(core)))
-    return moneyWords(found[3], found[1], found[2]);
+  if ((found = priceAfter.exec(core))) return moneyWords(found[3], found[1], found[2]);
   if ((found = /^(\d{1,2}(?::\d\d)?)([ap])\.?m$/i.exec(core)))
     return `${found[1]} ${found[2].toUpperCase()} M`;
-  if ((found = new RegExp(String.raw`^((?:${number})(?:\.\d+)?)(${unitNames})$`).exec(core)))
-    return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
+  if ((found = /^(\d+(?:\.\d+)?)[x×]$/.exec(core)))
+    return `${found[1]} ${isOne(found[1]) ? 'time' : 'times'}`;
+  // "A380", "F-16" and "abc123", but not "H2O".
+  if ((found = /^(\p{Lu}(?=-?\d\d)|\p{L}{2,})-?(\d{1,4})$/u.exec(core)) && !/^\p{L}{2,}-/u.test(core))
+    return `${found[1]} ${found[2]}`;
+  if ((found = measure.exec(core))) return `${found[1]} ${units[found[2]][isOne(found[1]) ? 0 : 1]}`;
   if ((found = /^(\d+(?:\.\d+)?)([KkMB])$/.exec(core)) && !/^[248]K$/.test(core))
     return `${found[1]} ${sizes[found[2].toLowerCase()]}`;
   if ((found = /^['’]?(\d\d)?([2-9])0['’]?s$/.exec(core))) {
@@ -203,6 +280,17 @@ export function sayWords(words: string[]): string[] {
     const dotted = tail.startsWith('.') ? `${core}.` : core;
     const low = dotted.toLowerCase();
     const after = heard(dotted === core ? tail : tail.slice(1));
+    if (/^re:$/i.test(word)) return void (said[at] = 'regarding');
+    // A letter in a formula. "y" alone sounded like "eye".
+    if (/^[b-hj-np-z]$/.test(core) && !tail.startsWith('.')) return void put(core.toUpperCase());
+    if (Object.hasOwn(compared, word)) {
+      const isMath = [words[at - 1], words[at + 1]].every((one) =>
+        /^(?:[-$€£¥]?[\d.]+\S*|\p{L}[,.;:]?)$/u.test(one ?? ''),
+      );
+      return void (said[at] = isMath ? compared[word] : '');
+    }
+    if (Object.hasOwn(beforeName, dotted) && /^\p{Lu}/u.test(words[at + 1] ?? ''))
+      return void put(beforeName[dotted], after);
     if (Object.hasOwn(short, low)) return void put(short[low], after);
     if (Object.hasOwn(beforeNumber, low) && startsWithNumber(at + 1))
       return void put(beforeNumber[low], after);
@@ -237,6 +325,8 @@ export function sayWords(words: string[]): string[] {
     if (/^[ap]\.?m$/i.test(core) && /^\d{1,2}(?::\d\d)?$/.test(before[2]))
       return void put(`${core[0].toUpperCase()} M`, tail === '.' && !isLast ? '' : heard(tail));
 
+    const count = sayRoman(core.replace(/['’]s$/, ''), words[at - 1] ?? '', !!tail || isLast);
+    if (count !== null) return void put(count + (/['’]s$/.test(core) ? "'s" : ''));
     // A minus is only one before a number that has a unit, or after a word. "5 -3" could be a range.
     const below = /^[-−–](\d.*)$/.exec(core);
     let own = below ? `minus ${coreWords(below[1]) ?? below[1]}` : coreWords(core);

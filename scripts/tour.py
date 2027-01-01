@@ -537,7 +537,7 @@ def _():
     tap("Show what it means")
     shot("words-shown")
     tap("Knew it")
-    expect("All 1")
+    expect("One word")
     shot("words-after")
     tap("Back")
 

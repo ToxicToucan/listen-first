@@ -92,3 +92,8 @@ test('the words around one tell a noun from a verb', () => {
   expect(first(story, 'lampe')?.base).toBe('lampe');
   expect(first('Il ouvre un compte.', 'compte')?.kind).toBe('n');
 });
+
+test('a meaning that only says what was said before is left out', () => {
+  const [count] = dictionary.of('compte').filter(({ kind }) => kind === 'v');
+  expect(count.meanings.filter((one) => one.includes('to comprise'))).toHaveLength(1);
+});

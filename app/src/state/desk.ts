@@ -265,7 +265,7 @@ const onPhone = { kokoro, phonon, pokka };
 const sourceOf = (from: Desk['voice']['from']) =>
   from === 'phone' ? null : from === 'pc' ? source : onPhone[from];
 
-function applyVoice() {
+function applyVoice(isGentle = false) {
   const { from, id } = desk.voice;
   const voices: Choice['voices'] = [];
   // A PC that is known to be gone isn't waited for.
@@ -285,7 +285,7 @@ function applyVoice() {
   const french = reader && isReady(reader.from) ? { source: onPhone[reader.from], voice: reader.id } : null;
   // With the iPhone's own voice for English, French lines can still have the better one.
   if (french && voices.length === 0) voices.push({ source: nobody, voice: '' });
-  narrator.choose({ voices, phoneVoice: from === 'phone' ? id || null : null, french });
+  narrator.choose({ voices, phoneVoice: from === 'phone' ? id || null : null, french }, isGentle);
   // What isn't used gives its memory back. One that steps in opens by itself.
   for (const pack of Object.keys(onPhone) as PackId[])
     if (pack !== from && !(french && pack === reader?.from))
@@ -407,6 +407,7 @@ export async function lookForPc(): Promise<void> {
   set({ pc: { ...desk.pc, ...found } });
   // What is being read isn't torn away from the voice it has.
   if (narrator.now.status !== 'playing') applyVoice();
+  else if (found.state === 'here') applyVoice(true);
   if (found.state === 'here' && found.answer?.waiting) await takeSent(mine);
 }
 

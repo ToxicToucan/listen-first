@@ -4,6 +4,7 @@
  * where a number after a vowel says how much weight it has.
  */
 
+import { romanNumber } from '../roman';
 import { soundsHere } from './same-spelling';
 
 /** Sounds of one word, or a mark such as a comma that makes the voice pause. */
@@ -161,14 +162,6 @@ const light = new Set(
   ).split(' '),
 );
 const lightly = (phones: string[]) => phones.map((phone) => phone.replace(/[12]$/, '0'));
-
-const roman = { I: 1, V: 5, X: 10 };
-/** The seven in "Final Fantasy VII". Null when it isn't one, such as "VV". */
-function romanNumber(word: string): number | null {
-  if (!/^(?=..)X{0,3}(IX|IV|V?I{0,3})$/.test(word)) return null;
-  const values = [...word].map((letter) => roman[letter as keyof typeof roman]);
-  return values.reduce((sum, value, at) => sum + (value < (values[at + 1] ?? 0) ? -value : value), 0);
-}
 
 /** "'s" and "s" sound like the letter before them. */
 function withS(phones: string[]): string[] {
