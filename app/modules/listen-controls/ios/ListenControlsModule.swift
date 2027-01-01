@@ -139,6 +139,16 @@ public final class ListenControlsModule: Module {
         let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { self?.send("pause") }
       },
+      notes.addObserver(
+        forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil
+      ) { [weak self] _ in
+        // The part of iOS that makes sound started again, and the old silence is no good any more.
+        self?.sound.async {
+          guard let self, self.silence != nil else { return }
+          self.silence = nil
+          self.holdSound()
+        }
+      },
     ]
   }
 
@@ -166,8 +176,8 @@ public final class ListenControlsModule: Module {
     sound.async {
       self.silence?.stop()
       self.silence = nil
-      // Lets music that was playing go on.
-      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      // Lets music that was playing go on. modules/stream-player does it, once its engine is off.
+      NotificationCenter.default.post(name: Notification.Name("AlterVoxSoundEnds"), object: nil)
     }
   }
 

@@ -14,12 +14,35 @@ final class SoundRow {
   private var speed = 1.0
   /// Goes up each time the sound got stuck, and the wait for the next time with it.
   private var stuck = 0
+  private var observers: [NSObjectProtocol] = []
 
   init(longest: Double = 4) {
     self.longest = longest
     deck = Deck()
     listen(to: deck)
+    let notes = NotificationCenter.default
+    observers = [
+      // From listen-controls, when nothing is read any more. Other apps get the sound back only once the engine
+      // is off. Should it be on while the sound is taken from it, it would think that it still runs, and the next
+      // text would wait for it in vain.
+      notes.addObserver(forName: .soundEnds, object: nil, queue: nil) { [weak self] _ in
+        guard let self else { return }
+        self.lock.withLock { self.deck }.giveBack(atMost: 1)
+      },
+      // The part of iOS that makes sound started again. Nothing from before works then.
+      notes.addObserver(
+        forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil
+      ) { [weak self] _ in
+        guard let self else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+          self.lock.withLock { self.replace() }
+          self.lost()
+        }
+      },
+    ]
   }
+
+  deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
   func clear() { working().clear() }
 
@@ -43,14 +66,19 @@ final class SoundRow {
     let (now, isNew) = lock.withLock { () -> (Deck, Bool) in
       guard deck.secondsStuck > longest * Double(1 << min(stuck, 3)) else { return (deck, false) }
       stuck += 1
-      deck.leave()
-      deck = Deck()
-      deck.setSpeed(speed)
-      listen(to: deck)
+      replace()
       return (deck, true)
     }
     if isNew { DispatchQueue.global(qos: .userInitiated).async { self.lost() } }
     return now
+  }
+
+  /// Call it with the lock.
+  private func replace() {
+    deck.leave()
+    deck = Deck()
+    deck.setSpeed(speed)
+    listen(to: deck)
   }
 
   /// For the stress test.
@@ -66,6 +94,11 @@ private func attempt(_ work: () throws -> Void) throws {
   let thrown = SoundAttempt { do { try work() } catch { problem = error } }
   if let thrown { throw SoundProblem(words: thrown) }
   if let problem { throw problem }
+}
+
+extension Notification.Name {
+  /// The same words are in modules/listen-controls.
+  static let soundEnds = Notification.Name("AlterVoxSoundEnds")
 }
 
 /// One engine of iOS with everything that plays on it.
@@ -86,6 +119,9 @@ private final class Deck {
   private let queue = DispatchQueue(label: "stream-player", qos: .userInitiated)
 
   // Only on the queue.
+  /// Turns the engine off a little after the row was cleared, because it uses the battery also while it is quiet.
+  private var idle: DispatchWorkItem?
+  private static let idleSeconds = 3.0
   /// How often in a row the sound couldn't start.
   private var failures = 0
   private lazy var format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)!
@@ -173,7 +209,29 @@ private final class Deck {
       deck.clock = nil
       guard deck.isBuilt else { return }
       do { try attempt { deck.node.stop() } } catch { deck.startOver() }
+      deck.idle?.cancel()
+      let idle = DispatchWorkItem { [weak deck] in deck?.turnOff() }
+      deck.idle = idle
+      deck.queue.asyncAfter(deadline: .now() + Deck.idleSeconds, execute: idle)
     }
+  }
+
+  /// Only on the queue.
+  private func turnOff() {
+    guard isBuilt, lock.withLock({ pieces.isEmpty && coming == 0 && !isLeft }) else { return }
+    do { try attempt { engine.stop() } } catch { startOver() }
+  }
+
+  /// Lets other apps play on, unless something plays here. It waits until that is done, but not for long.
+  func giveBack(atMost seconds: Double) {
+    let done = DispatchSemaphore(value: 0)
+    run { deck in
+      defer { done.signal() }
+      guard deck.lock.withLock({ deck.pieces.isEmpty && deck.coming == 0 }) else { return }
+      deck.turnOff()
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+    _ = done.wait(timeout: .now() + seconds)
   }
 
   func setSpeed(_ times: Double) {
@@ -239,6 +297,8 @@ private final class Deck {
       }
     }
 
+    idle?.cancel()
+    idle = nil
     try attempt { try start() }
     let now = heard() ?? 0
     let time = lock.withLock { () -> AVAudioTime?? in
@@ -330,7 +390,8 @@ private final class Deck {
       observer = NotificationCenter.default.addObserver(
         forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
       ) { [weak self] _ in
-        DispatchQueue.global(qos: .userInitiated).async { self?.lost() }
+        // A moment later, because headphones that are taken off also pause it, and that has to come first.
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.3) { self?.lost() }
       }
     }
     if !engine.isRunning {

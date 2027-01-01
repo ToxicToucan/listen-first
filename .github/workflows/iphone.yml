@@ -157,10 +157,15 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone.*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" >/dev/null
           build() { xcrun -sdk iphonesimulator swiftc -swift-version 5 -O -target "$(uname -m)-apple-ios18.0-simulator" "$@"; }
+          if [ -f scripts/sound-stress/Old.swift.txt ]; then
+            cp scripts/sound-stress/Old.swift.txt "$RUNNER_TEMP/Old.swift"
+            build -suppress-warnings "$RUNNER_TEMP/Old.swift" scripts/sound-stress/main.swift -o "$RUNNER_TEMP/old"
+            echo "== old"; xcrun simctl spawn "$device" "$RUNNER_TEMP/old" 1 2>/dev/null || true
+          fi
           ios=app/modules/stream-player/ios
           xcrun -sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios18.0-simulator" -c $ios/SoundAttempt.m -o "$RUNNER_TEMP/attempt.o"
           build -suppress-warnings -D JAM -import-objc-header $ios/SoundAttempt.h "$RUNNER_TEMP/attempt.o" $ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
-          xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 240
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 120
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:

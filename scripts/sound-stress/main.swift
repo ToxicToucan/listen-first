@@ -84,6 +84,30 @@ Thread.detachNewThread {
     print("1.5 s of sound in pieces of 0.3 from 0 took \(length) s, went back: \(wasBack)")
   } catch { print("could not start: \(error)") }
 
+  // A text ends, other apps get the sound back, and the next text starts. How long until it is heard?
+  for pause in [0.05, 0.5, 2, 5] {
+    var longest = 0.0
+    for _ in 0..<(pause > 1 ? 2 : 6) {
+      call("clear") { row.clear() }
+      #if JAM
+      call("ends") { NotificationCenter.default.post(name: Notification.Name("AlterVoxSoundEnds"), object: nil) }
+      #else
+      call("ends") { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+      #endif
+      Thread.sleep(forTimeInterval: pause)
+      let begun = ProcessInfo.processInfo.systemUptime
+      try? call("add") { try row.add(line: 3, samples: tone(0.6), from: 0) }
+      while ProcessInfo.processInfo.systemUptime - begun < 12, (call("place") { row.place() }?.seconds ?? 0) < 0.05 {
+        Thread.sleep(forTimeInterval: 0.01)
+      }
+      longest = max(longest, ProcessInfo.processInfo.systemUptime - begun - 0.05)
+    }
+    print("after an end and \(pause) s: heard after at most \(Int(longest * 1000)) ms")
+  }
+  // What iOS says after its sound system crashed. In the old player nobody listens for it.
+  NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+  Thread.sleep(forTimeInterval: 0.3)
+
   let end = ProcessInfo.processInfo.systemUptime + seconds
   var rounds = 0
   while ProcessInfo.processInfo.systemUptime < end {
