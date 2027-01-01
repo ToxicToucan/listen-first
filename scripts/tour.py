@@ -466,9 +466,12 @@ def _():
 
 @check("Reads a website from the browser")
 def _():
+    # Tells a site that is down apart from a mistake of ours.
+    for site in ("https://example.com", "https://duckduckgo.com"):
+        subprocess.run(["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", site + " %{http_code}\n", site])
     tap("Open a website")
     write("example.com", isGoing=True)
-    time.sleep(6)
+    expect("Example Domain", 60)
     shot("web")
     tap("Listen to this page")
     listen(1, "web-heard")
