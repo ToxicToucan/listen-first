@@ -77,6 +77,8 @@ export const pokka: VoiceSource = {
     const own = ownVoiceOf(voice);
     const preset = own ? presetOf(own) : presets[voice]?.file;
     if (!engines.pokka || !folder || !preset) throw new Error('Pokka isn’t on this iPhone.');
+    // With nothing to say, such as "...", it makes up a sentence.
+    if (!/[\p{L}\p{N}]/u.test(text)) return;
     // French has the same letters.
     if (!isMostlyEnglish(text)) throw new CantSay();
     const settings = await settingsOf(voice, folder);
