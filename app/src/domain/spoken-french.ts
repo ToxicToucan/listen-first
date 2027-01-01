@@ -27,6 +27,12 @@ const short: Record<string, string> = {
   'n°': 'numéro',
   nº: 'numéro',
   'n°s': 'numéros',
+  'max.': 'maximum',
+  'min.': 'minimum',
+  '2nd': 'second',
+  '2nde': 'seconde',
+  '2nds': 'seconds',
+  '2ndes': 'secondes',
 };
 const beforeNumber: Record<string, string> = {
   'chap.': 'chapitre',
@@ -37,6 +43,9 @@ const beforeNumber: Record<string, string> = {
   'vol.': 'volume',
   'fig.': 'figure',
   'no.': 'numéro',
+  'th.': 'thermostat',
+  'éd.': 'édition',
+  'tabl.': 'tableau',
 };
 /** After a number. */
 const units: Record<string, string> = {
@@ -45,6 +54,16 @@ const units: Record<string, string> = {
   Go: 'gigaoctets',
   To: 'téraoctets',
   min: 'minutes',
+  s: 'secondes',
+  's.': 'secondes',
+  'km/s': 'kilomètres par seconde',
+  'm/s': 'mètres par seconde',
+  '€/kg': 'euros le kilo',
+  '€/h': "euros de l'heure",
+  '€/mois': 'euros par mois',
+  '€/an': 'euros par an',
+  '€/jour': 'euros par jour',
+  '€/m^2': 'euros le mètre carré',
   'min.': 'minutes',
   'm^2': 'mètres carrés',
   'km^2': 'kilomètres carrés',
@@ -74,6 +93,19 @@ const beforeName: Record<string, string> = {
   'Dr.': 'Docteur',
   Pr: 'Professeur',
   Me: 'Maître',
+  St: 'Saint',
+  Ste: 'Sainte',
+  Gal: 'Général',
+  Cdt: 'Commandant',
+  Cne: 'Capitaine',
+};
+
+const keys: Record<string, string> = {
+  Ctrl: 'contrôle',
+  Maj: 'majuscule',
+  Cmd: 'commande',
+  Suppr: 'supprimer',
+  Échap: 'échappement',
 };
 
 const counted =
@@ -112,6 +144,9 @@ export function sayFrench(words: string[]): string[] {
     }
     if (/^l['’]av\.$/.test(core) && /^\p{Lu}/u.test(next)) return put("l'avenue");
     if (low === 'p.' && /^ex\.?[,;:)]*$/i.test(next)) return put('par');
+    const saint = /^(Ste?)-(\p{Lu}.*)$/u.exec(core);
+    if (saint) return put(`${beforeName[saint[1]]} ${saint[2]}`);
+    if (low === 'ex.' && (tail.startsWith(':') || !next)) return put('exemple');
     if (/^ex\.?$/.test(low) && /^\(?p\.$/i.test(before)) return put('exemple');
     if (Object.hasOwn(days, core)) return put(days[core], mark(tail) || (isLast ? '.' : ''));
     if (Object.hasOwn(units, core) && /^\d[\d,.]*$/.test(before))
@@ -122,6 +157,21 @@ export function sayFrench(words: string[]): string[] {
     if (Object.hasOwn(short, low)) return put(short[low], mark(tail) || (isLast ? '.' : ''));
     if (Object.hasOwn(beforeNumber, low) && /^\d/.test(next)) return put(beforeNumber[low]);
     if (/^n[°º]\d/.test(low)) return put(`numéro ${core.slice(2)}`);
+    if (core === '3/4') return put('trois quarts');
+    if (core === '1' && /^c\.$/i.test(next) && words[at + 2] === 'à') return put('une');
+    if (/^[A-Z]:\\/.test(core) || /^\/(?:[\w.-]+\/)+/.test(core))
+      return put(core.replace(':', '').split(/[\\/]/).filter(Boolean).join(', '));
+    // A spoon, as in "2 c. à soupe".
+    if (low === 'c.' && next === 'à') return put('cuillères', '');
+    if (/^(?:Ctrl|Maj|Alt|Cmd)(?:\+[\p{L}\d]+)+$/u.test(core))
+      return put(
+        core
+          .split('+')
+          .map((key) => keys[key] ?? key)
+          .join(' '),
+      );
+    const height = /^(\d)m(\d\d)$/.exec(core);
+    if (height) return put(`${height[1] === '1' ? 'un' : height[1]} mètre ${height[2]}`);
     if (/^~\d/.test(core)) return put(`environ ${core.slice(1)}`);
     if (core === '24h/24') return put('24 heures sur 24');
     if (core === '7j/7') return put('7 jours sur 7');
@@ -134,6 +184,10 @@ export function sayFrench(words: string[]): string[] {
     if (/^#\d/.test(core)) return put(`numéro ${core.slice(1)}`);
     if (/^§\d/.test(core)) return put(`paragraphe ${core.slice(1)}`);
     if (/\S@\S/.test(core)) return put(core.replace('@', ' arobase ').replace(/\.(?=\p{L})/gu, ' point '));
+
+    // A file or a site, as in "notes.txt".
+    if (/^[\p{L}\d][\p{L}\d_-]+(?:\.[\p{Ll}\d][\p{Ll}\d_-]+)+$/u.test(core) && /\p{L}/u.test(core))
+      return put(core.replace(/\.html?$/i, '.H T M L').replaceAll('.', ' point '));
 
     const count = /^([IVXLC]+)(er|re|e)?(\.?)$/.exec(core);
     // "Le" and "Ce" are words, and "Ve" is a fifth.

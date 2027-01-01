@@ -48,3 +48,22 @@ test('sentences end at French marks too', () => {
     'Elle part.',
   ]);
 });
+
+it.each([
+  [
+    "Ajoutez 1 c. à soupe d'huile et 2 c. à café de sel.",
+    "Ajoutez une cuillères à soupe d'huile et 2 cuillères à café de sel.",
+  ],
+  ['Il mesure 1m80 et court 12 s.', 'Il mesure un mètre 80 et court 12 secondes.'],
+  ['Ctrl+C dans notes.txt pour 12 €/mois', 'contrôle C dans notes point txt pour 12 euros par mois.'],
+  ['Au XVIIIe siècle, le IIIe, Louis XIII. Nooon !', 'Au 18e siècle, le 3e, Louis 13. Non!'],
+  ['Ex. : St-Malo, le 2nd tour, max. 30', 'exemple: Saint Malo, le second tour, maximum 30'],
+  ['Les 3/4 dans C:\\Mes\\Jeux', 'Les trois quarts dans C, Mes, Jeux'],
+])('says "%s"', (written, said) => {
+  expect(speechOf(wordsOf(written, 'fr')).text).toBe(said);
+});
+
+it('takes a short French line for French', () => {
+  expect(linesOf(paragraphsOf('Faites cuire 20 min à 180 °C.'), 'a')[0].language).toBe('fr');
+  expect(linesOf(paragraphsOf('Le Monde is a newspaper.'), 'a')[0].language ?? 'en').toBe('en');
+});

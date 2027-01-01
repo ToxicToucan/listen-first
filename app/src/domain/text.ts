@@ -99,7 +99,7 @@ const starter =
   /^["“‘'(]*(?:The|This|That|These|Those|There|It|He|She|They|We|You|I|His|Her|Its|Their|Our|My|In|On|At|As|For|From|But|And|So|If|When|While|After|Before|However|What|Who|Why|How|Then)(?![\p{L}.-])/u;
 /** And a dot after one of these doesn't when a number follows, as in "Jan. 5" and "no. 7". */
 const shortBeforeNumber =
-  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Vv]ol|[Aa]rt|[Éé]d|env|ca?)\.$/u;
+  /(?:^|[\s("“])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|janv|févr|avr|juil|déc|[Nn]os?|[Ff]igs?|[Aa]pprox|[Oo]pp?|[bdr]|[Cc]h(?:ap)?|[Tt]él|[Ss]ec|[Pp]ara|[Ee]q|ext|[Aa]pt|[Ll]v|tabl|[Vv]ol|[Aa]rt|[Éé]d|[Ee]nv|th|ca?)\.$/u;
 /** A line that is longer than this is cut at a comma, so a jump back never goes far. */
 const longest = 320;
 
@@ -123,7 +123,7 @@ export function sentencesOf(text: string): string[] {
     // The number of a step belongs to it.
     if (start === 0 && /^\d{1,3}\.$/.test(before)) continue;
     // "av. Foch" and "pl. Monge" are streets.
-    if (/(?:^|\s|['’])(?:[Aa]v|[Pp]l)\.$/.test(before)) continue;
+    if (/(?:^|\s|['’])(?:[Aa]v|[Aa]pr|[Pp]l)\.$/.test(before)) continue;
     if (/^\p{N}/u.test(text.slice(to)) && shortBeforeNumber.test(before)) continue;
     push(to);
   }
@@ -172,7 +172,7 @@ export function wordsOf(text: string, language: Language = 'en'): Word[] {
   }));
 }
 // These stand by themselves and are said.
-const englishSign = /^[@=≈+&<>≤≥×÷±§]$/;
+const englishSign = /^%[.,;:!?)]*$|^[@≠=≈+&<>≤≥×÷±§]$/;
 const frenchSign = /^[%€$£&+=°§][.,;:!?]*$/;
 /** Numbers of footnotes and sources, such as [12], [3, 4] and [5–7]. */
 const sources = /\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g;
@@ -204,9 +204,30 @@ const latin: Record<string, string> = Object.fromEntries(
     .flatMap((one, at, all) => (at % 2 === 0 ? [[one, all[at + 1]]] : [])),
 );
 
+const doubled =
+  /^(?:good|food|mood|cool|fool|soon|moon|too|zoom|room|boom|doom|look|boo|moo|woo|see|free|sleep|sweet|deep|need|eek|all|ball|call|fall|well|hell|tell|still|will|kill|miss|kiss|boss|off|hmm|mmm|mm|shh|brr|grr|zz|pff)/i;
+/** How people shout and stammer, as in a comic: "Nooooo" is a long "no", and the voices made a "new" of it. */
+function calmed(word: string, language: Language): string {
+  // "N-no" sounded like "in no". "D-Day" and a "t-test" are names.
+  const whole = word.replace(/^(["“«'(]*)(\p{L})-(?=\2)(?!day|test|tauri|town|tops?\b)(?:\2-)*/iu, '$1');
+  if (!/(\p{L})\1\1/iu.test(whole)) return whole;
+  // "XVIIIe" and "(III)" are numbers, "AAA" is a battery and "FFFA" stands for something.
+  if (/(?<!\p{L})[IVXLCM]*III(?![a-hj-z]{3})/u.test(whole) || /^\P{L}*(\p{Lu})\1{2,3}\P{L}*$/u.test(whole))
+    return whole;
+  if (/^\P{L}*(?:www|IEEE|xxx)/iu.test(whole) || /^\P{L}*(?=\p{Lu}{3,5}\P{L}*$)[^AEIOUHMRSZ]{3}/u.test(whole))
+    return whole;
+  if (/^s{2,}h+/i.test(whole)) return whole.replace(/^s+h+/i, 'Shh');
+  const twice = whole.replace(/(\p{L})\1{2,}/giu, '$1$1');
+  if (language === 'en' && doubled.test(twice)) return twice;
+  // "Litttle" is more often a slip than a shout.
+  return whole
+    .replace(/(?<=\p{L})([b-df-hj-np-tv-z])\1{2,}(?=\p{L})/giu, '$1$1')
+    .replace(/(\p{L})\1{2,}/giu, '$1');
+}
+
 /** An address is read as its site, and marks that are only for the eye are left out. */
 function spoken(word: string, language: Language): string {
-  if (/^[\p{L}'’]+[.,;:!?]?$/u.test(word)) return word;
+  if (/^[\p{L}'’]+[.,;:!?]?$/u.test(word)) return calmed(word, language);
   const link = /^[(<["“]*(?:https?:\/\/|www\.)([^\s/?#)>\]]+)[^\s]*?([.,;:!?)]*)$/i.exec(word);
   if (link && language === 'fr')
     return `lien vers ${link[1].replace(/^www\./, '').replace(/\.(?=\p{L})/gu, ' point ')}${/[.,;:!?]/.exec(link[2])?.[0] ?? ''}`;
@@ -217,6 +238,7 @@ function spoken(word: string, language: Language): string {
   const said = word
     .replace(unseen, '')
     .replace(/(?<=^|\d)([mck]?m|ft|mi)([²³])/, (_, unit, power) => `${unit}^${power === '²' ? 2 : 3}`)
+    .replace(/^(\(?\p{L})([²³])(?!\p{L})/u, (_, letter, power) => `${letter}^${power === '²' ? 2 : 3}`)
     .replace(/⁄/g, '/')
     .replace(/\[(?:[a-z]|note \d+)\]/g, '')
     .replace(/(?<=\p{L}[.,;:!?”"’)]*)[⁰¹²³⁴-⁹]+/gu, '')
@@ -229,7 +251,7 @@ function spoken(word: string, language: Language): string {
     .replace(/[*_`|<>•‣◦▪●■□→←↑↓✓✔]+/g, '')
     .replace(/\p{Extended_Pictographic}[\ufe0f\u200d]*/gu, '');
   if (/^[-–—]+$/.test(said)) return '—';
-  return /[\p{L}\p{N}]/u.test(said) ? said : '';
+  return /[\p{L}\p{N}∞]/u.test(said) ? calmed(said, language) : '';
 }
 
 /** What the voice gets for a line, and the word that each place in it belongs to. */

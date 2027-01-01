@@ -56,6 +56,10 @@ const units: Record<string, [string, string]> = {
   TB: ['terabyte', 'terabytes'],
   'MB/s': ['megabyte per second', 'megabytes per second'],
   'GB/s': ['gigabyte per second', 'gigabytes per second'],
+  Kbps: ['kilobit per second', 'kilobits per second'],
+  kbps: ['kilobit per second', 'kilobits per second'],
+  Mbps: ['megabit per second', 'megabits per second'],
+  Gbps: ['gigabit per second', 'gigabits per second'],
   Hz: ['hertz', 'hertz'],
   kHz: ['kilohertz', 'kilohertz'],
   MHz: ['megahertz', 'megahertz'],
@@ -134,19 +138,27 @@ const short: Record<string, string> = {
   ww1: 'World War 1',
   ww2: 'World War 2',
   macos: 'Mac O S',
+  ieee: 'I triple E',
   aka: 'also known as',
   'a.k.a.': 'also known as',
   'w/': 'with',
   'w/o': 'without',
   'and/or': 'and or',
+  yoy: 'year over year',
+  'viz.': 'namely',
   '@': 'at',
   '°c': 'degrees Celsius',
   '°f': 'degrees Fahrenheit',
   phd: 'P H D',
+  tsk: 'tisk',
   'ph.d.': 'P H D',
   '24/7': '24 7',
   '=': 'equals',
+  '%': 'percent',
   '≈': 'about',
+  '≠': 'is not',
+  '∞': 'infinity',
+  '50/50': '50 50',
   '+': 'plus',
   '&': 'and',
   '±': 'plus or minus',
@@ -209,6 +221,9 @@ const beforeNumber: Record<string, string> = {
   'ch.': 'chapter',
   'sec.': 'section',
   'para.': 'paragraph',
+  'apt.': 'apartment',
+  'lv.': 'level',
+  'lvl.': 'level',
   'eq.': 'equation',
   'ext.': 'extension',
   'op.': 'opus',
@@ -218,6 +233,8 @@ const beforeNumber: Record<string, string> = {
   'd.': 'died',
   'r.': 'ruled',
 };
+const places =
+  /^(?:apt\.?|apartment|unit|room|suite|section|grade|class|gate|seat|row|exhibit|figure|fig\.|table|block|building|floor|level|part|no\.|number)$/i;
 const tens = 'twenties thirties forties fifties sixties seventies eighties nineties'.split(' ');
 
 const number = String.raw`\d{1,3}(?:,\d{3})+|\d+`;
@@ -280,6 +297,16 @@ const days: Record<string, string> = {
   Sat: 'Saturday',
   Sun: 'Sunday',
 };
+/** Names that the voices can't guess, in letters that they say right. */
+const names: Record<string, string> = {
+  siobhan: 'Shivawn',
+  sean: 'Shawn',
+  saoirse: 'Seersha',
+  aoife: 'Eefa',
+  caoimhe: 'Keeva',
+  eoin: 'Owen',
+  niamh: 'Neeve',
+};
 /** Null when it is no span of time, such as "Rhine–Danube". */
 function spanWords(core: string): string | null {
   const [, from, to] = spans.exec(core) ?? [];
@@ -302,6 +329,34 @@ const teams =
   );
 /** The ends of names of files that are said as letters. */
 const fileEnds = /(?<=\p{L})\.(html?|css|pdf|png|jpe?g|csv|xml|js|ts|py)$/iu;
+
+/** What something can be counted for, as in "5 mg/kg" and "$12/mo". */
+const per: Record<string, string> = {
+  h: 'hour',
+  hr: 'hour',
+  hour: 'hour',
+  min: 'minute',
+  s: 'second',
+  day: 'day',
+  d: 'day',
+  wk: 'week',
+  week: 'week',
+  mo: 'month',
+  month: 'month',
+  yr: 'year',
+  year: 'year',
+  night: 'night',
+  person: 'person',
+  kg: 'kilogram',
+  lb: 'pound',
+  L: 'liter',
+  l: 'liter',
+  mL: 'milliliter',
+  km: 'kilometer',
+};
+/** Before one of these it is "a 5 million dollar deal". */
+const priced =
+  /^(?:deal|contract|budget|project|house|home|bill|fine|gift|loan|investment|lawsuit|settlement|fund|note|coin|ticket|prize|idea|question|business|company|industry)[.,;:!?]?$/;
 
 /** One word by itself, without what stands around it. Null when it is said as it is written. */
 function coreWords(core: string): string | null {
@@ -345,7 +400,7 @@ function coreWords(core: string): string | null {
   if (/[-–]/.test(core)) {
     const span = spanWords(core);
     if (span) return span;
-    found = /^(mid|early|late|pre|post)[-–](\d{4}['’]?s)$/i.exec(core);
+    found = /^(mid|early|late|pre|post)[-–]((?:\d\d)?\d\d['’]?s)$/i.exec(core);
     if (found) return `${found[1]} ${coreWords(found[2]) ?? found[2]}`;
   }
   // All that follows has a number or a dot in it, and most words don't.
@@ -370,6 +425,18 @@ function coreWords(core: string): string | null {
     !/^\p{L}{2,}-/u.test(core)
   )
     return `${found[1]} ${found[2]}`;
+  if (/^0\d{2,}$/.test(core)) return digits(core);
+  if ((found = /^√(\d+|\p{L})$/u.exec(core))) return `the square root of ${found[1]}`;
+  if ((found = /^(\d+(?:\.\d+)?)[eE]([-−+]?)(\d{1,3})$/.exec(core)))
+    return `${found[1]} times 10 to the ${/[-−]/.test(found[2]) ? 'minus ' : ''}${found[3]}`;
+  if ((found = /^v(\d+(?:\.\d+)*)$/.exec(core))) return `version ${found[1]}`;
+  if ((found = /^(\d{1,2}(?::\d\d)?(?:[ap]m)?)[-–](\d{1,2}(?::\d\d)?[ap]m)$/i.exec(core)))
+    return `${coreWords(found[1]) ?? found[1]} to ${coreWords(found[2])}`;
+  const [, amount, each] = /^([$€£¥]?\d.*)\/(\p{L}+)$/u.exec(core) ?? [];
+  if (amount && Object.hasOwn(per, each) && !measure.test(core))
+    return `${coreWords(amount) ?? amount} ${amount.endsWith('x') ? 'a' : 'per'} ${per[each]}`;
+  if ((found = /^i([3579])-(\d\d)(\d{3})(\p{Lu}*)$/u.exec(core)))
+    return `I ${found[1]}, ${found[2]} ${found[3]} ${found[4]}`.trim();
   if ((found = /^(\d+)in$/.exec(core))) return `${found[1]} ${isOne(found[1]) ? 'inch' : 'inches'}`;
   if ((found = /^U-?(1\d|2[0-3])['’]?s$/.exec(core))) return `under ${teams[Number(found[1]) - 10]}`;
   if ((found = /^(\d+\.\d+)s$/.exec(core))) return `${found[1]} seconds`;
@@ -401,6 +468,9 @@ function coreWords(core: string): string | null {
       .toUpperCase();
   if ((found = fileEnds.exec(core)) && found.index > 0)
     return `${core.slice(0, found.index).replace(/\./g, ' dot ')} dot ${[...found[1].toUpperCase()].join(' ')}`;
+  // "P.O.Box" without a space.
+  if ((found = /^((?:\p{Lu}\.){2,})(\p{Lu}\p{Ll}+)$/u.exec(core)))
+    return `${found[1].replaceAll('.', ' ')}${found[2]}`;
   // The dot in "example.com" is said.
   if (/\p{L}\.\p{L}/u.test(core)) return core.replace(/(?<=\p{L})\.(?=\p{L})/gu, ' dot ');
   return null;
@@ -437,6 +507,19 @@ export function sayWords(words: string[]): string[] {
     const low = dotted.toLowerCase();
     const after = heard(dotted === core ? tail : tail.slice(1));
     if (/^re:$/i.test(word)) return void (said[at] = 'regarding');
+    // Who speaks in an interview, the points of a list, and "rock 'n' roll".
+    if (/^[QA]:$/.test(word) && (at === 0 || /[.?!]$/.test(words[at - 1])))
+      return void (said[at] = word === 'Q:' ? 'Question:' : 'Answer:');
+    if (/^\(?(?:[a-z]|[ivx]{1,4})\)[,;:.]?$/.test(word)) {
+      const point = romanNumber(core.toUpperCase(), true) ?? (core.length === 1 ? core.toUpperCase() : null);
+      // "Clause (c) of the act" goes on, and a point of a list waits a moment.
+      const isNamed =
+        /^(?:clauses?|(?:sub)?paragraphs?|(?:sub)?sections?|parts?|items?|points?|rules?|articles?)$/i;
+      if (point !== null)
+        return void (said[at] =
+          `${point}${/[,;:.]$/.exec(word)?.[0] ?? (isNamed.test(words[at - 1] ?? '') ? '' : ',')}`);
+    }
+    if (/^(?:['’‘]n['’]?|n['’])$/.test(word)) return void (said[at] = 'and');
     // A letter in a formula. "y" alone sounded like "eye".
     if (/^[b-hj-np-z]$/.test(core) && !tail.startsWith('.')) return void put(core.toUpperCase());
     if (Object.hasOwn(compared, word)) {
@@ -448,7 +531,7 @@ export function sayWords(words: string[]): string[] {
     if (Object.hasOwn(beforeName, dotted) && /^\p{Lu}/u.test(words[at + 1] ?? ''))
       return void put(beforeName[dotted], after);
     if (Object.hasOwn(short, low)) return void put(short[low], after);
-    if (/^(?:°[CF]|PhD)$/.test(core)) return void put(short[core.toLowerCase()]);
+    if (Object.hasOwn(short, core.toLowerCase())) return void put(short[core.toLowerCase()]);
     // The pages before the first one have small numbers, as in "pp. ix–xii".
     if (/^[ivxl]+(?:[-–][ivxl]+)?$/.test(core) && /^(?:pp?\.|pages?)$/i.test(words[at - 1] ?? '')) {
       const pages = core.split(/[-–]/).map((one) => romanNumber(one.toUpperCase(), true));
@@ -459,6 +542,18 @@ export function sayWords(words: string[]): string[] {
     }
     if (Object.hasOwn(beforeNumber, low) && startsWithNumber(at + 1))
       return void put(beforeNumber[low], after);
+    const name = names[core.toLowerCase().replace(/['’]s$/, '')];
+    if (name && /^\p{Lu}/u.test(core)) return void put(/['’]s$/.test(core) ? `${name}'s` : name);
+    // "Apartment 4B" is no four billion.
+    if (/^\d+[A-Z]$/.test(core) && places.test(words[at - 1] ?? ''))
+      return void put(core.replace(/(?=\D)/, ' '));
+    if (
+      /^2[1-9][1-9]\d$/.test(core) &&
+      /^(?:in|since|by|until|year|before|after)$/i.test(words[at - 1] ?? '')
+    )
+      return void put(`${core.slice(0, 2)} ${core.slice(2)}`);
+    if (/^\d+!$/.test(word) && words[at + 1] === '=') return void (said[at] = `${core} factorial`);
+    if (low === 'fl.' && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? '')) return void put('floor', after);
     if (/^(?:c|cent)\.$/.test(low) && /^\d+(?:st|nd|rd|th)$/.test(words[at - 1] ?? ''))
       return void put('century', after || (isLast ? '.' : ''));
     if (Object.hasOwn(shortMonths, dotted) && startsWithNumber(at + 1))
@@ -475,7 +570,10 @@ export function sayWords(words: string[]): string[] {
 
     // Two words that only make sense together: "10 cm", "$3.5 million" and "(555) 555-0123".
     const before = around.exec(words[at - 1] ?? '')!;
-    const unit = Object.hasOwn(units, core) ? units[core] : null;
+    let unit = Object.hasOwn(units, core) ? units[core] : null;
+    const [, whole, part] = /^(\p{L}+)\/(\p{L}+)$/u.exec(core) ?? [];
+    if (!unit && Object.hasOwn(units, whole ?? '') && Object.hasOwn(per, part))
+      unit = [`${units[whole][0]} per ${per[part]}`, `${units[whole][1]} per ${per[part]}`];
     if (unit && new RegExp(String.raw`^(?:${number})(?:\.\d+)?$`).test(before[2]) && !before[3])
       return void put(
         unit[isOne(before[2]) ? 0 : 1],
@@ -486,7 +584,8 @@ export function sayWords(words: string[]): string[] {
     if (price && !before[3]) {
       said[at - 1] = price[3];
       const land = price[1] ? `${lands[price[1]]} ` : '';
-      return void put(`${core} ${land}${coins[price[2]].many}`);
+      const { one, many } = coins[price[2]];
+      return void put(`${core} ${land}${!tail && priced.test(words[at + 1] ?? '') ? one : many}`);
     }
     if (/^\d{3}$/.test(core) && word.startsWith('(') && /^\d{3}-\d{4}/.test(words[at + 1] ?? ''))
       return void (said[at] = `${digits(core)},`);
@@ -502,7 +601,8 @@ export function sayWords(words: string[]): string[] {
     let own = below ? `minus ${coreWords(below[1]) ?? below[1]}` : coreWords(core);
     if (own !== null) {
       // "A $5 bill" is one of 5 dollar.
-      if (/^(?:an?|another)$/i.test(words[at - 1] ?? '') && /^\p{Ll}/u.test(words[at + 1] ?? '') && !tail)
+      const isOfOne = /^(?:an?|another)$/i.test(words[at - 1] ?? '') && /^\p{Ll}/u.test(words[at + 1] ?? '');
+      if ((isOfOne || priced.test(words[at + 1] ?? '')) && !tail)
         own = own.replace(/\b(dollar|euro|pound|cent)s\b/g, '$1');
       // The last dot of "U.S." or "J." only counts at the end.
       const isLetters = /^(?:\p{L}\.)*\p{L}$/u.test(core) && tail.startsWith('.');

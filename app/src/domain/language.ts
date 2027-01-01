@@ -10,6 +10,7 @@ const french = setOf(
     'car très bien plus moins tout tous toute toutes aussi comme quand comment pourquoi parce chez sans sous ' +
     'entre avant après depuis toujours jamais encore déjà ici là peu beaucoup fait faire dit dire va vais ' +
     'avait ont avons avez suis êtes sommes peut peux veux veut faut deux trois quatre cinq jour jours homme ' +
+    'ou puis soit voire selon vers dont alors ainsi ensuite chaque plusieurs avoir ' +
     'femme hommes femmes enfants petit petite grand grande petits petites grands grandes dix huit neuf cent mille',
 );
 const english = setOf(
@@ -44,5 +45,7 @@ export function languageOf(text: string, usual: Language = 'en'): Language {
   const { fr, en } = score(text);
   if (fr >= 2 && fr > en * 1.6) return 'fr';
   if (en >= 2 && en > fr * 1.6) return 'en';
+  // A short line with something French in it and nothing English.
+  if (en === 0 && fr > 1.5) return 'fr';
   return usual;
 }
