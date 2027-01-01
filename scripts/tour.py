@@ -553,8 +553,11 @@ def _():
     ui("swipe", 200, 300, 200, 600, "--duration", "0.3")  # A long sentence may have moved the page.
     time.sleep(1)
     tap("Back")
-    expect("Pause")
-    tap("Pause")
+    time.sleep(2)
+    # The voice goes on. On a slow Mac it was through the whole text before Translate opened.
+    assert find("Pause") or find("That was all of it"), "the voice didn't go on"
+    if find("Pause"):
+        tap("Pause")
 
 
 @check("Translates the whole text")
