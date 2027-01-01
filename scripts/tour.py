@@ -229,13 +229,15 @@ for _ in range(4):
     time.sleep(10)
 else:
     sys.exit("The app could not be installed.")
-for attempt in range(4):
+for attempt in range(6):
     if simctl("launch", bundle, timeout=120):
         break
-    if attempt == 1:  # A simulator that answers nothing twice only comes back after a new start.
+    if attempt % 2:  # A simulator that answers nothing twice only comes back after a new start.
         run("xcrun", "simctl", "shutdown", udid, timeout=120)
         run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=400)
     time.sleep(10)
+else:
+    sys.exit("The simulator never started the app, so nothing was checked.")
 
 
 @check("Opens")
@@ -293,9 +295,11 @@ def _():
 @check("Goes on when Shortcuts ask for it")
 def _():
     simctl("openurl", "altervox://go-on")
-    time.sleep(2)
-    if find("Open"):
-        tap("Open")
+    for _ in range(10):  # iOS asks first, and on a slow Mac only after a while.
+        if find("Open in"):
+            tap("Open")
+            break
+        time.sleep(1)
     listen(1, "go-on")
     tap("Pause")
 
