@@ -120,3 +120,11 @@ test('a book that is locked says so', () => {
   expect(() => bookIn(bookOf('\u0001\u0002', lock('one.xhtml')))).toThrow('locked');
   expect(bookIn(bookOf('<p>Free.</p>', lock('fonts/a.otf'))).chapters).toHaveLength(1);
 });
+
+test('an old page without paragraphs is read, and a list of versions does not win from it', () => {
+  const row = '<p>February 14, 2011, 1 release file, no provenance</p>';
+  const html = `<html><head><title>Old site | Lamps</title></head><body><h1>Old site</h1><h1>Lamps</h1><div class="versions">${row.repeat(6)}</div><div id="text">${long}<br><br>${long} <b>Always.</b></div></body></html>`;
+  const { title, paragraphs } = articleIn(html);
+  expect(title).toBe('Old site');
+  expect(paragraphs.map(({ text }) => text)).toEqual(['Old site', long, `${long} Always.`]);
+});

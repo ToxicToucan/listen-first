@@ -80,17 +80,28 @@ const isInside = (tag: Element, name: string): boolean => {
 const wordsIn = (tag: Element): string =>
   tidy(tag.children.map((one) => (isText(one) ? one.data : isTag(one) ? wordsIn(one) : '')).join(''));
 
+/** A paragraph with fewer letters is more likely a button or a caption. */
+const shortest = 40;
+/** What can hold text itself. Older pages have a `div` with line breaks and no paragraphs at all. */
+const holders = new Set(['p', 'div', 'td', 'blockquote', 'section', 'article']);
+/** How much of an article a part is by itself: its own letters, without those of the blocks in it. */
+function weightOf(tag: Element): number {
+  if (!holders.has(tag.name)) return 0;
+  const own = tidy(
+    tag.children
+      .map((one) => (isText(one) ? one.data : isTag(one) && !blocks.has(one.name) ? wordsIn(one) : ''))
+      .join(''),
+  );
+  if (own.length < shortest) return 0;
+  // Sentences end with a mark. A row of a list, such as a date and a version, doesn't.
+  return /[.!?…:;]["”’»)\]\s]*$/.test(own) ? own.length : own.length * 0.3;
+}
+
 /** How many letters its real paragraphs have. */
 function lettersIn(tag: Element): number {
   if (isSkipped(tag)) return 0;
-  if (tag.name === 'p') {
-    const { length } = wordsIn(tag);
-    return length < shortest ? 0 : length;
-  }
-  return tag.children.reduce((all, one) => all + (isTag(one) ? lettersIn(one) : 0), 0);
+  return tag.children.reduce((all, one) => all + (isTag(one) ? lettersIn(one) : 0), weightOf(tag));
 }
-/** A paragraph with fewer letters is more likely a button or a caption. */
-const shortest = 40;
 
 /**
  * Some pages have each chapter in a part of its own, and the longest would be all that is read. So it goes out
@@ -142,10 +153,10 @@ export function articleIn(html: string): { title: string; paragraphs: Paragraph[
   const page = parseDocument(html);
   const scores = new Map<Element, number>();
   for (const tag of tagsIn(page)) {
-    if (tag.name !== 'p') continue;
-    const { length } = wordsIn(tag);
-    if (length < shortest) continue;
-    let parent = tag.parent;
+    const length = weightOf(tag);
+    if (length === 0) continue;
+    // A paragraph counts for what it stands in, and anything else with text of its own holds it.
+    let parent: ChildNode | Element['parent'] = tag.name === 'p' ? tag.parent : tag;
     // The part right around a paragraph gets all of it, and those further out less and less.
     for (let share = 1; parent && isTag(parent) && share > 0.1; share *= 0.6) {
       if (isSkipped(parent)) break;
@@ -159,12 +170,15 @@ export function articleIn(html: string): { title: string; paragraphs: Paragraph[
   for (const tag of tagsIn(page)) {
     if (tag.name === 'meta' && tag.attribs.property === 'og:title') title ||= tidy(tag.attribs.content ?? '');
   }
-  const heading = find(page, 'h1');
+  const heads = [...tagsIn(page)].filter(({ name }) => name === 'h1').map(wordsIn);
   const named = find(page, 'title');
-  const head = heading ? wordsIn(heading) : '';
-  title ||= head || (named ? wordsIn(named) : '');
-  // "Lighthouse - Wikipedia" is "Lighthouse".
-  if (head && title.startsWith(head) && /^\s*[-–—|·]/.test(title.slice(head.length))) title = head;
+  title ||= heads[0] || (named ? wordsIn(named) : '');
+  // "Lighthouse - Wikipedia" is "Lighthouse", and so is "Wikipedia | Lighthouse".
+  const head = heads.find(
+    (one) =>
+      one && title.includes(one) && ` ${title} `.split(/\s+[-–—|·]\s+/).some((part) => part.trim() === one),
+  );
+  if (head) title = head;
   // The title is heard first, once.
   if (title && !paragraphs.slice(0, 2).some(({ text }) => text === title))
     paragraphs.unshift({ text: title, isHead: true });
