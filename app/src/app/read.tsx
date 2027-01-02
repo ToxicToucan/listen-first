@@ -28,7 +28,7 @@ import { SelectedKeys } from '@/ui/selected-keys';
 import { AddKeys } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
 import { fonts, gap, useTheme } from '@/ui/theme';
-import { useStrip } from '@/ui/strip';
+import { BackKey, useStrip } from '@/ui/back';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras, useMarks } from '@/ui/use-store';
 import { placed, toggleMark } from '@/state/marks';
@@ -67,11 +67,7 @@ export default function Read() {
 
   const title = (
     <View style={styles.head}>
-      <Key
-        icon="back"
-        says="Back"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      />
+      <BackKey />
       {isNaming && doc ? (
         <NameBox
           key={doc.id}

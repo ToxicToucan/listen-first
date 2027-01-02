@@ -60,6 +60,10 @@ export function tapLight({ found, tap }: Tapped, side: Language): Range[] {
   return tap.side === side ? [tap] : [];
 }
 
+/** The letter where what is lit starts on this side, so the voice can start there. */
+export const startOn = (one: Tapped, side: Language): number =>
+  one.tap.side === side ? one.tap.from : (tapLight(one, side)[0]?.from ?? 0);
+
 /** What is said of it, as it is in the sentence: in English all that stands together and is lit, as "comic book". */
 export function soundOf({ found, tap }: Tapped): string {
   if (tap.side === 'fr' && tap.word) return tap.word.word;

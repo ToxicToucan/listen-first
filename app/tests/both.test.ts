@@ -1,6 +1,6 @@
-import { lineOn, litOn, startingAt, wordAt } from '@/domain/both';
+import { lettersOf, lineOn, litOn, placeOf, startingAt, within, wordAt } from '@/domain/both';
 import { linesIn } from '@/domain/text';
-import { isLit, tapLight, tapsOn } from '@/domain/taps';
+import { isLit, startOn, tapLight, tapsOn } from '@/domain/taps';
 import { translationOf } from '@/domain/translation';
 
 const [line] = linesIn('Le robot est perdu !', 'fr', 'fr');
@@ -81,4 +81,28 @@ test('a tap lights a word on both sides, and English opens the French it stands 
   expect(isLit(tapped, { found, tap: on('fr', 'robot'), line: 2 })).toBe(false);
   expect(isLit(tapped, { found, tap: on('en', 'robot'), line: 1 })).toBe(true);
   expect(isLit(tapped, { found, tap: on('fr', 'perdu'), line: 1 })).toBe(false);
+});
+
+test('says only the words that are held', () => {
+  const [from, to] = [line.text.indexOf('robot'), line.text.indexOf(' perdu')];
+  expect(
+    within(line, from, to)
+      .words.filter(({ say }) => say)
+      .map(({ say }) => say),
+  ).toEqual(['robot', 'est']);
+});
+
+test('finds the place in a whole text, and back', () => {
+  const lines = linesIn('Un. Deux mots ici. Trois.', 'fr', 'fr');
+  const letters = lettersOf(lines);
+  expect(placeOf(letters, 0)).toEqual({ line: 0, part: 0 });
+  expect(placeOf(letters, 1)).toEqual({ line: 2, part: 1 });
+  expect(placeOf(letters, (letters[1] + 5) / letters[3])).toEqual({ line: 1, part: expect.closeTo(5 / 14) });
+  expect(placeOf([0, 1], 0.4)).toEqual({ line: 0, part: 0.4 });
+});
+
+test('starts at the word that is lit, on either side', () => {
+  const tap = tapsOn(found, 'en').find(({ from }) => from === 4)!;
+  expect(startOn({ found, tap }, 'en')).toBe(4);
+  expect(startOn({ found, tap }, 'fr')).toBe(3);
 });

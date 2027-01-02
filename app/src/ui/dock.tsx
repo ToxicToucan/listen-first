@@ -111,6 +111,8 @@ type BarProps = {
   insets: Edges;
   /** A line over the keys. */
   said: string;
+  /** Beside that line. */
+  track?: ReactNode;
   /** What comes up from it. */
   sheet: ReactNode;
   isOpen: boolean;
@@ -120,7 +122,7 @@ type BarProps = {
 };
 
 /** The look of a bar that plays, for every page that has one. */
-export function Bar({ insets, said, sheet, isOpen, onClose, onWidth, children }: BarProps) {
+export function Bar({ insets, said, track, sheet, isOpen, onClose, onWidth, children }: BarProps) {
   const theme = useTheme();
   return (
     <>
@@ -139,9 +141,17 @@ export function Bar({ insets, said, sheet, isOpen, onClose, onWidth, children }:
         <Sheet isOpen={isOpen} onClose={onClose}>
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>{sheet}</View>
         </Sheet>
-        <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
-          {said}
-        </Words>
+        <View style={styles.top}>
+          <Words
+            kind="small"
+            color={theme.onBarMuted}
+            numberOfLines={1}
+            accessibilityLiveRegion="polite"
+            style={track ? styles.said : styles.all}>
+            {said}
+          </Words>
+          {track}
+        </View>
         <View
           style={styles.keys}
           onLayout={onWidth && (({ nativeEvent }) => onWidth(nativeEvent.layout.width))}>
@@ -159,6 +169,10 @@ export const barKeys = StyleSheet.create({
 });
 const styles = StyleSheet.create({
   dock: { borderTopWidth: 2, paddingTop: 9, gap: gap.sm },
+  top: { flexDirection: 'row', alignItems: 'center', gap: gap.sm },
+  all: { flex: 1 },
+  // Always as wide, so the line beside it doesn't move under a finger.
+  said: { width: 130 },
   keys: { flexDirection: 'row', gap: gap.sm },
   wider: { flexGrow: 1.9 },
 });

@@ -604,6 +604,49 @@ def _():
     quiet()
 
 
+@check("Holds words of a translation, to play and loop them")
+def _():
+    paste("Orla remonte la lampe. Elle compte deux cents tours.")
+    quiet()
+    translate()
+    expect("Hear the English")
+    word = expect("remonte, ")
+    hold(int(word["x"] + word["width"] / 2), int(word["y"] + word["height"] / 2))
+    expect("Loop what is held")
+    shot("held")
+    tap("Hold the whole sentence")
+    shot("held-sentence")
+    tap("Loop what is held")
+    for number in range(4):
+        time.sleep(2)
+        shot(f"held-loop-{number}")
+    expect("Stop the loop")
+    tap("Stop the loop")
+    expect("Loop what is held")
+    tap("Let go")
+    english = [frame for label, frame in elements() if "Orla" in label][-1]
+    print("english:", english, [label[:60] for label, _ in elements()], flush=True)
+    hold(int(english["x"] + 16), int(english["y"] + 12))
+    shot("held-english")
+    if find("Let go"):
+        tap("Let go")
+    tap("Translate the whole text")
+    line = expect("Place in the text")
+    y = int(line["y"] + line["height"] / 2)
+    ui("swipe", int(line["x"] + 8), y, int(line["x"] + line["width"] * 0.7), y, "--duration", "0.6")
+    time.sleep(1)
+    shot("dragged")
+    expect("French · 2/2")
+    tap("Play the ")
+    time.sleep(1)
+    shot("dragged-plays")
+    quiet()
+    tap("To the start")
+    expect("French · 1/2")
+    tap("Back")
+    quiet()
+
+
 @check("Opens an expression to translate, with each of its words")
 def _():
     paste("Un coup d'essai. Orla compte les tours, parce que le vent se lève.")
@@ -847,6 +890,16 @@ def _():
     expect("Lesson ")
     shot("lesson-back")
     quiet()
+    tap("Back")
+    tap("Back")
+
+
+@check("Shows the signs of the IPA")
+def _():
+    tap("Lessons")
+    scroll_to("Lesson 11,")
+    tap("Lesson 11,")
+    shot("signs")
     tap("Back")
     tap("Back")
 

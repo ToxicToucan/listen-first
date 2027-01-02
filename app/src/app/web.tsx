@@ -11,7 +11,8 @@ import { looksLikeFile, mayOpen, pageFor, shortAddress } from '@/domain/address'
 import { takeAddress, takePage, tell } from '@/state/desk';
 import { Field } from '@/ui/field';
 import { Note } from '@/ui/note';
-import { goBack } from '@/ui/page';
+import { goBack } from '@/ui/back';
+
 import { pageIn, pageScript } from '@/ui/page-script';
 import { Key, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';

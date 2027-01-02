@@ -1,15 +1,13 @@
 /** A page of its own with a title, Back and boxes under each other. */
 
-import { router } from 'expo-router';
 import type { ReactNode, Ref } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackKey } from './back';
 import { Note } from './note';
-import { Key, Words } from './parts';
+import { Words } from './parts';
 import { gap, useTheme } from './theme';
-
-export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Keeps what scrolls away from under the clock. It comes after what scrolls. */
 export function UnderClock() {
@@ -44,7 +42,7 @@ export function Page({ title, right, over, bar, scroller, isWide, isFixed, child
   const all = (
     <>
       <View style={styles.head}>
-        <Key icon="back" says="Back" onPress={goBack} />
+        <BackKey />
         {title !== '' && (
           <Words
             kind="title"
