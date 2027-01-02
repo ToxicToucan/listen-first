@@ -5,8 +5,10 @@ import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Language } from '@/domain/language';
+import type { Translation } from '@/domain/translation';
 
 import { Bar, barKeys } from './dock';
+import { KeepSentence } from './keep-sentence';
 import { SpeedChoice } from './listening';
 import { Key } from './parts';
 import { useNarrationPart } from './use-desk';
@@ -93,6 +95,8 @@ type HeldBarProps = {
   isLooping: boolean;
   /** The whole sentence is held already. */
   isAll: boolean;
+  /** All that is translated together is held, so it can be kept. */
+  whole: Translation | null;
   onPlay: () => void;
   onLoop: () => void;
   onStop: () => void;
@@ -106,6 +110,7 @@ export function HeldBar({
   isPlaying,
   isLooping,
   isAll,
+  whole,
   onPlay,
   onLoop,
   onStop,
@@ -137,13 +142,17 @@ export function HeldBar({
         onPress={isLooping ? onStop : onLoop}
         style={barKeys.key}
       />
-      <Key
-        label="Sentence"
-        says="Hold the whole sentence"
-        isDisabled={isAll}
-        onPress={onAll}
-        style={styles.all}
-      />
+      {whole ? (
+        <KeepSentence found={whole} label="Keep" style={styles.all} />
+      ) : (
+        <Key
+          label="Sentence"
+          says="Hold the whole sentence"
+          isDisabled={isAll}
+          onPress={onAll}
+          style={styles.all}
+        />
+      )}
       <Key
         label={`${speed}×`}
         says={`Speed ${speed}`}

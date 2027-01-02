@@ -27,6 +27,18 @@ const irregular = new Map(
       return [base, { done, third }] as const;
     }),
 );
+/** What was done, where that isn't the same as after "have": "I ate", and "I have eaten". */
+const ownPast = new Map(
+  `be was|do did|go went|come came|see saw|take took|give gave|know knew|become became|begin began|write wrote|run ran|speak spoke
+lie lay|grow grew|fall fell|draw drew|break broke|rise rose|drive drove|wear wore|choose chose|throw threw|forget forgot|eat ate
+drink drank|sing sang|fly flew|steal stole|hide hid|ride rode|wake woke|shake shook|swim swam|ring rang|sink sank|bite bit
+blow blew|forbid forbade|forgive forgave|freeze froze|show showed|swear swore|tear tore|weave wove|overcome overcame
+undergo underwent|undo undid|withdraw withdrew|beat beat|bear bore|sew sewed|get got`
+    .split(/[|\n]/)
+    .map((one) => one.split(' ') as [string, string]),
+);
+/** "Ate" */
+export const beforeNow = (word: string) => ownPast.get(word) ?? done(word);
 /** These have no forms that help anyone. */
 const fixed = new Set('can must should would could may might will there it not'.split(' '));
 const people: Record<string, string> = {
@@ -69,20 +81,23 @@ const isDoubled = (word: string) =>
   /^(?:admit|permit|commit|omit|submit|refer|prefer|occur|regret|forget|begin|upset|control|equip|transfer)$/.test(
     word,
   );
-const done = (word: string) =>
+/** "Eaten" */
+export const done = (word: string) =>
   irregular.get(word)?.done ??
   (/e$/.test(word)
     ? `${word}d`
     : /[^aeiou]y$/.test(word)
       ? `${word.slice(0, -1)}ied`
       : `${word}${isDoubled(word) ? word.at(-1) : ''}ed`);
-const doing = (word: string) =>
+/** "Eating" */
+export const doing = (word: string) =>
   /^(?:lie|die|tie)$/.test(word)
     ? word.replace(/ie$/, 'ying')
     : /[^eoy]e$/.test(word) && word !== 'be'
       ? `${word.slice(0, -1)}ing`
       : `${word}${isDoubled(word) ? word.at(-1) : ''}ing`;
-const third = (word: string) => irregular.get(word)?.third ?? withS(word);
+/** "Eats" */
+export const third = (word: string) => irregular.get(word)?.third ?? withS(word);
 
 /** After these it is what was done: "il a écrit". */
 const helpers =

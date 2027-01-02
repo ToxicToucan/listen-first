@@ -6,6 +6,7 @@ import { PanResponder, type ScrollViewInstance, StyleSheet, View } from 'react-n
 
 import type { Lesson } from '@/domain/lessons';
 import { linesIn } from '@/domain/text';
+import { verbTable } from '@/domain/verbs';
 import { wordAlone, type Translation } from '@/domain/translation';
 import { Listeners } from '@/domain/listeners';
 import { buzz } from '@/state/buzz';
@@ -61,6 +62,10 @@ export default function CardPage() {
     () => (word && books ? books.dictionary.formsOf(word.entries[0]?.base ?? word.word) : []),
     [word, books],
   );
+  const verb = useMemo(() => {
+    const first = word?.entries[0];
+    return first?.kind === 'v' && books && verbTable(first.base, books.dictionary) ? first.base : null;
+  }, [word, books]);
   if (!card) return <Page title="No word here">{null}</Page>;
   const lesson = lessonFor(word?.word ?? '');
   // What is kept has the example of the card with it.
@@ -111,7 +116,7 @@ export default function CardPage() {
             <WordCard key={at} found={found} word={word} onHear={hear} part="dictionary" />
           </View>
         )}
-        {forms.length > 0 && <Forms key={at} forms={forms} />}
+        {forms.length > 0 && <Forms key={at} forms={forms} verb={verb} />}
       </View>
     </Page>
   );
@@ -132,15 +137,24 @@ function LessonBox({ lesson: { use, watch, memory, says } }: { lesson: Lesson })
   );
 }
 
-function Forms({ forms }: { forms: string[] }) {
+/** A verb has a page for them, by tense. */
+function Forms({ forms, verb }: { forms: string[]; verb: string | null }) {
   const theme = useTheme();
   const [isAll, setAll] = useState(false);
   return (
     <Box
       title={forms.length === 1 ? 'One other form' : `${forms.length} other forms`}
       right={
-        forms.length > fewForms && (
-          <Key label={isAll ? 'Fewer' : 'All'} says="Show all forms" onPress={() => setAll(!isAll)} />
+        verb ? (
+          <Key
+            label="All tenses"
+            says={`All tenses of ${verb}`}
+            onPress={() => router.push({ pathname: '/verb', params: { verb } })}
+          />
+        ) : (
+          forms.length > fewForms && (
+            <Key label={isAll ? 'Fewer' : 'All'} says="Show all forms" onPress={() => setAll(!isAll)} />
+          )
         )
       }>
       <Words color={theme.text} style={styles.lesson}>

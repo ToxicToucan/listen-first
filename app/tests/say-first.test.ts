@@ -2,9 +2,9 @@ import { readFileSync } from 'fs';
 
 import type { DeckWord } from '@/domain/deck';
 import { Dictionary } from '@/domain/dictionary';
-import { baseIn, marksOf, shareKnown, wordsOn } from '@/domain/known';
+import { baseIn, marksOf, shareKnown, usefulFirst, wordsOn } from '@/domain/known';
 import { askedOf, fromDeck, fromKept, fromText, inTurn, turnsOf, type Phrase } from '@/domain/say-first';
-import type { StudyWord } from '@/domain/study';
+import { cardsOf, type StudyWord } from '@/domain/study';
 import { linesOf, paragraphsOf } from '@/domain/text';
 
 const dictionary = new Dictionary(readFileSync('assets/french/words.txt', 'utf8'));
@@ -118,4 +118,35 @@ describe('new, learning and known', () => {
     expect([found.known, found.learning]).toEqual([3, 2]);
     expect(shareKnown(found)).toBe(Math.floor((3 / found.all) * 100));
   });
+});
+
+describe('a whole sentence that was kept', () => {
+  const sentence = kept('Il fait beau.', 'The weather is nice.', {
+    isSentence: true,
+    line: 'Il fait beau.',
+    english: 'The weather is nice.',
+  });
+  const words = [kept('beau', 'handsome'), sentence];
+  test('is asked with the sentences and never with the words', () => {
+    expect(fromKept(words, 'words', dictionary).map(({ french }) => french)).toEqual(['beau']);
+    expect(fromKept(words, 'sentences', dictionary).map(({ french }) => french)).toContain('Il fait beau.');
+  });
+  test('marks no word as learned', () => {
+    expect([...marksOf(words, dictionary).keys()]).toEqual(['beau']);
+  });
+  test('is only the front of its card in Anki', () => {
+    expect(cardsOf([sentence]).split('\n').at(-1)).toBe('Il fait beau.\tThe weather is nice.\t\t');
+  });
+});
+
+test('the words worth learning first are said most, and then common anywhere', () => {
+  const word = (base: string, times: number) => ({ base, meaning: '', times, mark: 'new' as const });
+  const ranks = new Map([
+    ['pain', 500],
+    ['dire', 20],
+  ]);
+  const found = usefulFirst([word('navet', 1), word('pain', 1), word('dire', 1), word('loup', 3)], (base) =>
+    ranks.get(base),
+  );
+  expect(found.map(({ base }) => base)).toEqual(['loup', 'dire', 'pain', 'navet']);
 });

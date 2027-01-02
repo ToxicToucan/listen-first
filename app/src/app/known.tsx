@@ -1,10 +1,10 @@
-/** The words on the page that is open: how many of them are known, and each of them to mark. */
+/** The words of the text that is open: how many of them are known, and each of them to mark. */
 
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { shareKnown, wordsOn, type Mark, type PageWord } from '@/domain/known';
-import { linesIn } from '@/domain/text';
+import { linesIn, partOf } from '@/domain/text';
 import { narrator } from '@/state/desk';
 import { markWord } from '@/state/study';
 import { markNames } from '@/ui/mark-keys';
@@ -14,12 +14,17 @@ import { gap, useTheme } from '@/ui/theme';
 import { usePageWords } from '@/ui/page-words';
 import { useDesk } from '@/ui/use-desk';
 
+/** So many new words are enough at once. */
+const some = 5;
 const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'word'));
 
 export default function KnownPage() {
   const theme = useTheme();
-  const { doc } = useDesk();
-  const { french, found, dictionary } = usePageWords();
+  const { doc, lines } = useDesk();
+  const hasPages = new Set(lines.map(partOf)).size > 1;
+  const [isPage, setPage] = useState(false);
+  const { french, found, dictionary } = usePageWords(!isPage);
+  const where = hasPages && isPage ? 'page' : 'text';
   const [shown, setShown] = useState<Mark>('new');
   useEffect(() => () => narrator.hush(), []);
   const list = found?.words.filter(({ mark }) => mark === shown) ?? [];
@@ -44,12 +49,18 @@ export default function KnownPage() {
     <Page title="Words on the page" isFixed>
       {found && (
         <View style={styles.share}>
-          <Words color={theme.onBackground}>{`You know ${shareKnown(found)}% of this page.`}</Words>
+          <Words color={theme.onBackground}>{`You know ${shareKnown(found)}% of this ${where}.`}</Words>
           <View style={[styles.bar, { borderColor: theme.onBackground }]}>
             <View style={{ flex: found.known, backgroundColor: theme.done }} />
             <View style={{ flex: found.learning, backgroundColor: theme.accent }} />
             <View style={{ flex: found.all - found.known - found.learning }} />
           </View>
+        </View>
+      )}
+      {hasPages && (
+        <View style={styles.keys}>
+          <Key label="Whole text" isOn={!isPage} onPress={() => setPage(false)} style={styles.key} />
+          <Key label="This page" isOn={isPage} onPress={() => setPage(true)} style={styles.key} />
         </View>
       )}
       <View style={styles.keys}>
@@ -64,14 +75,28 @@ export default function KnownPage() {
         ))}
       </View>
       <View style={styles.fill}>
-        <Box title={titles[shown]} isMain isFull>
+        <Box
+          title={titles[shown]}
+          isMain
+          isFull
+          right={
+            shown === 'new' &&
+            list.length > some && (
+              <Key
+                label={`Learn ${some}`}
+                says={`Learn the first ${some} of these`}
+                feel="done"
+                onPress={() => list.slice(0, some).forEach((word) => markIt(word, 'learning'))}
+              />
+            )
+          }>
           <FlatList
             key={shown}
             data={list}
             keyExtractor={({ base }) => base}
             initialNumToRender={12}
             windowSize={5}
-            ListEmptyComponent={<Words style={styles.none}>{found ? 'None on this page.' : '…'}</Words>}
+            ListEmptyComponent={<Words style={styles.none}>{found ? `None in this ${where}.` : '…'}</Words>}
             renderItem={({ item }) => (
               <Row
                 onPress={() => hear(item.base)}
@@ -105,7 +130,7 @@ export default function KnownPage() {
   );
 }
 const titles: Record<Mark, string> = {
-  new: 'New, the most used first',
+  new: 'New, the most useful first',
   learning: 'You are learning these',
   known: 'You know these',
 };

@@ -1,4 +1,4 @@
-/** The words that were kept: the ones to practice today first, and then all of them. */
+/** The words and sentences that were kept: the ones to practice today first, and then all of them. */
 
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -22,12 +22,14 @@ export default function StudyWords() {
   const theme = useTheme();
   const { words: all } = useStudy();
   const { sayFirst, known: hasMarks } = useExtras();
-  const words = all.filter(({ isKnown }) => !isKnown);
+  const toLearn = all.filter(({ isKnown }) => !isKnown);
+  const words = toLearn.filter(({ isSentence }) => !isSentence);
+  const sentences = toLearn.filter(({ isSentence }) => isSentence);
   const known = all.filter(({ isKnown }) => isKnown);
   const [isKnownOpen, setKnownOpen] = useState(false);
   // The day doesn't change while this page is open, so an answered word doesn't come back at once.
   const [now] = useState(Date.now);
-  const due = dueNow(words, now);
+  const due = dueNow(all, now);
   const { all: decks } = useDeck();
   const { books } = useBrowsing();
   const common = books?.basics.length ?? 0;
@@ -48,22 +50,37 @@ export default function StudyWords() {
           )}
         </View>
       )}
-      {words.length === 0 && (
+      {toLearn.length === 0 && (
         <Words color={theme.onBackgroundMuted}>
-          Nothing here yet. Open a French sentence with Translate, tap a word twice and keep it.
+          Nothing here yet. Open a French sentence with Translate, tap a word twice, and keep it or the whole
+          sentence.
         </Words>
       )}
       {due[0] && <Card key={`${due[0].id} ${due[0].due}`} word={due[0]} left={due.length} />}
-      {words.length > 0 && due.length === 0 && (
-        <Words color={theme.onBackground}>Nothing to practice right now. Known words come back later.</Words>
+      {toLearn.length > 0 && due.length === 0 && (
+        <Words color={theme.onBackground}>
+          Nothing to practice right now. What you knew comes back later.
+        </Words>
       )}
       {words.length > 0 && (
         <Box
           title={words.length === 1 ? 'One word' : `All ${words.length} words`}
           right={
-            <Key label="Anki" says="Send all words to Anki" icon="send" onPress={() => void sendToAnki()} />
+            <Key
+              label="Anki"
+              says="Send all words and sentences to Anki"
+              icon="send"
+              onPress={() => void sendToAnki()}
+            />
           }>
           {words.map((word) => (
+            <WordRow key={word.id} word={word} />
+          ))}
+        </Box>
+      )}
+      {sentences.length > 0 && (
+        <Box title={sentences.length === 1 ? 'One sentence' : `${sentences.length} sentences`}>
+          {sentences.map((word) => (
             <WordRow key={word.id} word={word} />
           ))}
         </Box>
@@ -81,6 +98,17 @@ export default function StudyWords() {
           {isKnownOpen && known.map((word) => <WordRow key={word.id} word={word} />)}
         </Box>
       )}
+      <Box title="Verbs">
+        <Row onPress={() => router.push('/verb')} says="Look up all tenses of a verb">
+          <View style={styles.grow}>
+            <Words>All tenses of a verb</Words>
+            <Words kind="small" color={theme.muted}>
+              Each form with its sound and its English. Any form finds its verb.
+            </Words>
+          </View>
+          <Icon name="open" color={theme.muted} />
+        </Row>
+      </Box>
       {common > 0 && (
         <Box title="Common words">
           <Row
@@ -176,14 +204,22 @@ function Card({ word, left }: { word: StudyWord; left: number }) {
       isMain
       right={<Key icon="speaker" says="Hear the sentence" onPress={() => hear(word.line || word.word)} />}>
       <View style={styles.card}>
-        <Words kind="title" color={theme.heading}>
-          {word.word}
-        </Words>
-        <Words>{word.line}</Words>
+        {word.isSentence ? (
+          <Words color={theme.heading} style={styles.sentence}>
+            {word.word}
+          </Words>
+        ) : (
+          <>
+            <Words kind="title" color={theme.heading}>
+              {word.word}
+            </Words>
+            <Words>{word.line}</Words>
+          </>
+        )}
         {isOpen ? (
           <>
             <Words style={{ color: theme.done }}>{word.meaning}</Words>
-            <Words color={theme.muted}>{word.english}</Words>
+            {!word.isSentence && <Words color={theme.muted}>{word.english}</Words>}
             <View style={styles.keys}>
               <Key label="Not yet" onPress={() => void answerWord(word, false)} style={styles.grow} />
               <Key label="Knew it" isMain onPress={() => void answerWord(word, true)} style={styles.grow} />
@@ -204,5 +240,6 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   wide: { flexGrow: 1 },
   card: { padding: gap.md, gap: gap.md },
+  sentence: { fontSize: 20, lineHeight: 30 },
   side: { paddingRight: gap.md },
 });

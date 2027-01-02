@@ -17,7 +17,16 @@ const all: {
   says: string;
   open?: {
     label: string;
-    to: '/translate' | '/words' | '/course' | '/say-first' | '/recording' | '/known' | '/sayings';
+    to:
+      | '/translate'
+      | '/words'
+      | '/course'
+      | '/stories'
+      | '/verb'
+      | '/say-first'
+      | '/recording'
+      | '/known'
+      | '/sayings';
   }[];
 }[] = [
   {
@@ -28,6 +37,8 @@ const all: {
       { label: 'Translate', to: '/translate' },
       { label: 'My words', to: '/words' },
       { label: 'Lessons', to: '/course' },
+      { label: 'Stories', to: '/stories' },
+      { label: 'Verbs', to: '/verb' },
     ],
   },
   {
