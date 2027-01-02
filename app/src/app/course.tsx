@@ -25,7 +25,8 @@ export default function Course() {
         French from the first sound up. Each lesson only uses what came before it.
       </Words>
       <Key
-        label={`${progress.last ? 'Go on' : 'Start'}: ${next.title}`}
+        label={`${progress.last ? 'Go on with' : 'Start with'} lesson ${allLessons.indexOf(next) + 1}`}
+        says={`${progress.last ? 'Go on' : 'Start'}: ${next.title}`}
         isMain
         isTall
         onPress={() => open(next)}

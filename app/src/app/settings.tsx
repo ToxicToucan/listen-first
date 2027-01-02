@@ -19,8 +19,14 @@ const sizeNames = ['XS', 'S', 'M', 'L', 'XL'];
 export default function Settings() {
   const theme = useTheme();
   const desk = useDesk();
-  const { french, sayings, send } = useExtras();
-  const on = [french && 'French', sayings && 'Say it like this', send && 'Send to other apps']
+  const { french, sayFirst, known, sayings, send } = useExtras();
+  const on = [
+    french && 'French',
+    sayFirst && 'Say it first',
+    known && 'New, Learning, Known',
+    sayings && 'Say it like this',
+    send && 'Send to other apps',
+  ]
     .filter(Boolean)
     .join(', ');
   const { version, ios } = Constants.expoConfig ?? {};

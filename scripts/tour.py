@@ -103,6 +103,24 @@ def stop():
             time.sleep(1)
 
 
+def quiet():
+    """Pauses, unless the text ended by itself between looking and tapping."""
+    if frame := find("Pause"):
+        ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+        time.sleep(1)
+
+
+def home():
+    """Back to the first page. A key that still slides in is missed, so it looks after each tap."""
+    for _ in range(8):
+        if find("Write something to hear"):
+            return
+        if frame := find("Back"):
+            ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+        time.sleep(2)
+    expect("Write something to hear")
+
+
 def write(text, isGoing=False):
     """Types where the keyboard is, and taps its Go key when asked."""
     for at in range(0, len(text), 4):  # Faster than any thumb can, letters get lost on a slow Mac.
@@ -534,7 +552,7 @@ def _():
 @check("Opens a sentence to translate")
 def _():
     paste(lesson)
-    listen(1, "before-translate")
+    before = listen(1, "before-translate")
     translate()
     # A simulator has no translator, so its build has made-up sentences. Everything else is as on an iPhone.
     expect("Send to Google Translate")
@@ -573,17 +591,17 @@ def _():
     tap("Speed 0.75")
     tap("1 times as fast")
     tap("Speed 1")
-    if find("Pause"):
-        tap("Pause")
+    quiet()
     expect("Hear the English")
     ui("swipe", 200, 300, 200, 600, "--duration", "0.3")  # A long sentence may have moved the page.
     time.sleep(1)
     tap("Back")
     time.sleep(2)
     # The voice goes on. On a slow Mac it was through the whole text before Translate opened.
-    assert find("Pause") or find("That was all of it"), "the voice didn't go on"
-    if find("Pause"):
-        tap("Pause")
+    # And at first its own voice sometimes says nothing at all.
+    hasVoice = not any("No voice" in one for one in before)
+    assert not hasVoice or find("Pause") or find("That was all of it"), "the voice didn't go on"
+    quiet()
 
 
 @check("Opens an expression to translate, with each of its words")
@@ -612,16 +630,14 @@ def _():
     expect("Hear the English")
     tap("Back")
     time.sleep(1)
-    if find("Pause"):
-        tap("Pause")
+    quiet()
     tap("Back")
     expect("Write something to hear")
     shot("home-tab")
     tap("Translate")
     expect("sentence ")
     shot("tab")
-    tap("Back")
-    expect("Write something to hear")
+    home()
 
 
 @check("Translates the whole text")
@@ -768,11 +784,11 @@ def _():
     tap("My words", 60)
     try:
         expect("Sample deck", 30)
-        expect("Look through all 2 words")
+        expect("Look through Sample deck")
     finally:
         print("deck:", [label[:160] for label, _ in elements()], flush=True)
         shot("deck")
-    tap("Look through ")
+    tap("Look through Sample deck")
     expect("Find in French or English")
     shot("deck-list")
     tap("Random")
@@ -815,8 +831,7 @@ def _():
     simctl("launch", bundle)
     expect("Lesson ")
     shot("lesson-back")
-    if find("Pause"):
-        tap("Pause")
+    quiet()
     tap("Back")
     tap("Back")
 
@@ -825,9 +840,8 @@ def _():
 def _():
     paste(lesson)
     listen(1, "before-say-first")
-    if find("Pause"):
-        tap("Pause")
-    tap("Back")
+    quiet()
+    home()
     tap("Settings")
     scroll_to("Extras:")
     tap("Extras:")
@@ -836,8 +850,7 @@ def _():
         scroll_to(f"{name} on")
         tap(f"{name} on")
     shot("extras-say-first")
-    tap("Back")
-    tap("Back")
+    home()
     tap("My words")
     shot("words-both")
     tap("Words on the page")
@@ -866,8 +879,7 @@ def _():
     expect("Say it first")
     shot("say-first-back")
     assert not find("1 of "), "it stood still while the phone was locked"
-    if find("Pause"):
-        tap("Pause")
+    quiet()
     tap("Back")
     tap("Back")
 
