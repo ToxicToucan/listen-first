@@ -36,7 +36,7 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A1 | Backup and restore in one file: texts, marks, notes, words, lesson progress, sayings | M | New | First of all |
+| A1 | Backup and restore in one file: texts, marks, notes, words, lesson progress, sayings | M | Being made | |
 | A2 | A backup that saves itself to a folder, as P1 in Press Pause | S | New | Next |
 | A3 | A page of deleted texts, which stay until it is emptied. Now they go after a day | S | New | Next |
 | A4 | A message and another try when something can't be saved or the library doesn't open | S | New | Next |
@@ -135,7 +135,7 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A60 | Bring the newest work to `main`, then keep pull requests small | S | New | Next |
+| A60 | Bring the newest work to `main`, then keep pull requests small | S | Being made | |
 | A61 | Split `desk.ts` and `narrator.ts` | M | New | Soon |
 | A62 | TestFlight, after A1 | M | New | After A1 |
 
