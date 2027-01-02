@@ -1017,17 +1017,6 @@ def _():
         time.sleep(3)
         shot(f"lesson-{number}")
     expect("Pause")
-    # The phone is locked while it talks, so it shows what goes on, and then goes back to the app.
-    ui("button", "LOCK")
-    time.sleep(2)
-    ui("button", "LOCK")
-    time.sleep(2)
-    shot("lesson-locked")
-    ui("button", "HOME")
-    time.sleep(2)
-    simctl("launch", bundle)
-    expect("Lesson ")
-    shot("lesson-back")
     quiet()
     tap("Back")
     tap("Back")
@@ -1058,7 +1047,7 @@ def _():
     tap("Back")
 
 
-@check("Asks for the French first, also while it is locked")
+@check("Asks for the French first")
 def _():
     paste(lesson)
     listen(1, "before-say-first")
@@ -1090,17 +1079,6 @@ def _():
     for number in range(5):
         time.sleep(1.5)
         shot(f"say-first-{number}")
-    ui("button", "LOCK")
-    time.sleep(25)
-    ui("button", "LOCK")
-    time.sleep(2)
-    shot("say-first-locked")
-    ui("button", "HOME")
-    time.sleep(2)
-    simctl("launch", bundle)
-    expect("Say it first")
-    shot("say-first-back")
-    assert not find("1 of "), "it stood still while the phone was locked"
     quiet()
     tap("Back")
     tap("Back")

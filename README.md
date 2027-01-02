@@ -17,12 +17,12 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there. You can also add a voice of your own from a small file made for Pokka.
 - **Extras.** All off until you switch them on.
   - *French*: a sentence in English with matching colors, the other language under each word and a literal version, a small dictionary for each word you tap, your own decks from Anki mixed in, a list of words to practice that goes to Anki, and French said two or three times, with a gap to say it yourself, or hidden until it is heard.
-  - *Lessons*, a part of French: a course of 135 short lessons, from the first sounds to what people say at full speed, with thirteen short stories. Each says why something is so, shows the French piece by piece with its literal English, and can be read, tapped or heard from start to end. Nothing is tested or counted.
-  - *Recordings*: a podcast or another audio or video file, beside its text. The real recording plays in place of a voice, each word lights up as it is said, and everything on Translate works with it: tapping, looping, slowing down. Subtitles (SRT, VTT) count as a text. Without one, the iPhone writes down what it hears, offline, on iOS 26 and newer.
-  - *Record yourself*: a Record key under a sentence on Translate. You hear yourself next to the French voice, without a score. The microphone is only on while you record.
+  - *Lessons*, a part of French: a course of 193 short lessons, from the first sounds to the grammar of B2, with twenty short stories. Each says why something is so, shows the French piece by piece with its literal English, and can be read, tapped or heard from start to end. Nothing is tested or counted.
   - *Say it first*: you hear English, get a moment to say it in French, and then hear the answer. It asks the words you kept, a deck or the page that is open, and goes on while the phone is locked. No microphone is used.
   - *New, Learning, Known*: three keys for each French word. A page then says how much of it you know, and what you are learning is asked more often.
   - *Say it like this*: names and words said your way.
+  - *Recordings*: a podcast or another audio or video file, beside its text. The real recording plays in place of a voice, each word lights up as it is said, and everything on Translate works with it: tapping, looping, slowing down. Subtitles (SRT, VTT) count as a text. Without one, the iPhone writes down what it hears, offline, on iOS 26 and newer.
+  - *Record yourself*: a Record key under a sentence on Translate. You hear yourself next to the French voice, without a score. The microphone is only on while you record.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 
 Early work. Nothing is in a store.
