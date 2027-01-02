@@ -90,7 +90,17 @@ const known: [string, string, [string, number, number][]][] = [
     ],
   ],
 ];
-const words: Record<string, string> = { appelle: 'call', habite: 'live', perdu: 'lost', passé: 'passed' };
+const words: Record<string, string> = {
+  appelle: 'call',
+  habite: 'live',
+  perdu: 'lost',
+  passé: 'passed',
+  remonte: 'winds up',
+  horloge: 'clock',
+  lampe: 'lamp',
+  chaque: 'each',
+  soir: 'evening',
+};
 
 /** Each word by itself. It is no good English, but it has as many words and marks as a real one. */
 function byWords(text: string, from: Language) {

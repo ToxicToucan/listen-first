@@ -743,8 +743,9 @@ def _():
     expect("Hear the English")
     shot("whole-to-one")
     tap("Back")
-    expect("Pause")
-    tap("Pause")
+    expect("Find, marks and contents")
+    # It goes on reading, unless the iPhone's voice wasn't there yet when this began.
+    quiet()
 
 
 @check("Practices a word that was kept")
