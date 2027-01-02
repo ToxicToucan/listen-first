@@ -152,7 +152,7 @@ export const boxLook = (theme: Theme, isMain = false) => {
 };
 
 /** The pixel font is sharp only at multiples of 11 halves. */
-export const fonts = { head: 'DepartureMono', body: 'PlexMono' } as const;
+export const fonts = { head: 'DepartureMono', body: 'PlexMono', sounds: 'Sounds' } as const;
 export const gap = { sm: 8, md: 12, lg: 18 } as const;
 /** Longer lines are hard to read. */
 export const widestText = 640;

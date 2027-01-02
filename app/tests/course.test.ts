@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { allLessons, course, lessonAfter } from '@/domain/course';
-import { joined, type Part } from '@/domain/course/build';
+import { allSigns, joined, type Part } from '@/domain/course/build';
 import { segmentsOf, spokenOf } from '@/domain/course/spoken';
 import { Dictionary } from '@/domain/dictionary';
 
@@ -140,6 +140,42 @@ test('a lesson is heard in the order of the page, French in French', () => {
       if (side === 'french') expect(line.language).toBe('fr');
     }
   }
+});
+
+/** "bɔ̃" is b and ɔ̃. */
+const signsIn = (text: string) => text.replace(/\s/g, '').match(/.\u0303?/gu) ?? [];
+test('every sign for a sound is one of ours, and is heard in a word', () => {
+  const heard = new Set<string>();
+  const odd: string[] = [];
+  for (const { id, parts } of allLessons)
+    for (const part of parts) {
+      const rows = part.kind === 'words' ? part.rows : [];
+      rows.flatMap(({ signs = '' }) => signsIn(signs)).forEach((one) => heard.add(one));
+      const inText = (text: string) =>
+        segmentsOf(text)
+          .filter(({ isSigns }) => isSigns)
+          .flatMap((one) => signsIn(one.text.slice(1, -1)));
+      const shown = [
+        ...rows.flatMap(({ signs = '', sound = '' }) => [...signsIn(signs), ...inText(sound)]),
+        ...('text' in part ? inText(part.text) : []),
+      ];
+      odd.push(...shown.filter((one) => !allSigns.includes(one)).map((one) => `${id}: ${one}`));
+    }
+  expect(odd).toEqual([]);
+  // The dark a has no word of its own, because most people don't say it any more.
+  expect(allSigns.filter((one) => !heard.has(one))).toEqual(['ɑ']);
+});
+
+test('signs are seen and not said', () => {
+  expect(segmentsOf('It is *tu*: /ty/.').map(({ text, isSigns }) => [text, isSigns])).toEqual([
+    ['It is ', false],
+    ['tu', false],
+    [': ', false],
+    ['/ty/', true],
+    ['.', false],
+  ]);
+  for (const lesson of allLessons)
+    expect(spokenOf(lesson).filter(({ line }) => /[/ɛɔʁʃʒɲ]/.test(line.text))).toEqual([]);
 });
 
 test('a text is cut where the language changes', () => {
