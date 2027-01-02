@@ -41,10 +41,12 @@ export class Take {
     const { text, wordAt } = speechOf(line.words);
     try {
       if (text) {
-        for await (const piece of source.say(text, voice, this.over.signal)) {
+        for await (const piece of source.say(text, voice, this.over.signal, line)) {
           if (this.over.signal.aborted) return;
           if ('words' in piece) {
             this.time(piece.words.map(([start, , from]) => ({ word: wordAt(start), from })));
+          } else if ('starts' in piece) {
+            this.time(piece.starts);
           } else {
             this.push(piece.sound);
             tell();

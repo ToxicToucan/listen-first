@@ -7,7 +7,7 @@ import type { Practice } from '@/voice/take';
 
 import { store } from './store';
 
-export type ExtraId = 'french' | 'sayFirst' | 'known' | 'sayings' | 'send';
+export type ExtraId = 'french' | 'recordings' | 'myVoice' | 'sayFirst' | 'known' | 'sayings' | 'send';
 export type Extras = Record<ExtraId, boolean> & {
   /** Words that are said another way than they are written. */
   says: Saying[];
@@ -20,6 +20,8 @@ export type Extras = Record<ExtraId, boolean> & {
 
 export const extras = store<Extras>({
   french: false,
+  recordings: false,
+  myVoice: false,
   sayFirst: false,
   known: false,
   sayings: false,

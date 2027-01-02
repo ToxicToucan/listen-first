@@ -15,7 +15,10 @@ const all: {
   id: ExtraId;
   name: string;
   says: string;
-  open?: { label: string; to: '/translate' | '/words' | '/course' | '/say-first' | '/known' | '/sayings' }[];
+  open?: {
+    label: string;
+    to: '/translate' | '/words' | '/course' | '/say-first' | '/recording' | '/known' | '/sayings';
+  }[];
 }[] = [
   {
     id: 'french',
@@ -26,6 +29,17 @@ const all: {
       { label: 'My words', to: '/words' },
       { label: 'Lessons', to: '/course' },
     ],
+  },
+  {
+    id: 'recordings',
+    name: 'Recordings',
+    says: 'Real people at full speed: a podcast or anything else that was recorded, beside its text. Each word lights up as it is said, and you can tap, loop, slow down and translate it. Without a text, the iPhone writes down what it hears.',
+    open: [{ label: 'Add a recording', to: '/recording' }],
+  },
+  {
+    id: 'myVoice',
+    name: 'Record yourself',
+    says: 'Adds a Record key under a sentence on Translate, in the view for one sentence. Say it in French, then hear yourself next to the French voice. There is no score. The microphone is only on while you record, and the next recording takes the place of the last.',
   },
   {
     id: 'sayFirst',

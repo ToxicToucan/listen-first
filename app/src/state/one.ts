@@ -4,14 +4,28 @@ import { within } from '@/domain/both';
 import type { Language } from '@/domain/language';
 import { linesIn, startOf, type Line } from '@/domain/text';
 
-import { narrator } from './desk';
+import { getDesk, narrator } from './desk';
 
 type Range = { from: number; to: number };
 
 /** So many seconds are quiet before a part starts again. */
 export const loopRest = 0.7;
 const nameOf = (language: Language) => `${language}.0`;
-export const linesOfOne = (text: string, language: Language): Line[] => linesIn(text, language, language);
+export const linesOfOne = (text: string, language: Language): Line[] =>
+  recorded(text, language) ?? linesIn(text, language, language);
+
+/** A sentence of a recording is played from there. The same words can be in it more than once. */
+function recorded(text: string, language: Language): Line[] | null {
+  const { lines } = getDesk();
+  const here = narrator.now.line;
+  let found: Line | null = null;
+  let far = Infinity;
+  lines.forEach((line, at) => {
+    if (!line.heard || line.language !== language || Math.abs(at - here) >= far || line.text !== text) return;
+    [found, far] = [line, Math.abs(at - here)];
+  });
+  return found && [{ ...(found as Line), id: `${language}.0:0`, para: `${language}.0` }];
+}
 
 /** What is said, kept to find the word it stopped at. */
 let saying: { text: string; lines: Line[]; language: Language } | null = null;

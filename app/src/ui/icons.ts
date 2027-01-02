@@ -6,6 +6,8 @@ export const icons = {
   open: 'M3 0h2v1h-2zM4 1h2v1h-2zM5 2h2v1h-2zM6 3h2v3h-2zM5 6h2v1h-2zM4 7h2v1h-2zM3 8h2v1h-2z',
   play: 'M3 0h1v9h-1zM4 1h1v7h-1zM5 2h1v5h-1zM6 3h1v3h-1zM7 4h1v1h-1z',
   pause: 'M2 1h2v8h-2zM7 1h2v8h-2z',
+  /** A round dot. */
+  record: 'M4 1h3v1h-3zM3 2h5v1h-5zM2 3h7v3h-7zM3 6h5v1h-5zM4 7h3v1h-3z',
   stop: 'M2 1h7v8h-7z',
   star: 'M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM0 3h5v1h-5zM6 3h5v1h-5zM1 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM4 7h3v1h-3zM8 7h1v1h-1zM2 8h2v1h-2zM7 8h2v1h-2z',
   starred:

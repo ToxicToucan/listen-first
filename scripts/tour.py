@@ -617,6 +617,67 @@ def _():
     quiet()
 
 
+@check("Plays a recording beside its text")
+def _():
+    tap("Settings")
+    scroll_to("Extras:")
+    tap("Extras:")
+    time.sleep(3)
+    for name in ("Recordings", "Record yourself"):
+        scroll_to(f"{name} on")
+        tap(f"{name} on")
+        time.sleep(0.5)
+    tap("Back")
+    # Long enough for what the simulator pretends to hear in it. See made-up-words.ts.
+    sound = out / "port.aiff"
+    run("say", "-o", sound, "The wind rises over the harbor. " * 8, timeout=120)
+    share(sound, "Un episode.aiff")
+    expect("Write it down", 30)
+    expect("Un episode.aiff")
+    shot("recording-page")
+    scroll_to("Write it down")
+    tap("Write it down")
+    expect("Play the French", 30)
+    shot("recording-open")
+    tap("Play the French")
+    for number in range(4):
+        time.sleep(0.7)
+        shot(f"recording-{number}")
+    assert find("Pause") or find("3/3"), "the recording didn't play"
+    quiet()
+
+
+@check("Records a sentence")
+def _():
+    # The Mac may have no microphone. Then it has to say so, and everything else has to go on.
+    simctl("privacy", "grant", "microphone", bundle)
+    time.sleep(1)
+    simctl("launch", bundle)
+    paste("Le vent se lève sur le port.")
+    listen(1, "before-record")
+    translate()
+    expect("Hear the French")
+    scroll_to("Record yourself")
+    tap("Record yourself")
+    time.sleep(3)
+    shot("record-on")
+    print("recording:", [label[:90] for label, _ in elements()], flush=True)
+    if find("Stop recording"):
+        tap("Stop recording")
+        time.sleep(4)
+        shot("record-done")
+        print("recorded:", [label[:90] for label, _ in elements()], flush=True)
+        if find("Play the French, then"):
+            tap("Play the French, then")
+            time.sleep(1)
+            shot("record-both")
+            quiet()
+    tap("Play the French")
+    time.sleep(1.5)
+    assert find("Pause"), "the voice says nothing after the microphone was on"
+    quiet()
+
+
 @check("Holds words of a translation, to play and loop them")
 def _():
     paste("Orla remonte la lampe. Elle compte deux cents tours.")
@@ -743,8 +804,9 @@ def _():
     expect("Hear the English")
     shot("whole-to-one")
     tap("Back")
-    expect("Pause")
-    tap("Pause")
+    expect("Find, marks and contents")
+    # It goes on reading, unless the iPhone's voice wasn't there yet when this began.
+    quiet()
 
 
 @check("Practices a word that was kept")

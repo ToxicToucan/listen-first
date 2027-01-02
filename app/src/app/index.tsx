@@ -117,12 +117,21 @@ export default function Home() {
   );
 }
 
-/** Only there while the French extra is on. */
+/** Only there while these extras are on. */
 function French() {
-  const { french } = useExtras();
+  const { french, recordings } = useExtras();
   // On iPhone Duo these are in the strip with the clock.
   const hasTabs = useStrip() !== null;
-  if (!french || hasTabs) return null;
+  const recording = recordings && (
+    <Key
+      label="Recording"
+      icon="speaker"
+      says="Add a recording with its text"
+      onPress={() => router.push('/recording')}
+      style={styles.way}
+    />
+  );
+  if (!french || hasTabs) return recording && <View style={styles.keys}>{recording}</View>;
   return (
     <>
       <View style={styles.keys}>
@@ -132,6 +141,7 @@ function French() {
       {/* Three don't fit beside each other on a narrow phone. */}
       <View style={styles.keys}>
         <Key label="Lessons" icon="list" onPress={() => router.push('/course')} style={styles.way} />
+        {recording}
       </View>
     </>
   );
@@ -191,7 +201,7 @@ function RecentRow({ doc, isNext }: { doc: Doc; isNext: boolean | null }) {
           <Key icon="bin" says={`Delete ${doc.title}`} onPress={() => void removeDoc(doc)} />
         </View>
       }>
-      <Icon name={doc.kind === 'pages' ? 'file' : 'pad'} color={theme.muted} />
+      <Icon name={doc.kind === 'pages' ? 'file' : doc.source ? 'speaker' : 'pad'} color={theme.muted} />
       <View style={styles.grow}>
         <Words numberOfLines={2}>{doc.title}</Words>
         <Words kind="small" color={doc.done >= 1 ? theme.done : theme.muted}>

@@ -2,10 +2,12 @@
 
 import { useSyncExternalStore } from 'react';
 
+import { adding } from '@/state/adding';
 import { extras } from '@/state/extras';
 import type { Store } from '@/state/store';
 import { marks } from '@/state/marks';
 import { browsing } from '@/state/browsing';
+import { myVoice } from '@/state/my-voice';
 import { decks } from '@/state/deck';
 import { progress } from '@/state/course';
 import { sayFirst } from '@/state/say-first';
@@ -24,6 +26,8 @@ export const useTranslation = (text: string, language: Language) => {
   const get = () => translationIn(translating.get(), text, language);
   return useSyncExternalStore(translating.subscribe, get, get);
 };
+export const useMyVoice = () => useStore(myVoice);
+export const useAdding = () => useStore(adding);
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useProgress = () => useStore(progress);

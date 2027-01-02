@@ -1,5 +1,6 @@
 /** Turns pasted text into paragraphs and lines, and works out how each word is said. */
 
+import type { Heard } from './heard';
 import { sayFrench } from './spoken-french';
 import { languageOf, sideOf, type Language } from './language';
 import { sayWords } from './spoken';
@@ -20,6 +21,8 @@ export type Line = {
   isNote?: boolean;
   /** It is never read, and dimmed. */
   isSkipped?: boolean;
+  /** Where it is said in a recording. Then that is played, and no voice reads it. */
+  heard?: Heard;
 };
 export type Paragraph = { text: string; isHead: boolean };
 

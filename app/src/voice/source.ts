@@ -3,13 +3,19 @@
  * to give the sound and the time of each word, in pieces, as they are made.
  */
 
+import type { Line } from '@/domain/text';
+
 /** Start and end of a word in the text, and its seconds in the sound. */
 export type WordTime = [start: number, end: number, from: number, to: number];
-export type Piece = { sound: Uint8Array } | { words: WordTime[] };
+export type Piece =
+  | { sound: Uint8Array }
+  | { words: WordTime[] }
+  /** The numbers of the words in the line, with their seconds. */
+  | { starts: { word: number; from: number }[] };
 
 export type VoiceSource = {
-  /** Says a line. It throws when the voice can't be reached. */
-  say(text: string, voice: string, signal: AbortSignal): AsyncIterable<Piece>;
+  /** Says a line. It throws when the voice can't be reached. Most need only the text of it. */
+  say(text: string, voice: string, signal: AbortSignal, line?: Line): AsyncIterable<Piece>;
   /** Gets a voice ready before it is needed. */
   prepare(voice: string): Promise<void>;
 };

@@ -44,6 +44,7 @@ export function Dock({ insets }: { insets: Edges }) {
   const { status, isWaiting, isStandIn, isSilent, speed } = useNarration();
   const { lines } = desk;
   const { length } = lines;
+  const isRecorded = useNarrationPart(({ line }) => !!lines[line]?.heard);
   const isFrench = useNarrationPart(({ line }) => lines[line]?.language === 'fr');
   const [isOpen, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
@@ -63,7 +64,7 @@ export function Dock({ insets }: { insets: Edges }) {
         : status === 'finished'
           ? 'That was all of it'
           : length > 0
-            ? `${share}% · ${left} · ${isFrench ? frenchName(desk) : voiceName(desk)}`
+            ? `${share}% · ${left} · ${isRecorded ? 'Recording' : isFrench ? frenchName(desk) : voiceName(desk)}`
             : 'Nothing to read yet';
   const isWide = width >= widthForIcon;
   return (

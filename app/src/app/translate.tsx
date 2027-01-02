@@ -37,6 +37,7 @@ import {
 } from '@/state/whole';
 import { BothBar, HeldBar } from '@/ui/both-bar';
 import { Field } from '@/ui/field';
+import { MyVoice } from '@/ui/my-voice';
 import { Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
@@ -47,7 +48,7 @@ import { Track } from '@/ui/track';
 import { TranslationView, wideEnough, type BoxName, type Held } from '@/ui/translation-view';
 import { WholeView } from '@/ui/whole-view';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
-import { useTranslating } from '@/ui/use-store';
+import { useExtras, useTranslating } from '@/ui/use-store';
 
 /** A word of the dictionary. It has a name of its own, so nothing of the sentence is lit. */
 const hearWord = (text: string, language: Language = 'fr') =>
@@ -74,6 +75,7 @@ export default function Translate() {
   const text = isReading ? lines[line].text : given.trim();
   // What is read keeps the language it was read in, and a hold or a typed sentence is looked at.
   const language = isReading ? lines[line].language : typedLanguage(text);
+  const { myVoice } = useExtras();
   const known = useTranslating();
   const { state } = known;
   const found = translationIn(known, text, language);
@@ -482,6 +484,7 @@ export default function Translate() {
           </Box>
         )
       )}
+      {myVoice && found && <MyVoice key={`me ${text}`} french={found.french} />}
       <SendKeys text={text} language={language} />
     </Page>
   );

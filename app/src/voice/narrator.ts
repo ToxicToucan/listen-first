@@ -10,6 +10,7 @@ import { partOf, speechOf, type Line } from '@/domain/text';
 import { lockScreen } from './lock-screen';
 import { hushPhone, sayOnPhone } from './phone';
 import { player } from './player';
+import { recorded } from './recorded';
 import { CantSay, nobody, type VoiceSource } from './source';
 import { betweenTimes, gapFor, noPractice, Take, type Practice } from './take';
 
@@ -177,8 +178,10 @@ export class Narrator {
     this.state = { ...this.state, ...change };
     this.listeners.forEach((tell) => tell());
   }
+  /** A recording needs no voice, so it also plays where there is only the iPhone's. */
   private get isOnPhone() {
-    return !this.choice.voices[this.level];
+    const isRecorded = !!this.lines[this.state.line]?.heard && !this.isOneLine;
+    return !this.choice.voices[this.level] && !isRecorded;
   }
 
   /** Opens something else to read. It is quiet until `play`. */
@@ -685,15 +688,17 @@ export class Narrator {
     }
   }
 
-  /** The voice for the language of a line. */
-  private voiceFor({ language }: Line, usual?: Voice): Voice | undefined {
+  /** The voice for the language of a line, or the recording of it. */
+  private voiceFor({ language, heard }: Line, usual?: Voice): Voice | undefined {
+    if (heard) return { source: recorded, voice: '' };
     if (language !== 'fr') return usual;
     return this.choice.french ?? (usual && { source: nobody, voice: '' });
   }
 
   private take(line: number): Take | null {
-    const usual = this.choice.voices[this.level];
-    if (!usual || !this.lines[line]) return null;
+    if (!this.lines[line] || this.isOnPhone) return null;
+    // Beside a recording, a line that isn't in it waits for the iPhone's voice.
+    const usual = this.choice.voices[this.level] ?? { source: nobody, voice: '' };
     const using = this.voiceFor(this.lines[line], usual)!;
     const old = this.takes.get(line);
     if (old) return old;
@@ -790,7 +795,8 @@ export class Narrator {
     this.quiet();
     this.dropTakes();
     // When the French voice fails, the other one is still there for the next line in its own language.
-    this.isOneLine = take?.problem instanceof CantSay || this.lines[broken].language === 'fr';
+    this.isOneLine =
+      take?.problem instanceof CantSay || this.lines[broken].language === 'fr' || !!this.lines[broken].heard;
     if (this.isOneLine) this.levelAfter = this.level;
     this.level = this.isOneLine ? this.choice.voices.length : this.level + 1;
     this.retry = { at: Date.now() + firstRetry, wait: firstRetry };
@@ -902,7 +908,7 @@ export class Narrator {
         if (mine !== this.run) return;
         this.tryAgain();
         if (this.comeBack(line + 1)) return this.begin();
-        if (!this.isOneLine) return this.sayLine();
+        if (!this.isOneLine) return this.isOnPhone ? this.sayLine() : this.begin();
         this.isOneLine = false;
         this.level = this.levelAfter;
         this.set({ isWaiting: true });

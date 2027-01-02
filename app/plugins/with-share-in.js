@@ -10,6 +10,8 @@ const kinds = [
   'com.adobe.pdf',
   'org.openxmlformats.wordprocessingml.document',
   'org.idpf.epub-container',
+  'public.audio',
+  'public.movie',
 ];
 const rule = `SUBQUERY(extensionItems, $item,
   $item.attachments.@count <= 10 AND

@@ -1,5 +1,6 @@
 /** A whole text in both languages: each line of it on both sides, and what is lit there. */
 
+import { partHeard } from './heard';
 import type { Language } from './language';
 import { wordsOf, type Line } from './text';
 import { matchOf } from './taps';
@@ -17,6 +18,8 @@ export function lineOn(side: Language, line: Line, found: Translation | null | u
   if (known) return known;
   const text = side === 'fr' ? found.french : found.english;
   const other: Line = { ...line, id: `${line.id} ${side}`, text, language: side, words: wordsOf(text, side) };
+  // The recording is only of the text itself.
+  delete other.heard;
   others.set(found, other);
   return other;
 }
@@ -28,16 +31,23 @@ export const wordAt = ({ words }: Line, letter: number): number =>
     words.findIndex(({ to }) => to > letter),
   );
 /** The same line, with nothing said before the word at this letter. */
-export function startingAt(line: Line, letter: number): Line {
-  const first = wordAt(line, letter);
-  return { ...line, words: line.words.map((word, at) => (at < first ? { ...word, say: '' } : word)) };
+export const startingAt = (line: Line, letter: number): Line => only(line, wordAt(line, letter), Infinity);
+/** In a recording, only the sound of these words is played. */
+function only(line: Line, first: number, last: number): Line {
+  const words = line.words.map((word, at) => (at < first || at > last ? { ...word, say: '' } : word));
+  const end = Math.min(last, words.length - 1);
+  const isPart = first > 0 || end < words.length - 1;
+  return { ...line, words, heard: line.heard && isPart ? partHeard(line.heard, first, end) : line.heard };
 }
 
 /** The same line, with only the words said that touch this part of it. */
-export const within = (line: Line, from: number, to: number): Line => ({
-  ...line,
-  words: line.words.map((word) => (word.to > from && word.from < to ? word : { ...word, say: '' })),
-});
+export function within(line: Line, from: number, to: number): Line {
+  const first = line.words.findIndex((word) => word.to > from);
+  const last = line.words.findLastIndex((word) => word.from < to);
+  return first < 0 || last < first
+    ? { ...line, words: line.words.map((word) => ({ ...word, say: '' })) }
+    : only(line, first, last);
+}
 
 /** Where each line starts in a whole text, in letters, and last where it ends. */
 export function lettersOf(lines: Line[]): number[] {

@@ -38,7 +38,9 @@
               "public.plain-text",
               "net.daringfireball.markdown",
               "public.html",
-              "public.image"
+              "public.image",
+              "public.audio",
+              "public.movie"
             ]
           }
         ]
@@ -63,7 +65,7 @@
         {
           "photosPermission": "Reads the words on a photo that you pick.",
           "cameraPermission": "Takes a photo of a page, to read its words aloud.",
-          "microphonePermission": false
+          "microphonePermission": "Records a sentence you say, so you can hear it next to the French voice. Only while you tap Record, and it stays on this iPhone."
         }
       ],
       [

@@ -78,6 +78,7 @@ import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
 import { takeDeck } from './deck';
+import { adding, isSound } from './adding';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
 /** Some words that were held. `text` is what stands there. */
@@ -176,7 +177,7 @@ function set(change: Partial<Desk>) {
 }
 
 /** Which page of the app should show. The layout goes there, as soon as it can. */
-type Wanted = '/read' | '/voices' | { pathname: '/web'; params: { address: string } };
+type Wanted = '/read' | '/recording' | '/voices' | { pathname: '/web'; params: { address: string } };
 let wanted: Wanted | null = null;
 const openers = new Listeners();
 export const onWanted = openers.add;
@@ -836,6 +837,39 @@ async function takeParagraphs(
   await refresh();
 }
 
+/** A recording beside its text. Like a text on Translate, it is quiet until Play. */
+export async function openRecording(id: string, section: Section): Promise<void> {
+  await start();
+  turn += 1;
+  const { file, seconds } = section.recording!;
+  const doc: Doc = {
+    id,
+    kind: 'text',
+    title: section.title,
+    at: Date.now(),
+    place: null,
+    done: 0,
+    minutes: Math.max(1, Math.round(seconds / 60)),
+    total: 0,
+    source: file.split('/').at(-1)!,
+  };
+  await library.addDoc(doc);
+  await library.addSection(id, section);
+  const sections = [section];
+  const lines = asSaid(sectionLines(section), id);
+  set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
+  narrator.open(
+    lines,
+    doc.title,
+    Math.max(
+      0,
+      lines.findIndex(({ isSkipped }) => !isSkipped),
+    ),
+  );
+  setWhole(true);
+  await refresh();
+}
+
 const newId = () => randomUUID().slice(0, 8);
 
 async function addTo(target: Doc, added: Section[]): Promise<boolean> {
@@ -957,6 +991,7 @@ export async function takeFile(file: string, name: string, type = '', how: How =
           : `${title} now fills in what your first deck doesn’t have.`,
     );
   }
+  if (isSound(name, type)) return takeSounds([{ file, name, type }]);
   const mine = ++turn;
   set({ busy: 'Opening it…' });
   try {
@@ -1193,6 +1228,23 @@ function pictureReading(page: Page, comic: Comic | undefined, kind?: PictureKind
   return readingOf(page, comic ?? (kind === 'comic' || looksLikeComic(page) ? 'left' : undefined));
 }
 
+/** Recordings have a page of their own, where their text comes in too. */
+function takeSounds(files: { file: string; name: string; type?: string }[]) {
+  const go = () => {
+    adding.set({ waiting: files });
+    show('/recording');
+  };
+  if (extras.get().recordings) return go();
+  tell(
+    'Recordings are an extra that is off.',
+    () => {
+      changeExtras({ recordings: true });
+      go();
+    },
+    'Switch it on',
+  );
+}
+
 /** Files that came together. Pictures become one document. */
 export async function takeFiles(
   files: { file: string; name: string; type?: string }[],
@@ -1213,6 +1265,8 @@ export async function takeFiles(
       set({ busy: null });
     }
   }
+  // A recording can come with its text.
+  if (files.some(({ name, type }) => isSound(name, type))) return takeSounds(files);
   for (const { file, name, type } of files) await takeFile(file, name, type, how);
 }
 
