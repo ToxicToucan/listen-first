@@ -6,6 +6,7 @@ import { extras } from '@/state/extras';
 import type { Store } from '@/state/store';
 import { marks } from '@/state/marks';
 import { browsing } from '@/state/browsing';
+import { backups } from '@/state/backup';
 import { decks } from '@/state/deck';
 import { progress } from '@/state/course';
 import { sayFirst } from '@/state/say-first';
@@ -26,6 +27,7 @@ export const useTranslation = (text: string, language: Language) => {
 };
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
+export const useBackups = () => useStore(backups);
 export const useProgress = () => useStore(progress);
 export const useStudy = () => useStore(study);
 export const useSayFirst = () => useStore(sayFirst);
