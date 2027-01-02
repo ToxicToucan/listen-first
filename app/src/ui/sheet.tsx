@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { Listeners } from '@/domain/listeners';
+import { buzz, isStill } from '@/state/buzz';
 
 import { gap, useTheme } from './theme';
 
@@ -25,8 +26,10 @@ export function useSwipeDown(onAway: () => void, start = 0) {
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx) * 1.5,
       onPanResponderMove: (_, { dy }) => y.setValue(Math.max(0, dy)),
       onPanResponderRelease: (_, { dy, vy }) => {
-        if (dy > farEnough || vy > fastEnough) away.tell();
-        else goBack();
+        if (dy > farEnough || vy > fastEnough) {
+          buzz('tap');
+          away.tell();
+        } else goBack();
       },
       onPanResponderTerminate: goBack,
     });
@@ -55,7 +58,7 @@ export function Sheet({
   useEffect(() => {
     const move = Animated.timing(y, {
       toValue: isOpen ? 0 : outOfSight,
-      duration: isOpen ? 180 : 160,
+      duration: isStill() ? 0 : isOpen ? 180 : 160,
       useNativeDriver: true,
     });
     move.start(({ finished }) => finished && !isOpen && setThere(false));

@@ -7,6 +7,7 @@ import type { Section } from '@/domain/doc';
 import type { Line } from '@/domain/text';
 import { jumpTo, removeSection, reselect, select, setNever, tell, textSizes, unselect } from '@/state/desk';
 import { placed } from '@/state/marks';
+import { buzz } from '@/state/buzz';
 
 import { BackKeys } from './back-keys';
 import { useListPart } from './list-part';
@@ -274,15 +275,17 @@ const hold = (line: Line, number: number, word: number) => {
   // Without the signs around it.
   const [, before = '', bare = ''] =
     /^([^\p{L}\p{N}]*)(.*?)[^\p{L}\p{N}]*$/u.exec(line.text.slice(from, to)) ?? [];
-  if (bare)
-    select({ line: number, from: from + before.length, to: from + before.length + bare.length, text: bare });
+  if (!bare) return;
+  buzz('hold');
+  select({ line: number, from: from + before.length, to: from + before.length + bare.length, text: bare });
 };
 
 /** What is never read can be brought back with a tap, and doesn't move the voice. */
-const touch = (line: Line, number: number, word: number) =>
-  line.isSkipped
-    ? tell('This is never read.', () => setNever(line.text, false), 'Read it')
-    : jumpTo(number, word);
+const touch = (line: Line, number: number, word: number) => {
+  buzz('tap');
+  if (line.isSkipped) tell('This is never read.', () => setNever(line.text, false), 'Read it');
+  else jumpTo(number, word);
+};
 
 /** Every word can be tapped, to go there, and held, to select it. The space before a word belongs to it. */
 const wordTexts = (line: Line, number: number, from: number, to: number) =>

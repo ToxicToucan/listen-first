@@ -131,9 +131,9 @@ def write(text, isGoing=False):
     time.sleep(1)
 
 
-def scroll_to(label):
+def scroll_to(label, times=8):
     """Brings a row of a long page into view."""
-    for _ in range(8):
+    for _ in range(times):
         height = max((f["height"] for _, f in elements()), default=800)
         frame = find(label)
         if frame and frame["y"] + frame["height"] < height - 20:
@@ -906,6 +906,23 @@ def _():
     simctl("launch", bundle)
     expect("Lesson ")
     shot("lesson-back")
+    quiet()
+    tap("Back")
+    tap("Back")
+
+
+@check("Plays the first story of the course")
+def _():
+    tap("Lessons")
+    scroll_to("Lesson 46,", times=60)
+    shot("story-in-list")
+    tap("Lesson 46,")
+    shot("story")
+    tap("Hear the lesson")
+    for number in range(5):
+        time.sleep(8)
+        shot(f"story-{number}")
+    expect("Pause")
     quiet()
     tap("Back")
     tap("Back")

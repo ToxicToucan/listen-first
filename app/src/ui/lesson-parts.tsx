@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { joined, type Part, type Said } from '@/domain/course/build';
 import { plainSpelling } from '@/domain/sound';
 import { noteNames, segmentsOf, spokenAt, type Side, type Spoken } from '@/domain/course/spoken';
+import { buzz } from '@/state/buzz';
 
 import { Bar, barKeys } from './dock';
 import { SpeedChoice } from './listening';
@@ -75,7 +76,10 @@ export function LessonPart({ part, index, spoken, onSay, onMove }: PartProps) {
                 style={styles.storyText}
                 accessibilityRole="button"
                 suppressHighlighting
-                onPress={() => say('french', row)}>
+                onPress={() => {
+                  buzz('tap');
+                  say('french', row);
+                }}>
                 {lit ? french.slice(0, lit.from) : french}
                 {lit && (
                   <Words color={theme.onWord} style={[styles.storyText, { backgroundColor: theme.word }]}>
@@ -140,7 +144,14 @@ function Mixed({
             style={isFrench && [styles.french, { textDecorationColor: theme.muted }]}
             accessibilityRole={isFrench ? 'button' : undefined}
             suppressHighlighting
-            onPress={isFrench ? () => onSay(lineHere()) : onMove && (() => onMove(Math.max(0, lineHere())))}>
+            onPress={
+              (isFrench || onMove) &&
+              (() => {
+                buzz('tap');
+                if (isFrench) onSay(lineHere());
+                else onMove?.(Math.max(0, lineHere()));
+              })
+            }>
             {edges.slice(0, -1).map((from, at) => {
               const isLit = !!light && from >= light.from && from < light.to;
               return (
@@ -212,7 +223,10 @@ function WordLine({ french, english, note, signs, lit, onPress }: WordLineProps)
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Hear ${french}, ${english}`}
-      onPress={onPress}
+      onPress={() => {
+        buzz('tap');
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.word,
         { borderColor: theme.line },

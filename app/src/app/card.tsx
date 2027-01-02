@@ -8,6 +8,7 @@ import type { Lesson } from '@/domain/lessons';
 import { linesIn } from '@/domain/text';
 import { wordAlone, type Translation } from '@/domain/translation';
 import { Listeners } from '@/domain/listeners';
+import { buzz } from '@/state/buzz';
 import { lessonFor, openBooks } from '@/state/browsing';
 import { narrator } from '@/state/desk';
 import { readStudy } from '@/state/study';
@@ -37,6 +38,7 @@ export default function CardPage() {
   }, []);
   const go = (to: number) => {
     if (!shown[to] || to === at) return;
+    buzz('pick');
     narrator.hush();
     router.setParams({ at: String(to) });
     page.current?.scrollTo({ y: 0, animated: false });

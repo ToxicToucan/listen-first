@@ -14,7 +14,8 @@ import { plainSpelling } from '@/domain/sound';
 import { soundOfWord } from '@/domain/word-sounds';
 import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
 import { browsing, lessonFor, pageFor } from '@/state/browsing';
-import { mediaOf, playCard, stopCard } from '@/state/deck';
+import { mediaOf, playCard, stopCard, useRecorded } from '@/state/deck';
+import { buzz } from '@/state/buzz';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
@@ -24,6 +25,7 @@ import { Signs } from './signs';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
 import { useBrowsing, useDeck, useExtras, useStudy } from './use-store';
+import { useNarrationPart } from './use-desk';
 
 type WordSheetProps = {
   found: Translation;
@@ -102,7 +104,10 @@ export function WordCard({ found, word, inside, onHear, onRead, side, part }: Wo
                 accessibilityLabel={`${each.word}, ${text}`}
                 accessibilityHint="Opens all its meanings"
                 accessibilityState={{ selected: isTapped }}
-                onPress={() => setOne(each)}
+                onPress={() => {
+                  buzz('tap');
+                  setOne(each);
+                }}
                 style={[
                   styles.one,
                   { borderColor: theme.onBarMuted },
@@ -158,14 +163,21 @@ function Entries({
       stopCard();
     };
   }, [card]);
+  // The speaker that talks is lit. Only a second tap talks by itself while this opens, and that says the word.
+  const [heard, setHeard] = useState<'word' | 'sound' | 'lineSound'>('word');
+  const isVoice = useNarrationPart(({ sample }) => sample === 'word.0');
+  const isRecorded = useRecorded();
+  const talks = isVoice || isRecorded ? heard : null;
   /** What the deck has recorded comes before a voice. */
   const hearCard = async (text: string, what: 'sound' | 'lineSound') => {
+    setHeard(what);
     narrator.hush();
     if (!card || !(await playCard(card, what))) onHear(text);
   };
   /** The word as it is in the sentence, always by the voice. On its own page a card is all there is. */
   const hearWord = () => {
     if (part === 'card' && card && isOnCard(card, word.word)) return void hearCard(word.word, 'sound');
+    setHeard('word');
     stopCard();
     onHear(word.word);
   };
@@ -201,13 +213,22 @@ function Entries({
           <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
             {word.word}
           </Words>
-          <Key icon="speaker" says={`Hear ${word.word}`} onPress={hearWord} />
+          <Key
+            icon="speaker"
+            says={`Hear ${word.word}`}
+            isOn={part === 'card' && talks === 'sound' ? true : talks === 'word'}
+            onPress={hearWord}
+          />
           {!hasMarks && (
             <Key
               label={isThere ? 'Kept' : 'Keep'}
               says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
               isDisabled={isThere}
-              isMain
+              // It stays as clear as it was, so it is seen at a glance.
+              isMain={!isThere}
+              isOn={isThere}
+              style={isThere && styles.kept}
+              feel="done"
               onPress={() => void keepWord(toKeep)}
             />
           )}
@@ -245,6 +266,7 @@ function Entries({
                 <Key
                   icon="speaker"
                   says={`Hear ${cardWord} from ${deck?.file.name ?? 'your deck'}`}
+                  isOn={talks === 'sound'}
                   onPress={() => void hearCard(cardWord, 'sound')}
                 />
               )}
@@ -281,6 +303,7 @@ function Entries({
                 <Key
                   icon="speaker"
                   says="Hear the example"
+                  isOn={talks === 'lineSound'}
                   onPress={() => void hearCard(card.line, 'lineSound')}
                 />
               </View>
@@ -344,6 +367,7 @@ function Sounds({ signs }: { signs: string | null }) {
 
 const styles = StyleSheet.create({
   all: { gap: gap.sm },
+  kept: { opacity: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   grow: { flex: 1 },
   example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },

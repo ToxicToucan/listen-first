@@ -23,6 +23,7 @@ import { smallOf } from '@/domain/under';
 
 import { textSizes, turnUnder } from '@/state/desk';
 import { linesOfOne, placeIn, stopOne } from '@/state/one';
+import { buzz } from '@/state/buzz';
 
 import { Box, Key, Words } from './parts';
 import { rowsOf, useRows, type Rows } from './rows';
@@ -205,7 +206,13 @@ export function UsedBox({
 }: ComponentProps<typeof Box> & Using & { name: BoxName; style?: StyleProp<ViewStyle> }) {
   const isUsed = used === name;
   return (
-    <Pressable accessible={false} onPress={() => onUse(isUsed ? null : name)} style={style}>
+    <Pressable
+      accessible={false}
+      onPress={() => {
+        buzz('pick');
+        onUse(isUsed ? null : name);
+      }}
+      style={style}>
       <Box {...rest} isPicked={isUsed} />
     </Pressable>
   );
@@ -373,7 +380,11 @@ export function LiteralWords({
           accessibilityHint="Says it and lights it in both languages. Again opens its meanings"
           onPress={() => onTap({ from: word.from, to: word.to, side: 'fr', word })}
           onLongPress={() => onHold({ from: word.from, to: word.to, side: 'fr', word })}
-          style={[styles.word, { borderColor: word === tapped?.tap.word ? theme.mainLine : 'transparent' }]}>
+          style={({ pressed }) => [
+            styles.word,
+            { borderColor: word === tapped?.tap.word ? theme.mainLine : 'transparent' },
+            pressed && { backgroundColor: theme.header },
+          ]}>
           <Words
             color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
             style={word.card && styles.lined}>

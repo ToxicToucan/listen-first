@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { buzz } from '@/state/buzz';
+
 import { Words } from './parts';
 import { gap, keyLook, useTheme } from './theme';
 
@@ -45,11 +47,13 @@ export function Track({ at, says, textAt, onDrop }: TrackProps) {
       onResponderGrant={({ nativeEvent: { locationX, pageX } }) => {
         from.current = { x: locationX, page: pageX };
         setHeld(shareAt(pageX));
+        buzz('tap');
       }}
       onResponderMove={({ nativeEvent }) => setHeld(shareAt(nativeEvent.pageX))}
       onResponderTerminate={() => setHeld(null)}
       onResponderRelease={({ nativeEvent }) => {
         setHeld(null);
+        buzz('pick');
         onDrop(shareAt(nativeEvent.pageX));
       }}
       style={styles.track}>

@@ -4,7 +4,8 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { setPasteMode, setTextSize, textSizes, type Desk } from '@/state/desk';
+import { buzz } from '@/state/buzz';
+import { setBuzz, setPasteMode, setTextSize, textSizes, type Desk } from '@/state/desk';
 import { voiceName } from '@/ui/dock';
 import { Choices, ScreenChoice, SkipChoice, SpeedChoice } from '@/ui/listening';
 import { Page } from '@/ui/page';
@@ -38,6 +39,25 @@ export default function Settings() {
           <SpeedChoice color={theme.muted} />
           <SkipChoice color={theme.muted} />
           <ScreenChoice color={theme.muted} />
+          <Choices color={theme.muted} name="Buzz when you tap">
+            <Key
+              label="Off"
+              says="Buzz off"
+              isOn={!desk.hasBuzz}
+              onPress={() => setBuzz(false)}
+              style={styles.key}
+            />
+            <Key
+              label="On"
+              says="Buzz on"
+              isOn={desk.hasBuzz}
+              onPress={() => {
+                setBuzz(true);
+                buzz('tap');
+              }}
+              style={styles.key}
+            />
+          </Choices>
           <Choices color={theme.muted} name="Something new while it reads">
             <Key
               label="Starts now"

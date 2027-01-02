@@ -18,6 +18,7 @@ import {
   translateShows,
 } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
+import { buzz } from '@/state/buzz';
 import { openBooks } from '@/state/browsing';
 import { readStudy } from '@/state/study';
 import { forgetRest, linesOfOne, placeIn, restOf, sayOne, stopOne } from '@/state/one';
@@ -90,6 +91,7 @@ export default function Translate() {
    * only once. What is being read isn't cut off for it.
    */
   const tap = (one: Tapped, box: BoxName = one.tap.side) => {
+    buzz('tap');
     setUsed(box);
     setHeld(null);
     const opens = isLit(tapped, one) && one.tap.word !== null;
@@ -105,6 +107,7 @@ export default function Translate() {
   const [loops, setLoops] = useState(false);
   const stop = isWhole ? stopSaying : stopOne;
   const hold = ({ found, tap, line }: Tapped) => {
+    buzz('hold');
     stop();
     setTapped(null);
     setUsed(tap.side);

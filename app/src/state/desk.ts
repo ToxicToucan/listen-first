@@ -124,6 +124,8 @@ export type Desk = {
   skip: number;
   /** The screen stays on while something is read. */
   isAwake: boolean;
+  /** The small buzzes under the finger. */
+  hasBuzz: boolean;
   /** Where it was before a tap on another word, for a while. */
   before: { line: number; word: number } | null;
   /** The name of a theme, or `auto` to follow the iPhone. */
@@ -160,6 +162,7 @@ let desk: Desk = {
   isLiteralOpen: true,
   skip: skipLengths[0],
   isAwake: false,
+  hasBuzz: true,
   before: null,
   theme: 'auto',
   pc: null,
@@ -237,6 +240,7 @@ async function begin() {
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
+    hasBuzz: saved.buzz !== 'off',
     theme: saved.theme ?? 'auto',
     pc: link && { link, answer: null, state: 'looking' },
   });
@@ -517,6 +521,10 @@ export function setSkip(skip: number) {
   set({ skip });
   narrator.setSkip(skip);
   void library.setSetting('skip', String(skip));
+}
+export function setBuzz(hasBuzz: boolean) {
+  set({ hasBuzz });
+  void library.setSetting('buzz', hasBuzz ? 'on' : 'off');
 }
 export function setAwake(isAwake: boolean) {
   set({ isAwake });

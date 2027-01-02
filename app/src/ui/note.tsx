@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 
+import { isStill } from '@/state/buzz';
 import { tell } from '@/state/desk';
 
 import { Key, Words } from './parts';
@@ -10,13 +11,22 @@ import { useSwipeDown } from './sheet';
 import { useTheme } from './theme';
 import { useDesk } from './use-desk';
 
+/** A new one moves up a little, so it is noticed. */
+const comesFrom = 24;
+
 export function Note({ bottom }: { bottom: number }) {
   const theme = useTheme();
   const { note, busy } = useDesk();
   const text = busy ?? note?.text;
   // What is still being done stays until it is.
   const { y, handlers } = useSwipeDown(() => !busy && tell(null));
-  useEffect(() => y.setValue(0), [text, y]);
+  useEffect(() => {
+    if (isStill()) return y.setValue(0);
+    y.setValue(comesFrom);
+    const move = Animated.spring(y, { toValue: 0, bounciness: 6, useNativeDriver: true });
+    move.start();
+    return () => move.stop();
+  }, [text, y]);
   if (!text) return null;
   return (
     <Animated.View

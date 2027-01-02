@@ -2,7 +2,7 @@
 
 import { Deck, type DeckFile, type DeckWord } from '@/domain/deck';
 import { deckMedia, keepDeck, keptDeck, readDeck } from '@/storage/deck-file';
-import { stopSample, turnSample } from '@/voice/sample';
+import { stopSample, turnSample, useSample } from '@/voice/sample';
 
 import { store } from './store';
 
@@ -45,3 +45,5 @@ export async function playCard(card: DeckWord, what: 'sound' | 'lineSound'): Pro
   return !!file;
 }
 export const stopCard = stopSample;
+/** If something recorded is heard now. */
+export const useRecorded = () => typeof useSample() === 'string';

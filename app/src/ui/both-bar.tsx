@@ -118,7 +118,7 @@ export function HeldBar({
   return (
     <Bar
       insets={insets}
-      said={`“${text}”`}
+      said={`${isLooping ? 'Again and again: ' : ''}“${text}”`}
       sheet={<SpeedChoice />}
       isOpen={isOpen}
       onClose={() => setOpen(false)}>
@@ -133,6 +133,7 @@ export function HeldBar({
         icon="loop"
         says={isLooping ? 'Stop the loop' : 'Loop what is held'}
         isOn={isLooping}
+        feel="hold"
         onPress={isLooping ? onStop : onLoop}
         style={barKeys.key}
       />

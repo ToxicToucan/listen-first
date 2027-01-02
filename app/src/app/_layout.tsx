@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { narrator, lookForPc, lookForShared, lookForWanted, onWanted, start, takeWanted } from '@/state/desk';
+import { watchMotion } from '@/state/buzz';
 import { useDesk } from '@/ui/use-desk';
 import { StripTabs } from '@/ui/strip';
 import { useTheme } from '@/ui/theme';
@@ -24,6 +25,7 @@ export default function Layout() {
   });
   const isShown = isReady && (hasFonts || !!fontError);
 
+  useEffect(watchMotion, []);
   useEffect(() => {
     void start().then(lookForShared).then(lookForWanted);
     const listener = AppState.addEventListener('change', (state) => {

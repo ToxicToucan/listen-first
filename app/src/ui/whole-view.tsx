@@ -107,6 +107,7 @@ function Literal({
           <Key
             icon={isLiteralOpen ? 'less' : 'more'}
             says={isLiteralOpen ? 'Close this box' : 'Open this box'}
+            feel="pick"
             onPress={() => openLiteral(!isLiteralOpen)}
           />
         </>

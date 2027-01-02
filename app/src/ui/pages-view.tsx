@@ -19,6 +19,7 @@ import {
   tell,
 } from '@/state/desk';
 import { placed } from '@/state/marks';
+import { buzz } from '@/state/buzz';
 
 import { BackKeys } from './back-keys';
 import { Bubbles } from './bubbles';
@@ -161,6 +162,7 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
                     if (!found) return;
                     // On a picture of a page the whole sentence is taken.
                     const { text } = lines[found.line];
+                    buzz('hold');
                     narrator.seek(found.line);
                     select({ line: found.line, from: 0, to: text.length, text });
                   }}
@@ -170,6 +172,7 @@ export function PagesView({ zoom, onZoom, isTurned }: PagesProps) {
                   onTouch={(x, y) => {
                     const found = touched(lines as PageLine[], index, x, y);
                     if (!found) return askToRead(index, x, y);
+                    buzz('tap');
                     const { isSkipped, text } = lines[found.line];
                     if (isSkipped) return tell('This is never read.', () => setNever(text, false), 'Read it');
                     setFollowing(true);

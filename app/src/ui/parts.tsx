@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { buzz, type Buzz } from '@/state/buzz';
+
 import { icons, type IconName } from './icons';
 import { boxLook, fonts, gap, keyLook, useTheme } from './theme';
 
@@ -50,13 +52,19 @@ type KeyProps = {
   isMain?: boolean;
   isOn?: boolean;
   isDisabled?: boolean;
+  /** A choice and a key that talks buzz by themselves, and the others only with this. */
+  feel?: Buzz;
   isTall?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
+const talkers: IconName[] = ['play', 'pause', 'speaker'];
+
 /** A raised key that goes down when it is pressed. */
-export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTall, style }: KeyProps) {
+export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, feel, isTall, style }: KeyProps) {
   const theme = useTheme();
+  const own =
+    feel ?? (isMain || (icon && talkers.includes(icon)) ? 'tap' : isOn === undefined ? null : 'pick');
   const [back, front] = isMain
     ? [theme.accent, theme.onAccent]
     : isOn
@@ -68,7 +76,10 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
       accessibilityLabel={says ?? label}
       accessibilityState={{ selected: isOn, disabled: isDisabled }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={() => {
+        if (own) buzz(own);
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.key,
         { backgroundColor: back },
