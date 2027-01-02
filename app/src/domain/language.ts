@@ -49,12 +49,25 @@ export function sideOf(text: string): Language | null {
   return fr > en ? 'fr' : en > fr ? 'en' : null;
 }
 
-/** `usual` is the language around it. A sentence only leaves that when its words are clear. */
-export function languageOf(text: string, usual: Language = 'en'): Language {
+/** French words that English uses too, as in "plus size", and others that stand in names, as in "La Paz". */
+const shared = setOf('plus car six dire sans fait');
+const inNames = setOf('la le les un une des du de chez mon petit petite grand grande tout mille');
+/** One word that English doesn't have. In a whole sentence, "Le soleil brille.", a small one is enough. */
+const hasFrench = (text: string) => {
+  const isSentence = /[.!?…]\s*$/.test(text);
+  return [...text.toLowerCase().matchAll(/\p{L}+/gu)].some(
+    ([word]) => french.has(word) && !shared.has(word) && (isSentence || !inNames.has(word)),
+  );
+};
+
+/** `around` is the language around it. A sentence only leaves that when its words are clear. */
+export function languageOf(text: string, around?: Language): Language {
   const { fr, en } = score(text);
   if (fr >= 2 && fr > en * 1.6) return 'fr';
   if (en >= 2 && en > fr * 1.6) return 'en';
   // A short line with something French in it and nothing English.
   if (en === 0 && fr > 1.5) return 'fr';
-  return usual;
+  // By itself, as in "Orla remonte son horloge chaque soir", one French word and no English one are enough.
+  if (around === undefined && en === 0 && hasFrench(text)) return 'fr';
+  return around ?? 'en';
 }

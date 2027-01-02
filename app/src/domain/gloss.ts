@@ -123,6 +123,13 @@ export function literalOf(
   if (bare === "s'" && (next === 'il' || next === 'ils')) return ['if'];
   if (bare === 'fait' && last && /^(?:a|ai|as|ont|avons|avez|avait|avaient|est|été|tout)$/.test(last))
     return ['done', 'made'];
+  // "Deux cents tours" are two hundred.
+  if (
+    bare === 'cents' &&
+    last &&
+    /^(?:deux|trois|quatre|cinq|six|sept|huit|neuf|quelques|plusieurs)$/.test(last)
+  )
+    return ['hundred', 'cents'];
   if (bare === 'fait' && (last === 'le' || last === 'un')) return ['fact'];
   return plainOnes.get(bare) ?? meaningsOf(word);
 }

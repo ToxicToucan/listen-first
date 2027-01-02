@@ -35,6 +35,11 @@ import { useExtras, useTranslation } from './use-store';
 const smallest = 9;
 /** The edge beside the line the voice is at, and the room after it. */
 const edge = 3 + gap.sm;
+/** The bar of a box, and with it three lines that have the other language under them. */
+const barOfBox = 56;
+const leastOfSide = barOfBox + 140;
+/** So much of the screen Literal takes at most, where nothing else scrolls. */
+const shareOfLiteral = 0.24;
 
 type Tapping = {
   tapped: Tapped | null;
@@ -52,7 +57,9 @@ type WholeProps = Tapping &
 
 export function WholeView(rest: WholeProps) {
   const { lines, textSize, bothSteps } = useDesk();
-  const [width, setWidth] = useState(0);
+  const { isLiteralOpen } = useDesk();
+  const screen = useWindowDimensions().height;
+  const [{ width, height }, setRoom] = useState({ width: 0, height: 0 });
   const at = useNarrationPart(lineNow);
   useEffect(() => {
     getReady(at);
@@ -66,16 +73,35 @@ export function WholeView(rest: WholeProps) {
     [lines],
   );
   const size = Math.max(smallest, textSizes[textSize] + bothSteps * 2);
+  const isBeside = width >= wideEnough;
+  const withLiteral = (height - barOfBox - screen * shareOfLiteral) / 2 - gap.md;
+  // On a closed iPhone Duo three boxes don't fit. Then the page scrolls, and the bar of Literal looks out below.
+  const isPaged = isLiteralOpen && !isBeside && withLiteral < leastOfSide;
+  const tall = isPaged
+    ? { height: Math.max(leastOfSide - 20, (height - barOfBox) / 2 - gap.md) }
+    : styles.fill;
+  const side = { ...rest, lines, at, size, isPaged };
   return (
-    <View style={styles.both}>
-      <View
-        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-        style={[styles.both, width >= wideEnough && styles.beside]}>
-        <Side {...rest} language="fr" lines={lines} at={at} size={size} />
-        <Side {...rest} language="en" lines={lines} at={at} size={size} />
-      </View>
-      <Literal {...rest} lines={lines} at={at} />
-    </View>
+    <ScrollView
+      style={styles.fill}
+      scrollEnabled={isPaged}
+      onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}
+      contentContainerStyle={[styles.both, !isPaged && { height }]}>
+      {height > 0 && (
+        // React Native warns about lists in something that scrolls. These have a height of their own.
+        <>
+          <View style={[styles.both, !isPaged && styles.fill, isBeside && styles.beside]}>
+            <View style={tall}>
+              <Side {...side} language="fr" />
+            </View>
+            <View style={tall}>
+              <Side {...side} language="en" />
+            </View>
+          </View>
+          <Literal {...side} />
+        </>
+      )}
+    </ScrollView>
   );
 }
 
@@ -88,13 +114,14 @@ function Literal({
   onHold,
   used,
   onUse,
-}: WholeProps & { lines: Line[]; at: number }) {
+  isPaged,
+}: WholeProps & { lines: Line[]; at: number; isPaged: boolean }) {
   const theme = useTheme();
   const { isLiteralOpen } = useDesk();
   const number = tapped?.line ?? at;
   const line: Line | undefined = lines[number];
   const found = useTranslation(line?.text ?? '', line?.language ?? 'fr');
-  const most = useWindowDimensions().height * 0.24;
+  const most = useWindowDimensions().height * shareOfLiteral;
   return (
     <UsedBox
       name="literal"
@@ -113,7 +140,11 @@ function Literal({
         </>
       }>
       {isLiteralOpen && (
-        <ScrollView key={number} style={{ maxHeight: most }} onScrollBeginDrag={() => onUse('literal')}>
+        <ScrollView
+          key={number}
+          scrollEnabled={!isPaged}
+          style={!isPaged && { maxHeight: most }}
+          onScrollBeginDrag={() => onUse('literal')}>
           {found ? (
             <LiteralWords
               found={found}
@@ -132,9 +163,16 @@ function Literal({
   );
 }
 
-type SideProps = WholeProps & { language: Language; lines: Line[]; at: number; size: number };
+type SideProps = WholeProps & {
+  language: Language;
+  lines: Line[];
+  at: number;
+  size: number;
+  /** The page scrolls, so a box only does while it is in use. */
+  isPaged: boolean;
+};
 
-function Side({ language, lines, at, size, onHear, jumps, used, onUse, ...tapping }: SideProps) {
+function Side({ language, lines, at, size, onHear, jumps, used, onUse, isPaged, ...tapping }: SideProps) {
   const { tapped, held } = tapping;
   const isFrench = language === 'fr';
   const name = isFrench ? 'French' : 'English';
@@ -233,6 +271,8 @@ function Side({ language, lines, at, size, onHear, jumps, used, onUse, ...tappin
           key={number}
           ref={list}
           data={shown}
+          nestedScrollEnabled
+          scrollEnabled={!isPaged || used === language}
           maintainVisibleContentPosition={keepsPlace}
           onStartReached={() => !isFollowing && addAbove()}
           extraData={[tapped, held, inside, under]}
@@ -245,7 +285,7 @@ function Side({ language, lines, at, size, onHear, jumps, used, onUse, ...tappin
           // Translations that arrive above it push it away.
           onContentSizeChange={() => isFollowing && go.current(false)}
           onScrollBeginDrag={({ nativeEvent }) => {
-            // Nothing else here scrolls, so a finger that moves a box takes it.
+            // Where nothing else scrolls, a finger that moves a box takes it.
             onUse(language);
             setFollowing(false);
             if (nativeEvent.contentOffset.y < room.height * 2) addAbove();
@@ -366,7 +406,7 @@ const rangeIn = (text: string) => {
 };
 
 const styles = StyleSheet.create({
-  both: { flex: 1, gap: gap.md },
+  both: { gap: gap.md },
   beside: { flexDirection: 'row', gap: gap.lg },
   fill: { flex: 1 },
   words: { padding: gap.md },

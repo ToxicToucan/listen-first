@@ -94,6 +94,14 @@ def translate():
     tap("One sentence")
 
 
+def tap_word(word):
+    """In the box on top. Literal has it too, but that can be under the bar that plays."""
+    expect(word)
+    frame = next(frame for label, frame in elements() if label == word)
+    ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+    time.sleep(1)
+
+
 def stop():
     """Quiet again. The sentence can also end by itself between looking and tapping."""
     if frame := find("Stop"):
@@ -897,8 +905,8 @@ def _():
     quiet()
     translate()
     expect("Hear the English")
-    tap("remonte, ")
-    tap("remonte, ")
+    tap_word("remonte")
+    tap_word("remonte")
     expect("Hear remonter from Sample deck")
     shot("deck-both-words")
     tap("Hear remonter from Sample deck")
@@ -919,9 +927,9 @@ def _():
     quiet()
     translate()
     expect("Hear the English")
-    for word, says in (("remonte, ", "elle remonte"), ("horloge, ", "une vieille horloge")):
-        tap(word)
-        tap(word)
+    for word, says in (("remonte", "elle remonte"), ("horloge", "une vieille horloge")):
+        tap_word(word)
+        tap_word(word)
         expect(says)
         shot(f"two-decks-{word[:3]}")
         tap("Close")

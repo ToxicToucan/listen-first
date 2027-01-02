@@ -23,6 +23,12 @@ test('a few words that could be either stay in the language around them', () => 
   }
 });
 
+test('a short French text by itself is French', () => {
+  for (const text of ['Orla remonte son horloge chaque soir.', 'Le soleil brille.', 'Chaque matin'])
+    expect(languageOf(text)).toBe('fr');
+  for (const text of ['La Paz weather', 'Plus size fashion.', 'Table 3']) expect(languageOf(text)).toBe('en');
+});
+
 test('a lesson has a voice for each sentence', () => {
   const lines = linesOf(
     paragraphsOf(

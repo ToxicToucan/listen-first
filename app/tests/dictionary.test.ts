@@ -238,3 +238,9 @@ test('a meaning that only says what was said before is left out', () => {
   const [count] = dictionary.of('compte').filter(({ kind }) => kind === 'v');
   expect(count.meanings.filter((one) => one.includes('to comprise'))).toHaveLength(1);
 });
+
+test('"deux cents" is two hundred, and "dix cents" is money', () => {
+  const short = (french: string) => shown(french, 'x', []).map((word) => word.short);
+  expect(short('Elle compte deux cents tours.')).toContain('two hundred');
+  expect(short('Ça coûte dix cents.')).toContain('cents');
+});
