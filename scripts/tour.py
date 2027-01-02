@@ -791,7 +791,7 @@ def _():
     tap("Look through Sample deck")
     expect("Find in French or English")
     shot("deck-list")
-    tap("Random")
+    tap("Open a random word")
     expect("More meanings", 30)
     shot("deck-word")
     here = find("Word 1 of 2")
