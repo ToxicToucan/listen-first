@@ -615,13 +615,13 @@ def _():
     if find("Pause"):
         tap("Pause")
     tap("Back")
-    expect("Paste and read")
+    expect("Write something to hear")
     shot("home-tab")
     tap("Translate")
     expect("sentence ")
     shot("tab")
     tap("Back")
-    expect("Paste and read")
+    expect("Write something to hear")
 
 
 @check("Translates the whole text")
@@ -788,6 +788,86 @@ def _():
     expect("Word 1 of 2" if here else "Word 2 of 2")
     shot("deck-swiped")
     tap("Back")
+    tap("Back")
+    tap("Back")
+
+
+@check("Reads a lesson of the course")
+def _():
+    tap("Lessons")
+    shot("course")
+    scroll_to("Lesson 9,")
+    tap("Lesson 9,")
+    shot("lesson")
+    tap("Hear the lesson")
+    for number in range(4):
+        time.sleep(3)
+        shot(f"lesson-{number}")
+    expect("Pause")
+    # The phone is locked while it talks, so it shows what goes on, and then goes back to the app.
+    ui("button", "LOCK")
+    time.sleep(2)
+    ui("button", "LOCK")
+    time.sleep(2)
+    shot("lesson-locked")
+    ui("button", "HOME")
+    time.sleep(2)
+    simctl("launch", bundle)
+    expect("Lesson ")
+    shot("lesson-back")
+    if find("Pause"):
+        tap("Pause")
+    tap("Back")
+    tap("Back")
+
+
+@check("Asks for the French first, also while it is locked")
+def _():
+    paste(lesson)
+    listen(1, "before-say-first")
+    if find("Pause"):
+        tap("Pause")
+    tap("Back")
+    tap("Settings")
+    scroll_to("Extras:")
+    tap("Extras:")
+    time.sleep(3)
+    for name in ("Say it first", "New, Learning, Known"):
+        scroll_to(f"{name} on")
+        tap(f"{name} on")
+    shot("extras-say-first")
+    tap("Back")
+    tap("Back")
+    tap("My words")
+    shot("words-both")
+    tap("Words on the page")
+    expect("You know 0%")
+    tap("le is known")
+    shot("page-words")
+    assert not find("You know 0%"), "a known word didn't count"
+    tap("Back")
+    tap("Say it first")
+    tap("This page")
+    expect("1 of ")
+    tap("Short")
+    shot("say-first")
+    tap("Ask me")
+    for number in range(5):
+        time.sleep(1.5)
+        shot(f"say-first-{number}")
+    ui("button", "LOCK")
+    time.sleep(25)
+    ui("button", "LOCK")
+    time.sleep(2)
+    shot("say-first-locked")
+    ui("button", "HOME")
+    time.sleep(2)
+    simctl("launch", bundle)
+    expect("Say it first")
+    shot("say-first-back")
+    assert not find("1 of "), "it stood still while the phone was locked"
+    if find("Pause"):
+        tap("Pause")
     tap("Back")
     tap("Back")
 

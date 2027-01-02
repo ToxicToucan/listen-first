@@ -13,13 +13,17 @@ import { Page } from '@/ui/page';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { pickFile } from '@/ui/pick';
-import { useDeck, useStudy } from '@/ui/use-store';
+import { useDeck, useExtras, useStudy } from '@/ui/use-store';
 
 const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'heard'));
 
 export default function StudyWords() {
   const theme = useTheme();
-  const { words } = useStudy();
+  const { words: all } = useStudy();
+  const { sayFirst, known: hasMarks } = useExtras();
+  const words = all.filter(({ isKnown }) => !isKnown);
+  const known = all.filter(({ isKnown }) => isKnown);
+  const [isKnownOpen, setKnownOpen] = useState(false);
   // The day doesn't change while this page is open, so an answered word doesn't come back at once.
   const [now] = useState(Date.now);
   const due = dueNow(words, now);
@@ -30,9 +34,19 @@ export default function StudyWords() {
   }, []);
   return (
     <Page title="My words">
+      {(sayFirst || hasMarks) && (
+        <View style={[styles.keys, styles.wrap]}>
+          {sayFirst && (
+            <Key label="Say it first" isMain onPress={() => router.push('/say-first')} style={styles.wide} />
+          )}
+          {hasMarks && (
+            <Key label="Words on the page" onPress={() => router.push('/known')} style={styles.wide} />
+          )}
+        </View>
+      )}
       {words.length === 0 && (
         <Words color={theme.onBackgroundMuted}>
-          Nothing here yet. Open a French sentence with Translate, tap a word and then Keep.
+          Nothing here yet. Open a French sentence with Translate, tap a word twice and keep it.
         </Words>
       )}
       {due[0] && <Card key={`${due[0].id} ${due[0].due}`} word={due[0]} left={due.length} />}
@@ -46,23 +60,21 @@ export default function StudyWords() {
             <Key label="Anki" says="Send all words to Anki" icon="send" onPress={() => void sendToAnki()} />
           }>
           {words.map((word) => (
-            <Row
-              key={word.id}
-              onPress={() => hear(word.word)}
-              says={`Hear ${word.word}, ${word.meaning}`}
-              side={
-                <View style={styles.side}>
-                  <Key icon="bin" says={`Delete ${word.word}`} onPress={() => void dropWord(word)} />
-                </View>
-              }>
-              <View style={styles.grow}>
-                <Words>{word.word}</Words>
-                <Words kind="small" color={theme.muted}>
-                  {word.meaning}
-                </Words>
-              </View>
-            </Row>
+            <WordRow key={word.id} word={word} />
           ))}
+        </Box>
+      )}
+      {known.length > 0 && (
+        <Box
+          title={known.length === 1 ? 'One word you know' : `${known.length} words you know`}
+          right={
+            <Key
+              label={isKnownOpen ? 'Hide' : 'Show'}
+              says="Show the words you know"
+              onPress={() => setKnownOpen(!isKnownOpen)}
+            />
+          }>
+          {isKnownOpen && known.map((word) => <WordRow key={word.id} word={word} />)}
         </Box>
       )}
       <Box
@@ -96,6 +108,27 @@ export default function StudyWords() {
         )}
       </Box>
     </Page>
+  );
+}
+
+function WordRow({ word }: { word: StudyWord }) {
+  const theme = useTheme();
+  return (
+    <Row
+      onPress={() => hear(word.word)}
+      says={`Hear ${word.word}, ${word.meaning}`}
+      side={
+        <View style={styles.side}>
+          <Key icon="bin" says={`Delete ${word.word}`} onPress={() => void dropWord(word)} />
+        </View>
+      }>
+      <View style={styles.grow}>
+        <Words>{word.word}</Words>
+        <Words kind="small" color={theme.muted}>
+          {word.meaning}
+        </Words>
+      </View>
+    </Row>
   );
 }
 
@@ -133,6 +166,8 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   deck: { padding: gap.md },
   keys: { flexDirection: 'row', gap: gap.sm },
+  wrap: { flexWrap: 'wrap' },
+  wide: { flexGrow: 1 },
   card: { padding: gap.md, gap: gap.md },
   side: { paddingRight: gap.md },
 });

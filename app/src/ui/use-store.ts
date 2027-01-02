@@ -8,8 +8,10 @@ import { marks } from '@/state/marks';
 import { browsing } from '@/state/browsing';
 import { decks } from '@/state/deck';
 import { progress } from '@/state/course';
-import { study } from '@/state/study';
+import { sayFirst } from '@/state/say-first';
+import { marksNow, study } from '@/state/study';
 import { translating, translationIn } from '@/state/translating';
+import type { Mark } from '@/domain/known';
 import type { Language } from '@/domain/language';
 
 function useStore<T extends object>({ subscribe, get }: Store<T>): T {
@@ -26,4 +28,12 @@ export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useProgress = () => useStore(progress);
 export const useStudy = () => useStore(study);
+export const useSayFirst = () => useStore(sayFirst);
 export const useBrowsing = () => useStore(browsing);
+
+/** What a word is marked as, by its base form. */
+export const useMarkOf = (base: string): Mark => {
+  useBrowsing();
+  const get = () => marksNow().get(base) ?? 'new';
+  return useSyncExternalStore(study.subscribe, get, get);
+};

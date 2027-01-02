@@ -7,6 +7,7 @@ import { type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { allLessons, lessonAfter, lessonOf } from '@/domain/course';
 import type { Lesson } from '@/domain/course/build';
 import { spokenOf } from '@/domain/course/spoken';
+import { startsOf } from '@/domain/text';
 import { lessonDone, lessonOpened } from '@/state/course';
 import { narrator } from '@/state/desk';
 import { courseSample, LessonBar, LessonPart } from '@/ui/lesson-parts';
@@ -26,6 +27,7 @@ function Open({ lesson }: { lesson: Lesson }) {
   const theme = useTheme();
   const page = useRef<ScrollViewInstance>(null);
   const spoken = useMemo(() => spokenOf(lesson), [lesson]);
+  const starts = useMemo(() => startsOf(spoken.map(({ line }) => line)), [spoken]);
   const number = allLessons.indexOf(lesson) + 1;
   const next = lessonAfter(lesson);
   /** Where the voice goes on, and if it reads on or says one thing only. */
@@ -36,7 +38,7 @@ function Open({ lesson }: { lesson: Lesson }) {
 
   useEffect(() => {
     lessonOpened(lesson);
-    return () => narrator.hush();
+    return () => narrator.letGo();
   }, [lesson]);
   const isAtEnd = isReading && at === spoken.length - 1;
   useEffect(() => {
@@ -46,7 +48,19 @@ function Open({ lesson }: { lesson: Lesson }) {
   const readFrom = (from: number) => {
     setReading(true);
     setPlace(from);
-    narrator.previewFrom(courseSample, from, (line) => spoken[line]?.line ?? null);
+    narrator.previewFrom(courseSample, from, (line) => spoken[line]?.line ?? null, {
+      handsFree: {
+        title: lesson.title,
+        times: (line) => ({ done: starts[line] ?? 0, all: starts.at(-1)! }),
+        // The lock screen asks long after this page was drawn, so the place comes from the voice.
+        onCommand: (command) => {
+          const last = narrator.now.sampleLine;
+          if (command === 'pause') narrator.hush();
+          else if (command === 'play') readFrom(last);
+          else readFrom(Math.min(spoken.length - 1, Math.max(0, last + (command === 'forward' ? 1 : -1))));
+        },
+      },
+    });
   };
   /** One thing by itself. What was being read stays where it is. */
   const sayOnly = (one: number) => {

@@ -364,3 +364,20 @@ export function titleOf(paragraphs: Paragraph[]): string {
 
 /** About how long it takes to hear, in minutes. */
 export const minutesOf = (letters: number): number => Math.max(1, Math.round(letters / 15 / 60));
+
+/** The page or chapter a line is on, from its ID. */
+export const partOf = ({ id }: Line): string | undefined => /^[^.:]+/.exec(id)?.[0];
+/** All lines on the same page as this one. */
+export function linesOnPage(lines: Line[], at: number): Line[] {
+  const here = lines[at];
+  return here ? lines.filter((line) => partOf(line) === partOf(here)) : [];
+}
+
+/** About how long a voice needs for a text. */
+export const secondsOf = (text: string): number => 0.3 + text.length / 15;
+/** Seconds until each line starts, and at the end how long all of them take. */
+export function startsOf(lines: Line[]): number[] {
+  const starts = [0];
+  for (const { text, rest } of lines) starts.push(starts.at(-1)! + secondsOf(text) + rest);
+  return starts;
+}

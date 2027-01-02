@@ -5,7 +5,7 @@
  * voice doesn't answer, another reads on from the same word, and the iPhone's own is always the last.
  */
 
-import { speechOf, type Line } from '@/domain/text';
+import { partOf, speechOf, type Line } from '@/domain/text';
 
 import { lockScreen } from './lock-screen';
 import { hushPhone, sayOnPhone } from './phone';
@@ -31,6 +31,8 @@ export type Narration = {
   sample: string | null;
   sampleLine: number;
   sampleWord: number;
+  /** That line was said, and the quiet after it goes on. */
+  isSampleQuiet: boolean;
 };
 /** At a time, in milliseconds, or at the end of the section or page. A sentence is always said to its end. */
 /** `minutes` is how long it was set for, which its key shows. */
@@ -46,6 +48,15 @@ export type Choice = {
 
 /** See `previewFrom`. */
 type LineAt = (at: number) => Line | null | undefined;
+export type Command = 'play' | 'pause' | 'forward' | 'back';
+/** Keeps what is said by itself on the lock screen, where its keys work too. */
+export type HandsFree = {
+  title: string;
+  /** Seconds until a line starts, and all there are. */
+  times: (line: number) => { done: number; all: number };
+  onCommand: (command: Command) => void;
+};
+type PreviewOptions = { speed?: number; handsFree?: HandsFree };
 
 export const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export const skipLengths = [5, 10, 15, 30] as const;
@@ -73,9 +84,6 @@ const firstRetry = 20_000;
 const longestRetry = 600_000;
 /** A letter lasts about this long, until enough was heard to know it better. */
 const usualLetter = 1 / 15;
-
-/** The section or the page of a line, from its ID. */
-const partOf = ({ id }: Line) => /^[^.:]+/.exec(id)?.[0];
 
 export class Narrator {
   private lines: Line[] = [];
@@ -112,9 +120,12 @@ export class Narrator {
     sample: null,
     sampleLine: 0,
     sampleWord: 0,
+    isSampleQuiet: false,
   };
   /** What is said by itself, line by line. */
   private samples = new Map<number, Take>();
+  /** What the lock screen belongs to while something by itself goes on there, also while that is paused. */
+  private handsFree: HandsFree | null = null;
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** Goes up with each start and stop, so a late answer of an old one doesn't count. */
@@ -139,8 +150,13 @@ export class Narrator {
     player.onMoved(() => this.look());
     player.onLost(() => {
       if (this.state.status === 'playing' && !this.isOnPhone) this.playFrom(this.state.line, this.state.word);
+      else if (this.state.sample !== null) this.handsFree?.onCommand('play');
     });
     lockScreen?.addListener('onCommand', ({ command }) => {
+      if (this.handsFree) {
+        const isOn = this.state.sample !== null;
+        return this.handsFree.onCommand(command === 'toggle' ? (isOn ? 'pause' : 'play') : command);
+      }
       if (command === 'forward') this.skip(this.skipLength);
       else if (command === 'back') this.skip(-this.skipLength);
       else if (command === 'pause' || (command === 'toggle' && this.state.status === 'playing')) this.pause();
@@ -168,6 +184,7 @@ export class Narrator {
   /** Opens something else to read. It is quiet until `play`. */
   open(lines: Line[], title: string, line = 0, word = 0) {
     this.quiet();
+    this.letGo();
     this.dropTakes();
     this.setLines(lines);
     this.isMore = false;
@@ -316,6 +333,7 @@ export class Narrator {
       isSilent: false,
       sleep: isOver ? null : sleep,
     });
+    this.handsFree = null;
     const { done, all } = this.times();
     void lockScreen?.playing(this.title, done, all, this.state.speed).catch(() => undefined);
     this.begin();
@@ -413,6 +431,7 @@ export class Narrator {
   /** Leaves. The place stays, for the next time. */
   close() {
     this.quiet();
+    this.handsFree = null;
     this.dropTakes();
     this.setLines([]);
     this.isMore = false;
@@ -426,7 +445,7 @@ export class Narrator {
    */
   preview(said: Line | Line[], speed?: number) {
     const lines = [said].flat();
-    if (lines[0]) return this.previewFrom(lines[0].para, 0, (at) => lines[at] ?? null, speed);
+    if (lines[0]) return this.previewFrom(lines[0].para, 0, (at) => lines[at] ?? null, { speed });
     this.pause();
     this.quiet();
     this.dropTakes();
@@ -435,11 +454,14 @@ export class Narrator {
    * The same for lines that are made while it talks, such as a translation. `lineAt` gives nothing for one that
    * isn't there yet, and null after the last.
    */
-  previewFrom(name: string, first: number, lineAt: LineAt, speed?: number) {
+  previewFrom(name: string, first: number, lineAt: LineAt, options: PreviewOptions = {}) {
+    const { speed, handsFree } = options;
     this.pause();
     this.quiet();
     this.dropTakes();
-    this.set({ sample: name, sampleLine: first, sampleWord: 0 });
+    if (handsFree) this.holdLock(handsFree, first);
+    else this.letGo();
+    this.set({ sample: name, sampleLine: first, sampleWord: 0, isSampleQuiet: false });
     player.setSpeed(speed ?? this.state.speed);
     const mine = this.run;
     /** The line that no voice but the phone's can say. It waits for the ones before it. */
@@ -465,6 +487,8 @@ export class Narrator {
         look();
       });
       this.samples.set(at, take);
+      // It gets its own time to answer, however long the lines before it took.
+      this.waited = 0;
     };
     const askMore = () => {
       const isReady = () => asked < first || !!this.samples.get(asked)?.isDone;
@@ -480,7 +504,12 @@ export class Narrator {
       const take = place && this.samples.get(place.line);
       if (take) {
         past = Math.max(past, place.line);
-        this.set({ sampleLine: place.line, sampleWord: take.wordAt(place.seconds) });
+        if (place.line !== this.state.sampleLine) this.tellWhere(place.line);
+        this.set({
+          sampleLine: place.line,
+          sampleWord: take.wordAt(place.seconds),
+          isSampleQuiet: take.isDone && place.seconds >= take.spoken,
+        });
       }
       for (const [at, old] of this.samples) {
         if (at >= past - 1) break;
@@ -491,7 +520,7 @@ export class Narrator {
       if (place && !place.isDry) return;
       const making = this.samples.get(asked);
       if (left < 0 && making && !making.isDone && this.waited > longestWait) left = asked;
-      if (left >= 0) this.previewOnPhone(name, left, lineAt, speed);
+      if (left >= 0) this.previewOnPhone(name, left, lineAt, options);
       else if (
         isAll &&
         (place?.line ?? first - 1) === loud &&
@@ -507,13 +536,14 @@ export class Narrator {
       look();
     }, looks);
   }
-  private previewOnPhone(name: string, at: number, lineAt: LineAt, speed?: number) {
+  private previewOnPhone(name: string, at: number, lineAt: LineAt, options: PreviewOptions) {
     const line = lineAt(at);
     this.quiet();
-    if (line === null) return;
-    this.set({ sample: name, sampleLine: at, sampleWord: 0 });
+    if (line === null) return this.tellLockPaused();
+    this.set({ sample: name, sampleLine: at, sampleWord: 0, isSampleQuiet: false });
+    this.tellWhere(at);
     const mine = this.run;
-    const go = (to: number) => mine === this.run && this.previewOnPhone(name, to, lineAt, speed);
+    const go = (to: number) => mine === this.run && this.previewOnPhone(name, to, lineAt, options);
     if (!line) return void setTimeout(() => go(at), lookAgain);
     const { text, wordAt } = speechOf(line.words, 0);
     if (!text) return void setTimeout(() => go(at + 1), 0);
@@ -521,11 +551,15 @@ export class Narrator {
     sayOnPhone(
       text,
       this.choice.phoneVoice,
-      speed ?? this.state.speed,
+      options.speed ?? this.state.speed,
       {
         onStart: () => undefined,
         onWord: (place) => mine === this.run && this.set({ sampleWord: wordAt(place) }),
-        onDone: () => go(at + 1),
+        onDone: () => {
+          if (mine !== this.run) return;
+          if (line.rest > 0) this.set({ isSampleQuiet: true });
+          setTimeout(() => go(at + 1), line.rest * 1000);
+        },
         onError: () => mine === this.run && this.hush(),
       },
       line.language,
@@ -533,7 +567,32 @@ export class Narrator {
   }
   /** Ends what is said by itself. */
   hush() {
-    if (this.state.sample !== null) this.quiet();
+    if (this.state.sample === null) return;
+    this.quiet();
+    this.tellLockPaused();
+  }
+
+  private holdLock(handsFree: HandsFree, line: number) {
+    this.handsFree = handsFree;
+    const { done, all } = handsFree.times(line);
+    void lockScreen?.playing(handsFree.title, done, all, this.state.speed).catch(() => undefined);
+  }
+  private tellWhere(line: number) {
+    if (!this.handsFree) return;
+    const { done, all } = this.handsFree.times(line);
+    void lockScreen?.moved(done, all, this.state.speed).catch(() => undefined);
+  }
+  private tellLockPaused() {
+    if (!this.handsFree) return;
+    const { done, all } = this.handsFree.times(this.state.sampleLine);
+    void lockScreen?.paused(this.handsFree.title, done, all).catch(() => undefined);
+  }
+  /** Gives the lock screen back, when the page with what is said by itself goes away. */
+  letGo() {
+    if (!this.handsFree) return;
+    this.hush();
+    this.handsFree = null;
+    void lockScreen?.stopped().catch(() => undefined);
   }
 
   /** For the lock screen and for headphones too. */

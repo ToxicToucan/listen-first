@@ -59,6 +59,17 @@ export function partsOf(text: string): Part[] {
   return parts;
 }
 
+/** The whole words behind the short ones. "S'" and "l'" can be two, so they aren't here. */
+export const whole: Record<string, string> = {
+  d: 'de',
+  qu: 'que',
+  j: 'je',
+  n: 'ne',
+  m: 'me',
+  t: 'te',
+  c: 'ce',
+};
+
 /** The meanings of one part, or null when a translator has to say it. */
 export function meaningsOf(word: string): string[] | null {
   const bare = word.toLowerCase().replace(/’/g, "'");

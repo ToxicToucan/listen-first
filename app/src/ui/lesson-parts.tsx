@@ -204,6 +204,8 @@ function WordLine({ french, english, sound, lit, onPress }: WordLineProps) {
 
 type LessonBarProps = {
   said: string;
+  /** What Play does. */
+  says?: string;
   isPlaying: boolean;
   onPlay: () => void;
   onPause: () => void;
@@ -212,7 +214,15 @@ type LessonBarProps = {
   onForward?: () => void;
 };
 /** The bar that reads the whole lesson, with the keys in the same places as on every other page. */
-export function LessonBar({ said, isPlaying, onPlay, onPause, onBack, onForward }: LessonBarProps) {
+export function LessonBar({
+  said,
+  says = 'Hear the lesson',
+  isPlaying,
+  onPlay,
+  onPause,
+  onBack,
+  onForward,
+}: LessonBarProps) {
   const insets = useSafeAreaInsets();
   const speed = useNarrationPart((now) => now.speed);
   const [isOpen, setOpen] = useState(false);
@@ -227,7 +237,7 @@ export function LessonBar({ said, isPlaying, onPlay, onPause, onBack, onForward 
       />
       <Key
         icon={isPlaying ? 'pause' : 'play'}
-        says={isPlaying ? 'Pause' : 'Hear the lesson'}
+        says={isPlaying ? 'Pause' : says}
         isMain
         onPress={isPlaying ? onPause : onPlay}
         style={barKeys.play}

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isOnCard } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
+import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
 import { merged } from '@/domain/merged';
 import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
@@ -13,10 +14,11 @@ import { mediaOf, playCard, stopCard } from '@/state/deck';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
+import { MarkKeys } from './mark-keys';
 import { Icon, Key, Words } from './parts';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
-import { useDeck, useStudy } from './use-store';
+import { useDeck, useExtras, useStudy } from './use-store';
 
 type WordSheetProps = {
   found: Translation;
@@ -138,6 +140,7 @@ function Entries({
   const most = useWindowDimensions().height * 0.42;
   const [inside, setInside] = useState(0);
   const isThere = isKept(kept, word.word);
+  const { known: hasMarks } = useExtras();
   const { entries, own, here, short, card } = word;
   const { deck } = useDeck();
   const both = card && merged(card.meaning, entries);
@@ -161,6 +164,13 @@ function Entries({
     found.englishPieces.length > 0 && !found.englishPieces.some(({ phrase }) => phrase === word.phrase);
   // Our own list is only for words that the dictionary doesn't have.
   const alone = own.length > 0 ? own : [short];
+  const toKeep = {
+    word: word.word,
+    base: baseOf(word.word, entries),
+    meaning: meaningsIn(word) || (here ?? short),
+    line: found.french,
+    english: found.english,
+  };
   return (
     <View style={styles.all}>
       {part !== 'dictionary' && (
@@ -169,22 +179,18 @@ function Entries({
             {word.word}
           </Words>
           <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
-          <Key
-            label={isThere ? 'Kept' : 'Keep'}
-            says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
-            isDisabled={isThere}
-            isMain
-            onPress={() =>
-              void keepWord({
-                word: word.word,
-                meaning: meaningsIn(word) || (here ?? short),
-                line: found.french,
-                english: found.english,
-              })
-            }
-          />
+          {!hasMarks && (
+            <Key
+              label={isThere ? 'Kept' : 'Keep'}
+              says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
+              isDisabled={isThere}
+              isMain
+              onPress={() => void keepWord(toKeep)}
+            />
+          )}
         </View>
       )}
+      {part !== 'dictionary' && hasMarks && <MarkKeys word={toKeep} />}
       {here ? (
         <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>
       ) : (

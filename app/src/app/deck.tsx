@@ -6,13 +6,16 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { listed } from '@/domain/browse';
 import type { DeckWord } from '@/domain/deck';
+import type { Mark } from '@/domain/known';
 import { browsing, openBooks } from '@/state/browsing';
 import { openDeck } from '@/state/deck';
+import { deckMark, readStudy } from '@/state/study';
 import { Field } from '@/ui/field';
 import { Page } from '@/ui/page';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
-import { useBrowsing, useDeck } from '@/ui/use-store';
+import { markNames } from '@/ui/mark-keys';
+import { useBrowsing, useDeck, useExtras, useStudy } from '@/ui/use-store';
 
 const none: DeckWord[] = [];
 const open = (shown: DeckWord[], at: number) => {
@@ -23,14 +26,27 @@ const open = (shown: DeckWord[], at: number) => {
 export default function DeckWords() {
   const theme = useTheme();
   const { deck } = useDeck();
-  const { order } = useBrowsing();
+  const { order, books } = useBrowsing();
+  const { known: hasMarks } = useExtras();
+  const { words: kept } = useStudy();
+  const [mark, setMark] = useState<Mark | null>(null);
   const words = deck?.file.words ?? none;
   const [asked, setAsked] = useState('');
   const wanted = useDeferredValue(asked);
-  const shown = useMemo(() => listed(words, wanted, order), [words, wanted, order]);
+  const found = useMemo(() => listed(words, wanted, order), [words, wanted, order]);
+  const marks = useMemo(
+    // The marks change with the words that are kept.
+    () => new Map(hasMarks && books && kept ? found.map((word) => [word, deckMark(word)]) : []),
+    [found, hasMarks, books, kept],
+  );
+  const shown = useMemo(
+    () => (mark && hasMarks ? found.filter((word) => marks.get(word) === mark) : found),
+    [found, marks, mark, hasMarks],
+  );
   useEffect(() => {
     void openDeck();
     void openBooks();
+    void readStudy();
   }, []);
   return (
     <Page title={deck?.file.name ?? 'No deck yet'} isFixed>
@@ -64,20 +80,35 @@ export default function DeckWords() {
           style={styles.key}
         />
       </View>
+      {hasMarks && (
+        <View style={styles.keys}>
+          {[[null, 'All'] as const, ...markNames].map(([one, name]) => (
+            <Key
+              key={name}
+              label={name}
+              isOn={one === mark}
+              onPress={() => setMark(one)}
+              style={styles.key}
+            />
+          ))}
+        </View>
+      )}
       <View style={styles.fill}>
         <Box
           title={
             shown.length === 1
               ? 'One word'
               : shown.length === 0
-                ? 'Not in this deck'
+                ? mark
+                  ? 'None of these yet'
+                  : 'Not in this deck'
                 : `${shown.length.toLocaleString('en')} words`
           }
           isMain
           isFull>
           <FlatList
             // Another order or other words start at the top.
-            key={`${order} ${wanted}`}
+            key={`${order} ${wanted} ${mark}`}
             data={shown}
             keyExtractor={(word, at) => `${word.word} ${at}`}
             initialNumToRender={12}
@@ -92,6 +123,11 @@ export default function DeckWords() {
                     {item.meaning.replace(/\n/g, ' ')}
                   </Words>
                 </View>
+                {(marks.get(item) ?? 'new') !== 'new' && (
+                  <Words kind="small" color={marks.get(item) === 'known' ? theme.done : theme.heading}>
+                    {marks.get(item) === 'known' ? 'Known' : 'Learning'}
+                  </Words>
+                )}
                 <Icon name="open" color={theme.muted} />
               </Row>
             )}

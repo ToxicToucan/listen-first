@@ -139,7 +139,7 @@ export default function Translate() {
       label={isWhole ? (isRoomy ? 'One sentence' : 'Sentence') : 'All text'}
       says={isWhole ? 'Show one sentence' : 'Translate the whole text'}
       onPress={turn}
-      style={(!isWhole || !isRoomy) && styles.grow}
+      style={(!isWhole || !isRoomy) && styles.turn}
     />
   );
   if (isWhole && state === 'ready') {
@@ -321,6 +321,8 @@ const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
   write: { gap: gap.sm },
   grow: { flex: 1 },
+  // Eight letters have room on a closed iPhone Duo only without an edge.
+  turn: { flex: 1, paddingHorizontal: 0 },
   words: { padding: gap.md, gap: gap.md },
   large: { fontSize: 21, lineHeight: 32 },
 });

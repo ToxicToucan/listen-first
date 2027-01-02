@@ -11,7 +11,7 @@ import {
   isSaid,
   type Entry,
 } from './dictionary';
-import { literalOf, meaningsOf, partsOf, type Part } from './gloss';
+import { literalOf, meaningsOf, partsOf, whole, type Part } from './gloss';
 import { knownForm, noLiteral, wordsOf } from './expressions';
 import { groupsOf, plainMeanings } from './groups';
 import type { Language } from './language';
@@ -232,9 +232,6 @@ export const meaningsIn = ({ short, own, entries, card, word }: Meaning): string
   const all = own.length > 0 ? own : (entries[0]?.meanings.slice(0, 3) ?? []);
   return all.length > 0 ? all.join(', ') : short === word ? '' : short;
 };
-
-/** The whole words behind the short ones. "S'" and "l'" can be two, so they stay as they are. */
-const whole: Record<string, string> = { d: 'de', qu: 'que', j: 'je', n: 'ne', m: 'me', t: 'te', c: 'ce' };
 
 /** A word in one short line, as in the popup of an expression: "d'" is "de", and means "of". */
 export function briefOf({ word, short, own, entries }: Meaning): { base: string | null; text: string } {

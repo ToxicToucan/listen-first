@@ -11,6 +11,10 @@ export type StudyWord = {
   /** How often it was known in a row. */
   known: number;
   due: number;
+  /** The base form, as "manger" for "mange". Words that were kept before it was written down have none. */
+  base?: string;
+  /** Marked as known. It stays here for when that changes, and isn't practiced. */
+  isKnown?: boolean;
 };
 
 const day = 86_400_000;
@@ -23,14 +27,14 @@ export function answered(word: StudyWord, isKnown: boolean, now: number): StudyW
 }
 
 export const dueNow = (words: StudyWord[], now: number) =>
-  words.filter(({ due }) => due <= now).sort((a, b) => a.due - b.due);
+  words.filter(({ due, isKnown }) => !isKnown && due <= now).sort((a, b) => a.due - b.due);
 
 /** For Anki: one card on each row, with the front, the back and the sentence, between tabs. */
 export function cardsOf(words: StudyWord[]): string {
   const cell = (text: string) => text.replace(/[\t\r\n]+/g, ' ').replace(/</g, '&lt;');
-  const rows = words.map(({ word, meaning, line, english }) =>
-    [word, meaning, line, english].map(cell).join('\t'),
-  );
+  const rows = words
+    .filter(({ isKnown }) => !isKnown)
+    .map(({ word, meaning, line, english }) => [word, meaning, line, english].map(cell).join('\t'));
   return ['#separator:tab', '#html:true', '#columns:French\tEnglish\tSentence\tTranslation', ...rows].join(
     '\n',
   );

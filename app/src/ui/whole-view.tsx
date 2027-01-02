@@ -1,8 +1,10 @@
 /** A whole text in French and in English. Both go along with the voice, whichever of them is said. */
 
+import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
+import { shareKnown } from '@/domain/known';
 import { lineOn, litOn } from '@/domain/both';
 import type { Language } from '@/domain/language';
 import { tapLight, tapsOn, type Tapped } from '@/domain/taps';
@@ -17,7 +19,8 @@ import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
 import { Colored, wideEnough } from './translation-view';
 import { useDesk, useNarrationPart } from './use-desk';
-import { useTranslation } from './use-store';
+import { usePageWords } from './page-words';
+import { useExtras, useTranslation } from './use-store';
 
 /** Smaller than this nobody can read it. */
 const smallest = 9;
@@ -57,6 +60,7 @@ type SideProps = Tapping & { language: Language; lines: Line[]; at: number; size
 function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
   const isFrench = language === 'fr';
   const name = isFrench ? 'French' : 'English';
+  const { known: hasMarks } = useExtras();
   const isSaid = useNarrationPart(() => saidNow()?.language === language);
   const line: Line | undefined = lines[at];
   const found = useTranslation(line?.text ?? '', line?.language ?? 'fr');
@@ -128,11 +132,14 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
         isMain={isFrench}
         isFull
         right={
-          <Key
-            icon={isSaid ? 'pause' : 'speaker'}
-            says={isSaid ? 'Stop' : `Hear the ${name} from here`}
-            onPress={() => (isSaid ? stopSaying() : sayFrom(at, language))}
-          />
+          <>
+            {isFrench && hasMarks && <ShareKey />}
+            <Key
+              icon={isSaid ? 'pause' : 'speaker'}
+              says={isSaid ? 'Stop' : `Hear the ${name} from here`}
+              onPress={() => (isSaid ? stopSaying() : sayFrom(at, language))}
+            />
+          </>
         }>
         <FlatList
           key={number}
@@ -176,6 +183,20 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
         />
       </Box>
     </View>
+  );
+}
+
+/** How much of the page is known. A tap shows its words. */
+function ShareKey() {
+  const { found } = usePageWords();
+  if (!found || found.all === 0) return null;
+  const share = shareKnown(found);
+  return (
+    <Key
+      label={`${share}% known`}
+      says={`You know ${share}% of this page. Shows its words`}
+      onPress={() => router.push('/known')}
+    />
   );
 }
 

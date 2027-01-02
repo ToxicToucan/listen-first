@@ -15,7 +15,7 @@ const all: {
   id: ExtraId;
   name: string;
   says: string;
-  open?: { label: string; to: '/translate' | '/words' | '/course' | '/sayings' }[];
+  open?: { label: string; to: '/translate' | '/words' | '/course' | '/say-first' | '/known' | '/sayings' }[];
 }[] = [
   {
     id: 'french',
@@ -26,6 +26,18 @@ const all: {
       { label: 'My words', to: '/words' },
       { label: 'Lessons', to: '/course' },
     ],
+  },
+  {
+    id: 'sayFirst',
+    name: 'Say it first',
+    says: 'You hear English, get a moment to say it in French, and then hear the answer. It asks your words, a deck or the page that is open, and goes on with the phone locked. No microphone is used.',
+    open: [{ label: 'Say it first', to: '/say-first' }],
+  },
+  {
+    id: 'known',
+    name: 'New, Learning, Known',
+    says: 'Three keys for each French word. You see how much of a page you know, and the words you are learning are asked more often in Say it first.',
+    open: [{ label: 'Words on the page', to: '/known' }],
   },
   {
     id: 'sayings',

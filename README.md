@@ -17,6 +17,8 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Extras.** All off until you switch them on.
   - *French*: a sentence in English with matching colors and word by word, a small dictionary for each word you tap, your own deck from Anki marked in it, a list of words to practice that goes to Anki, and French said two or three times, with a gap to say it yourself, or hidden until it is heard.
   - *Lessons*, a part of French: a course of 46 short lessons, from the first sounds to a whole story. Each says why something is so, shows the French piece by piece with its literal English, and can be read, tapped or heard from start to end. Nothing is tested or counted.
+  - *Say it first*: you hear English, get a moment to say it in French, and then hear the answer. It asks the words you kept, a deck or the page that is open, and goes on while the phone is locked. No microphone is used.
+  - *New, Learning, Known*: three keys for each French word. A page then says how much of it you know, and what you are learning is asked more often.
   - *Say it like this*: names and words said your way.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 
