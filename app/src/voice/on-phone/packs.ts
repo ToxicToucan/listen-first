@@ -4,10 +4,13 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import { Listeners } from '@/domain/listeners';
 
+import type { OwnVoice } from '@/domain/own-voice';
+
 import { engines } from './engine';
 import kokoroFiles from './kokoro-files.json';
 import pokkaFiles from './pokka-files.json';
 import type { PackState } from './pack-state';
+import { dropVoice, placeVoices } from './own';
 import { presets, speakers, type PackId } from './speakers';
 import { openAsset } from './words';
 
@@ -33,15 +36,27 @@ const states: Partial<Record<PackId, PackState>> = {};
 /** Kokoro and Phonon look for themselves, because they make files of their own. */
 const isThere = (id: PackId) =>
   id === 'pokka'
-    ? [...pokkaFiles.files, ...ownFiles.map(({ path }) => ({ path, bytes: 0 }))].every(({ path, bytes }) => {
+    ? pokkaFiles.files.every(({ path, bytes }) => {
         const file = new File(place(id), path);
-        return file.exists && (bytes === 0 || file.size === bytes);
+        return file.exists && file.size === bytes;
       })
     : engines[id]!.isInstalled(place(id).uri);
-/** Pokka's voices that come with the app. */
+/** Pokka's voices that come with the app. A newer app can have more of them, or a better one. */
 const ownFiles = Object.values(presets).flatMap(({ file, own }) =>
   own ? [{ path: `voices/presets/${file}.safetensors`, own }] : [],
 );
+async function placeOwnFiles(): Promise<boolean> {
+  let isNew = false;
+  for (const { path, own } of ownFiles) {
+    const file = new File(place('pokka'), path);
+    const asset = await openAsset(own);
+    if (file.exists && file.size === asset.size) continue;
+    if (file.exists) file.delete();
+    await asset.copy(file);
+    isNew = true;
+  }
+  return isNew;
+}
 export const packState = (id: PackId): PackState =>
   (states[id] ??= !engines[id] ? { kind: 'none' } : { kind: isThere(id) ? 'ready' : 'absent' });
 function set(id: PackId, next: PackState) {
@@ -55,7 +70,7 @@ const over: Partial<Record<PackId, AbortController>> = {};
 export const stopPack = (id: PackId) => over[id]?.abort();
 
 type Wanted = { url: string; bytes: number; sha256: string };
-async function fetchFile(
+async function fetchOnce(
   { url, bytes, sha256 }: Wanted,
   part: File,
   signal: AbortSignal,
@@ -70,6 +85,21 @@ async function fetchFile(
   if ((await part.digest('SHA-256')).toLowerCase() !== sha256) throw new Error('A file didn’t arrive whole.');
 }
 
+/** Waits before another try, in milliseconds. A phone that goes from Wi-Fi to the street or is locked for a
+ * moment loses the connection, and nobody should have to tap again for that. */
+const tries = [1000, 3000, 8000, 15_000];
+async function fetchFile(wanted: Wanted, part: File, signal: AbortSignal, show: (now: number) => void) {
+  for (let at = 0; ; at++) {
+    try {
+      return await fetchOnce(wanted, part, signal, show);
+    } catch (error) {
+      if (signal.aborted || at >= tries.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, tries[at]));
+      if (signal.aborted) throw error;
+    }
+  }
+}
+
 /** True once it can talk. What arrived of Kokoro and Pokka before the connection broke is kept. */
 export async function getPack(id: PackId): Promise<boolean> {
   const { kind } = packState(id);
@@ -80,7 +110,8 @@ export async function getPack(id: PackId): Promise<boolean> {
   let shown = 0;
   const show = (bytes: number) => {
     const done = bytes / packs[id].bytes;
-    if (done - shown < 0.01 || signal.aborted) return;
+    // A file that starts again goes back a little.
+    if (Math.abs(done - shown) < 0.01 || signal.aborted) return;
     shown = done;
     set(id, { kind: 'loading', done });
   };
@@ -110,13 +141,7 @@ export async function getPack(id: PackId): Promise<boolean> {
         show(done);
       }
       set(id, { kind: 'preparing' });
-      if (id === 'pokka') {
-        for (const { path, own } of ownFiles) {
-          const file = new File(place(id), path);
-          if (file.exists) file.delete();
-          await (await openAsset(own)).copy(file);
-        }
-      }
+      if (id === 'pokka') await placeOwnFiles();
       await engines[id]!.prepare(place(id).uri);
     }
     set(id, { kind: 'ready' });
@@ -127,6 +152,14 @@ export async function getPack(id: PackId): Promise<boolean> {
     return false;
   }
 }
+
+/** Puts the voices that aren't in Pokka's download beside it, once it is there. */
+export async function placeOwnVoices(voices: OwnVoice[]): Promise<void> {
+  if (packState('pokka').kind !== 'ready') return;
+  const isNew = [await placeOwnFiles(), await placeVoices(voices, place('pokka'))];
+  if (isNew.some(Boolean)) await engines.pokka?.rest();
+}
+export const dropOwnVoice = (voice: OwnVoice) => dropVoice(voice, place('pokka'));
 
 export function removePack(id: PackId): void {
   void engines[id]?.rest();

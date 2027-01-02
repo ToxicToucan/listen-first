@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { buzz, type Buzz } from '@/state/buzz';
+
 import { icons, type IconName } from './icons';
 import { boxLook, fonts, gap, keyLook, useTheme } from './theme';
 
@@ -50,13 +52,19 @@ type KeyProps = {
   isMain?: boolean;
   isOn?: boolean;
   isDisabled?: boolean;
+  /** A choice and a key that talks buzz by themselves, and the others only with this. */
+  feel?: Buzz;
   isTall?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
+const talkers: IconName[] = ['play', 'pause', 'speaker'];
+
 /** A raised key that goes down when it is pressed. */
-export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTall, style }: KeyProps) {
+export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, feel, isTall, style }: KeyProps) {
   const theme = useTheme();
+  const own =
+    feel ?? (isMain || (icon && talkers.includes(icon)) ? 'tap' : isOn === undefined ? null : 'pick');
   const [back, front] = isMain
     ? [theme.accent, theme.onAccent]
     : isOn
@@ -68,7 +76,10 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
       accessibilityLabel={says ?? label}
       accessibilityState={{ selected: isOn, disabled: isDisabled }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={() => {
+        if (own) buzz(own);
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.key,
         { backgroundColor: back },
@@ -78,7 +89,7 @@ export function Key({ label, icon, says, onPress, isMain, isOn, isDisabled, isTa
         isDisabled && styles.off,
         style,
       ]}>
-      {icon && <Icon name={icon} color={front} />}
+      {icon && <Icon name={icon} color={front} size={isTall && !label ? 1.5 : 1} />}
       {label && (
         <Words kind="head" color={front} numberOfLines={1} style={styles.label}>
           {label}
@@ -93,22 +104,27 @@ type BoxProps = {
   right?: ReactNode;
   /** The one box a page is for. Its bar is striped or filled. */
   isMain?: boolean;
+  /** It is the one in use. */
+  isPicked?: boolean;
+  /** It takes all the room there is. */
+  isFull?: boolean;
   children: ReactNode;
 };
 
 /** A box with a bar on top that says what is in it. */
-export function Box({ title, right, isMain = false, children }: BoxProps) {
+export function Box({ title, right, isMain = false, isPicked, isFull, children }: BoxProps) {
   const theme = useTheme();
   const isFilled = isMain && theme.isSolid;
   const color = isMain ? theme.barTitle : theme.onHeader;
+  const edge = isPicked ? theme.accent : isMain ? theme.mainLine : theme.line;
   return (
-    <View style={boxLook(theme, isMain)}>
+    <View style={[boxLook(theme, isMain), isPicked && { borderColor: edge }, isFull && styles.grow]}>
       <View
         style={[
           styles.boxBar,
           {
             backgroundColor: isFilled ? theme.stripe : theme.header,
-            borderColor: isMain ? theme.mainLine : theme.line,
+            borderColor: edge,
           },
         ]}>
         <Words

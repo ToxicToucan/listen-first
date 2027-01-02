@@ -1,44 +1,65 @@
 /** The first page: Paste in front, other ways in under it, and what was read lately. */
 
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, removeDoc, takeFile, tell, type Desk } from '@/state/desk';
-import { Dock, voiceName } from '@/ui/dock';
+import { openDoc, readRecent, toggleNext, type Desk } from '@/state/desk';
+import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
-import { Box, Icon, Key, Row, Words } from '@/ui/parts';
-import { PasteChoice, PasteKey } from '@/ui/paste';
-import { Swatch } from '@/ui/swatch';
-import { choiceName, gap, useTheme } from '@/ui/theme';
+import { UnderClock } from '@/ui/page';
+import type { IconName } from '@/ui/icons';
+import { Box, Key, Row, Words } from '@/ui/parts';
+import { PasteKey } from '@/ui/paste';
+import { pickFile, takePhoto } from '@/ui/pick';
+import { useStrip } from '@/ui/back';
+import { openTranslate } from '@/ui/strip';
+import { GoOnKey, Recent, RecentKeys } from '@/ui/recent';
+import { Beside, Sheet } from '@/ui/sheet';
+import { gap, useTheme } from '@/ui/theme';
+import { Today } from '@/ui/today';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
+import { useExtras } from '@/ui/use-store';
 
-async function pickFile() {
-  const { assets } = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
-  const file = assets?.[0];
-  if (file) await takeFile(file.uri, file.name, file.mimeType);
-}
-
-async function takePhoto(from: 'camera' | 'library') {
-  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    return tell('Alter Vox may not use the camera. You can change that in Settings, or pick a photo.');
-  }
-  const { assets } = await (from === 'camera'
-    ? ImagePicker.launchCameraAsync()
-    : ImagePicker.launchImageLibraryAsync());
-  const photo = assets?.[0];
-  if (photo) await takeFile(photo.uri, 'Photo.jpg', photo.mimeType ?? 'image/jpeg');
-}
+/** Everything here starts something new. The order is the owner's. */
+const ways: { name: string; says: string; icon: IconName; open: () => void }[] = [
+  { name: 'Write', says: 'Write something to hear', icon: 'write', open: () => router.push('/write') },
+  {
+    name: 'Comic',
+    says: 'Pick the pages of a comic',
+    icon: 'comic',
+    open: () => void takePhoto('library', { kind: 'comic' }),
+  },
+  { name: 'File', says: 'Open a file', icon: 'file', open: () => void pickFile() },
+  {
+    name: 'Photo',
+    says: 'Pick photos to read',
+    icon: 'photo',
+    open: () => void takePhoto('library', { kind: 'page' }),
+  },
+  { name: 'Camera', says: 'Take a photo of a page', icon: 'camera', open: () => void takePhoto('camera') },
+  { name: 'Web', says: 'Open a website', icon: 'web', open: () => router.push('/web') },
+];
 
 export default function Home() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [more, setMore] = useState<Doc | null>(null);
+  // It keeps its text while it slides away.
+  const [isMore, setIsMore] = useState(false);
+  const openMore = (doc: Doc) => {
+    setMore(doc);
+    setIsMore(true);
+  };
+  const closeMore = () => setIsMore(false);
   const desk = useDesk();
   // What is heard goes on here, so it can also be stopped here.
+  useFocusEffect(useCallback(() => readRecent(), []));
+  // While nothing was opened yet, the keys say what they are. After that the room is worth more.
+  const isNew = desk.isReady && desk.recent.length === 0;
   const isHeard = useNarrationPart(({ status }) => status === 'playing' || status === 'paused');
   return (
     <View style={styles.fill}>
@@ -52,39 +73,32 @@ export default function Home() {
             paddingRight: gap.lg + insets.right,
           },
         ]}>
-        <PasteKey isLarge />
-        <PasteChoice />
-        <View style={styles.keys}>
-          <Key
-            label="File"
-            says="Open a file"
-            icon="file"
-            onPress={() => void pickFile()}
-            style={styles.way}
-          />
-          <Key
-            label="Photo"
-            says="Pick a photo to read"
-            icon="photo"
-            onPress={() => void takePhoto('library')}
-            style={styles.way}
-          />
-          <Key
-            label="Camera"
-            says="Take a photo of a page"
-            icon="camera"
-            onPress={() => void takePhoto('camera')}
-            style={styles.way}
-          />
+        <View style={styles.head}>
+          <Words kind="title" accessibilityRole="header" numberOfLines={1} style={styles.grow}>
+            Alter Vox
+          </Words>
+          <Key label="Settings" icon="settings" onPress={() => router.push('/settings')} />
         </View>
-        <Choices desk={desk} />
+        <PasteKey isLarge />
+        {!isHeard && <GoOnKey desk={desk} />}
+        <View style={styles.keys}>
+          {ways.map(({ name, says, icon, open }) => (
+            <View key={icon} style={styles.way}>
+              <Key says={says} icon={icon} isTall onPress={open} style={styles.wide} />
+              {isNew && (
+                <Words kind="small" color={theme.onBackgroundMuted} numberOfLines={1} style={styles.name}>
+                  {name}
+                </Words>
+              )}
+            </View>
+          ))}
+        </View>
+        <French />
+        <Today />
         <VoiceOffer />
+        <UpNext desk={desk} />
         {desk.recent.length > 0 ? (
-          <Box title="Recent" isMain>
-            {desk.recent.map((doc) => (
-              <RecentRow key={doc.id} doc={doc} />
-            ))}
-          </Box>
+          <Recent desk={desk} onMore={openMore} />
         ) : (
           <Words color={theme.onBackgroundMuted}>
             Copy some text or a link anywhere, come back and tap Paste. It starts reading at once. You can
@@ -92,64 +106,79 @@ export default function Home() {
           </Words>
         )}
       </ScrollView>
+      <UnderClock />
       {isHeard && <Dock insets={insets} />}
+      {isMore && <Beside onClose={closeMore} />}
+      <Sheet isOpen={isMore} onClose={closeMore} isAtBottom>
+        <View style={{ paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
+          {more && <RecentKeys doc={more} desk={desk} onDone={closeMore} />}
+        </View>
+      </Sheet>
       <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
     </View>
   );
 }
 
-/** The voice and the colors, each with a page of its own. */
-function Choices({ desk }: { desk: Desk }) {
-  const theme = useTheme();
-  const isGone = desk.voice.from === 'pc' && (desk.pc?.state === 'gone' || desk.pc?.state === 'key');
-  const where =
-    desk.voice.from === 'phone'
-      ? 'The iPhone’s own voice'
-      : isGone
-        ? 'Your PC doesn’t answer. The iPhone reads until then'
-        : desk.voice.from === 'pc'
-          ? 'On your PC'
-          : 'On this iPhone';
+/** Only there while these extras are on. */
+function French() {
+  const { french, recordings } = useExtras();
+  // On iPhone Duo these are in the strip with the clock.
+  const hasTabs = useStrip() !== null;
+  const recording = recordings && (
+    <Key
+      label="Recording"
+      icon="speaker"
+      says="Add a recording with its text"
+      onPress={() => router.push('/recording')}
+      style={styles.way}
+    />
+  );
+  if (!french || hasTabs) return recording && <View style={styles.keys}>{recording}</View>;
   return (
-    <Box title="Voice and colors">
-      <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
-        <Icon name="speaker" color={theme.accent} />
-        <View style={styles.grow}>
-          <Words>{voiceName(desk)}</Words>
-          <Words kind="small" color={isGone ? theme.danger : theme.muted}>
-            {where}
-          </Words>
-        </View>
-      </Row>
-      <Row onPress={() => router.push('/colors')} says={`Colors: ${choiceName(desk.theme)}`}>
-        <Swatch theme={theme} />
-        <Words style={styles.grow}>{choiceName(desk.theme)}</Words>
-      </Row>
-    </Box>
+    <>
+      <View style={styles.keys}>
+        <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
+        <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
+      </View>
+      {/* Three don't fit beside each other on a narrow phone. */}
+      <View style={styles.keys}>
+        <Key label="Lessons" icon="list" onPress={() => router.push('/course')} style={styles.way} />
+        {recording}
+      </View>
+    </>
   );
 }
 
-function RecentRow({ doc }: { doc: Doc }) {
+/** What is read after this one, by itself. */
+function UpNext({ desk: { next, recent } }: { desk: Desk }) {
   const theme = useTheme();
-  const left = Math.max(1, Math.round(doc.minutes * (1 - doc.done)));
-  const said = doc.done >= 1 ? 'Heard to the end' : doc.done > 0 ? `${left} min left` : `${doc.minutes} min`;
+  const docs = next.flatMap((id) => recent.find((doc) => doc.id === id) ?? []);
+  if (docs.length === 0) return null;
   return (
-    <Row
-      onPress={() => void openDoc(doc.id)}
-      says={`${doc.title}. ${said}`}
-      side={
-        <View style={styles.side}>
-          <Key icon="bin" says={`Delete ${doc.title}`} onPress={() => void removeDoc(doc)} />
-        </View>
-      }>
-      <Icon name={doc.kind === 'pages' ? 'file' : 'pad'} color={theme.muted} />
-      <View style={styles.grow}>
-        <Words numberOfLines={2}>{doc.title}</Words>
-        <Words kind="small" color={doc.done >= 1 ? theme.done : theme.muted}>
-          {said}
-        </Words>
-      </View>
-    </Row>
+    <Box title="Up next">
+      {docs.map((doc, at) => (
+        <Row
+          key={doc.id}
+          onPress={() => void openDoc(doc.id)}
+          says={`Number ${at + 1}, ${doc.title}`}
+          side={
+            <View style={styles.side}>
+              <Key
+                icon="close"
+                says={`Take ${doc.title} out of up next`}
+                onPress={() => toggleNext(doc.id)}
+              />
+            </View>
+          }>
+          <Words kind="head" color={theme.accent}>
+            {at + 1}
+          </Words>
+          <Words numberOfLines={2} style={styles.grow}>
+            {doc.title}
+          </Words>
+        </Row>
+      ))}
+    </Box>
   );
 }
 
@@ -157,7 +186,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
   way: { flex: 1, paddingHorizontal: 2 },
-  side: { paddingRight: gap.md },
+  wide: { width: '100%', paddingHorizontal: 2 },
+  name: { textAlign: 'center', marginTop: gap.sm, fontSize: 12 },
+  side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
   keys: { flexDirection: 'row', gap: gap.sm },
 });

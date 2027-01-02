@@ -1,17 +1,28 @@
 diff --git a/node_modules/expo-speech/ios/SpeechModule.swift b/node_modules/expo-speech/ios/SpeechModule.swift
-index ee90632..17f1995 100644
+index ee90632..0276f3f 100644
 --- a/node_modules/expo-speech/ios/SpeechModule.swift
 +++ b/node_modules/expo-speech/ios/SpeechModule.swift
-@@ -9,6 +9,8 @@ let SPEAKING_ERROR = "Exponent.speakingError"
+@@ -9,6 +9,10 @@ let SPEAKING_ERROR = "Exponent.speakingError"
  public final class SpeechModule: Module, SpeechResultHadler {
    private var synthesizer = AVSpeechSynthesizer()
    private var delegate: SpeechDelegate?
 +  // iOS can take minutes for its list of voices, and the shared queue holds up the calls of all modules.
 +  private let voicesQueue = DispatchQueue(label: "expo.modules.speech.voices", qos: .userInitiated)
++  // The first word can take it half a minute too.
++  private let speechQueue = DispatchQueue(label: "expo.modules.speech", qos: .userInitiated)
  
    public func definition() -> ModuleDefinition {
      Name("ExpoSpeech")
-@@ -73,7 +75,7 @@ public final class SpeechModule: Module, SpeechResultHadler {
+@@ -58,7 +62,7 @@ public final class SpeechModule: Module, SpeechResultHadler {
+       }
+ 
+       synthesizer.speak(utterance)
+-    }
++    }.runOnQueue(speechQueue)
+ 
+     AsyncFunction("getVoices") { () -> [VoiceInfo] in
+       let voices = AVSpeechSynthesisVoice.speechVoices()
+@@ -73,23 +77,23 @@ public final class SpeechModule: Module, SpeechResultHadler {
        }
  
        return availableVoicesResult
@@ -20,3 +31,23 @@ index ee90632..17f1995 100644
  
      AsyncFunction("stop") {
        synthesizer.stopSpeaking(at: .immediate)
+-    }
++    }.runOnQueue(speechQueue)
+ 
+     AsyncFunction("pause") {
+       synthesizer.pauseSpeaking(at: .immediate)
+-    }
++    }.runOnQueue(speechQueue)
+ 
+     AsyncFunction("resume") {
+       synthesizer.continueSpeaking()
+-    }
++    }.runOnQueue(speechQueue)
+ 
+     AsyncFunction("isSpeaking") {
+       return synthesizer.isSpeaking
+-    }
++    }.runOnQueue(speechQueue)
+   }
+ 
+   func didStart(utterance: AVSpeechUtterance) {

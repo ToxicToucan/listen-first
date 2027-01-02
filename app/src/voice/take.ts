@@ -8,34 +8,54 @@ import type { VoiceSource } from './source';
 /** The light goes on a little early. Seeing a word after hearing it feels late, and before it doesn't. */
 const early = 0.04;
 
+/** How a line is practiced: said this many times, and then quiet for as long as it takes to say it yourself. */
+export type Practice = { times: number; hasGap: boolean };
+export const noPractice: Practice = { times: 1, hasGap: false };
+/** Seconds between two times. */
+export const betweenTimes = 0.6;
+/** Saying it yourself takes a little longer than the voice does. */
+export const gapFor = (seconds: number) => seconds * 1.25 + 0.6;
+
 export class Take {
   readonly pieces: { sound: Uint8Array; from: number }[] = [];
   seconds = 0;
+  /** How long it takes to say it once. */
+  spoken = 0;
   isDone = false;
   problem: unknown = null;
   /** When each word starts, in order. */
   private readonly times: { word: number; from: number }[] = [];
   private readonly over = new AbortController();
 
-  constructor(source: VoiceSource, voice: string, line: Line, tell: () => void) {
-    void this.fill(source, voice, line, tell);
+  constructor(
+    source: VoiceSource,
+    voice: string,
+    line: Line,
+    tell: () => void,
+    readonly practiced = noPractice,
+  ) {
+    void this.fill(source, voice, line, tell, practiced);
   }
 
-  private async fill(source: VoiceSource, voice: string, line: Line, tell: () => void) {
+  private async fill(source: VoiceSource, voice: string, line: Line, tell: () => void, practice: Practice) {
     const { text, wordAt } = speechOf(line.words);
     try {
       if (text) {
-        for await (const piece of source.say(text, voice, this.over.signal)) {
+        for await (const piece of source.say(text, voice, this.over.signal, line)) {
           if (this.over.signal.aborted) return;
           if ('words' in piece) {
             this.time(piece.words.map(([start, , from]) => ({ word: wordAt(start), from })));
+          } else if ('starts' in piece) {
+            this.time(piece.starts);
           } else {
             this.push(piece.sound);
             tell();
           }
         }
       }
-      if (line.rest > 0) this.push(new Uint8Array(Math.round((line.rest * bytesPerSecond) / 2) * 2));
+      this.spoken = this.seconds;
+      this.practice(practice);
+      if (line.rest > 0) this.pause(line.rest);
       this.isDone = true;
     } catch (error) {
       this.problem = error;
@@ -53,6 +73,22 @@ export class Take {
       else this.times.push({ word, from });
     });
   }
+
+  /** The same sound again, with the times of its words. */
+  private practice({ times, hasGap }: Practice) {
+    if (this.spoken === 0) return;
+    const [pieces, words] = [[...this.pieces], [...this.times]];
+    for (let time = 1; time < times; time++) {
+      this.pause(betweenTimes);
+      const shift = this.seconds;
+      for (const { word, from } of words) this.times.push({ word, from: from + shift });
+      for (const { sound } of pieces) this.push(sound);
+    }
+    if (hasGap) this.pause(gapFor(this.spoken));
+  }
+
+  private pause = (seconds: number) =>
+    this.push(new Uint8Array(Math.round((seconds * bytesPerSecond) / 2) * 2));
 
   private push(sound: Uint8Array) {
     this.pieces.push({ sound, from: this.seconds });

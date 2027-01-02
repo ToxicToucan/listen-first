@@ -1,4 +1,4 @@
-import { linesOf, paragraphsOf } from '@/domain/text';
+import { linesIn, linesOf, paragraphsOf } from '@/domain/text';
 import { Narrator } from '@/voice/narrator';
 import { CantSay, nobody, type VoiceSource } from '@/voice/source';
 
@@ -106,4 +106,67 @@ describe('a text with French in it', () => {
     expect(said.filter((one) => one === 'phone')).toHaveLength(1);
     expect(said.at(-1)).toBe('emma');
   });
+});
+
+test('the iPhone’s voice repeats only the French', async () => {
+  mockSaid.length = 0;
+  const narrator = new Narrator();
+  narrator.setPractice({ times: 2, hasGap: false });
+  narrator.open(
+    linesOf(paragraphsOf('This is the first one. Voilà la deuxième, avec un chat.'), 'c'),
+    'Test',
+  );
+  narrator.play();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(narrator.now.status).toBe('finished');
+  expect(mockSaid).toEqual([
+    'phone: This is the first one.',
+    'phone: Voilà la deuxième, avec un chat.',
+    'phone: Voilà la deuxième, avec un chat.',
+  ]);
+});
+
+test('something said by itself tells its word, goes through all its lines, and ends', async () => {
+  mockSaid.length = 0;
+  const narrator = new Narrator();
+  narrator.choose({ voices: [{ source: good('kokoro'), voice: '' }], phoneVoice: null });
+  narrator.open(lines, 'Test');
+  const sample = linesIn('First thing. Second thing.', 'en', 'en');
+  narrator.preview(sample);
+  expect(narrator.now).toMatchObject({ sample: 'en.0', sampleLine: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(mockSaid.filter((one) => /thing/.test(one))).toEqual([
+    'kokoro: First thing.',
+    'kokoro: Second thing.',
+  ]);
+  expect(narrator.now).toMatchObject({ sample: null, line: 0, status: 'idle' });
+
+  // Without a French voice the phone says it.
+  narrator.preview(linesIn('Une chose. Une autre.', 'fr', 'fr'));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(mockSaid.slice(-2)).toEqual(['phone: Une chose.', 'phone: Une autre.']);
+  narrator.preview(sample);
+  narrator.hush();
+  expect(narrator.now.sample).toBe(null);
+});
+
+test('says lines that only come while it talks, and waits for them', async () => {
+  const narrator = new Narrator();
+  narrator.choose({ voices: [{ source: good('kokoro'), voice: '' }], phoneVoice: null });
+  const [one, two] = linesIn('Early line. Late line.', 'en', 'en');
+  for (const language of ['en', 'fr'] as const) {
+    let isThere = false;
+    mockSaid.length = 0;
+    const lines = [one, two].map((line) => ({ ...line, language }));
+    narrator.previewFrom('whole', 3, (at) =>
+      at === 3 ? lines[0] : at === 4 ? (isThere ? lines[1] : undefined) : null,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(mockSaid).toHaveLength(1);
+    expect(narrator.now.sample).toBe('whole');
+    isThere = true;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(mockSaid.map((said) => said.split(': ')[1])).toEqual(['Early line.', 'Late line.']);
+    expect(narrator.now.sample).toBe(null);
+  }
 });

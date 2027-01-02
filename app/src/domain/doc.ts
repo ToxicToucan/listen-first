@@ -1,9 +1,16 @@
 /** What can be read: a text in sections, or pages with pictures of them. */
 
+import { withHeard, type Recording } from './heard';
 import { linesOf, type Line, type Paragraph } from './text';
 
 /** One paste, one web page or one chapter. */
-export type Section = { id: string; title: string; paragraphs: Paragraph[] };
+export type Section = {
+  id: string;
+  title: string;
+  paragraphs: Paragraph[];
+  /** Someone says it in a recording. */
+  recording?: Recording;
+};
 
 export type Doc = {
   id: string;
@@ -18,7 +25,7 @@ export type Doc = {
   minutes: number;
   /** Pages in the file. 0 for a text. */
   total: number;
-  /** The PDF, by its name in the folder of the pages, so reading it in can go on later. */
+  /** The PDF or the recording, by its name in the folder of the pages. Reading in a PDF can go on later. */
   source: string | null;
 };
 /**
@@ -27,10 +34,24 @@ export type Doc = {
  */
 export type Place = { line: string; word: number; letter: number | null; near: string | null };
 
-/** What a paste does. A new one is the usual, and what was open waits in Recent. */
-export type PasteMode = 'new' | 'add';
+/** What something new does while another thing is read: it starts at once, or lets that end first. */
+export type PasteMode = 'new' | 'next';
+export const pasteModes: PasteMode[] = ['new', 'next'];
 
-export const sectionLines = (section: Section): Line[] => linesOf(section.paragraphs, section.id);
+/** A line that was marked while listening, with a note when there is one. */
+export type Mark = { id: string; doc: string; at: number; place: Place; text: string; note: string };
+
+const matched = new WeakMap<Recording, { paragraphs: Paragraph[]; lines: Line[] }>();
+export function sectionLines({ id, paragraphs, recording }: Section): Line[] {
+  const lines = linesOf(paragraphs, id);
+  if (!recording) return lines;
+  // To find the words of an hour takes a moment, and the lines are asked for often.
+  const known = matched.get(recording);
+  if (known?.paragraphs === paragraphs) return known.lines;
+  const found = withHeard(lines, recording);
+  matched.set(recording, { paragraphs, lines: found });
+  return found;
+}
 
 /** An address by itself is a page to fetch, not a text to read. */
 export function addressIn(pasted: string): string | null {

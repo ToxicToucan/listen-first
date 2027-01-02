@@ -170,6 +170,8 @@ private struct Finder {
     (UTType("org.openxmlformats.wordprocessingml.document"), "docx"),
     (UTType("org.idpf.epub-container"), "epub"),
     (.image, ""),
+    (.audio, ""),
+    (.movie, ""),
     (UTType("net.daringfireball.markdown"), "md"),
     (.html, "html"),
     (.plainText, "txt"),
@@ -205,7 +207,7 @@ private struct Finder {
       // Words that were selected are plain text too. Only a file has a name of its own.
       let isWords = kind == .plainText || kind == .html
       if isWords && !provider.registeredTypeIdentifiers.contains(UTType.fileURL.identifier) { continue }
-      let last = ending.isEmpty ? (UTType(type)?.preferredFilenameExtension ?? "jpg") : ending
+      let last = ending.isEmpty ? (UTType(type)?.preferredFilenameExtension ?? (kind == .image ? "jpg" : "m4a")) : ending
       let place = "\(number).\(last)"
       let title = provider.suggestedName ?? ""
       if await copy(type, from: provider, to: folder.appendingPathComponent(place)) {

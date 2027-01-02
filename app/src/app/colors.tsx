@@ -1,42 +1,21 @@
 /** Picks a theme. The words on top show at once how the light looks in it. */
 
-import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { setTheme } from '@/state/desk';
-import { Box, Icon, Key, Row, Words } from '@/ui/parts';
+import { Page } from '@/ui/page';
+import { Box, Icon, Row, Words } from '@/ui/parts';
 import { Swatch } from '@/ui/swatch';
 import { choiceName, gap, resolveTheme, themeIds, useTheme } from '@/ui/theme';
 import { useDesk } from '@/ui/use-desk';
 
 export default function Colors() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const phoneIsDark = useColorScheme() !== 'light';
   const { theme: picked } = useDesk();
   const current = themeIds.find((id) => id === picked) ?? 'auto';
   return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: Math.max(insets.top, 20),
-          paddingBottom: insets.bottom + 40,
-          paddingLeft: gap.lg + insets.left,
-          paddingRight: gap.lg + insets.right,
-        },
-      ]}>
-      <View style={styles.head}>
-        <Key
-          icon="back"
-          says="Back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
-        <Words kind="title" accessibilityRole="header">
-          Colors
-        </Words>
-      </View>
+    <Page title="Colors">
       <Box title="How it reads">
         <Words style={styles.words}>
           What was read stays plain.{' '}
@@ -71,13 +50,11 @@ export default function Colors() {
         Solarized Light are based on the open-source editor themes with those names. Their makers are not
         connected with this app.
       </Words>
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },
   words: { padding: gap.md },
   grow: { flex: 1 },
 });

@@ -24,8 +24,18 @@ declare class Pokka extends NativeModule {
   isSupported(): boolean;
   /** Opens the voice, which is quick. It throws when a file is missing or broken. */
   prepare(folder: string): Promise<void>;
-  /** Starts to say a text under a number of its own. `next` gives what was made since the last time, as in pieces.ts. */
-  start(id: number, folder: string, speaker: string, text: string): void;
+  /**
+   * Starts to say a text under a number of its own. A temperature of 0 is the usual one, and `finish` is empty or
+   * has the eight numbers of PokkaFinish in pokka.h. `next` gives what was made since the last time, as in pieces.ts.
+   */
+  start(
+    id: number,
+    folder: string,
+    speaker: string,
+    text: string,
+    temperature: number,
+    finish: number[],
+  ): void;
   next(id: number): Promise<Uint8Array>;
   stop(id: number): void;
   rest(): Promise<void>;

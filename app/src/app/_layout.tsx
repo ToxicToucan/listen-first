@@ -7,33 +7,59 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { copyByItself } from '@/state/backup';
+import { tryAgain } from '@/state/keep';
 import { narrator, lookForPc, lookForShared, lookForWanted, onWanted, start, takeWanted } from '@/state/desk';
+import { watchMotion } from '@/state/buzz';
 import { useDesk } from '@/ui/use-desk';
+import { Shut } from '@/ui/shut';
+import { StripTabs } from '@/ui/strip';
+import { VoiceSheet } from '@/ui/voice-sheet';
 import { useTheme } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function Layout() {
   const theme = useTheme();
-  const { isReady } = useDesk();
+  const { isReady, isShut } = useDesk();
   const [hasFonts, fontError] = useFonts({
     DepartureMono: require('../../assets/fonts/DepartureMono-Regular.otf'),
     PlexMono: IBMPlexMono_400Regular,
+    Sounds: require('../../assets/fonts/NotoSansMono-Sounds.ttf'),
   });
   const isShown = isReady && (hasFonts || !!fontError);
 
+  useEffect(watchMotion, []);
   useEffect(() => {
-    void start().then(lookForShared).then(lookForWanted);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Not at once, because what someone came for goes first.
+    const copySoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void copyByItself(() => narrator.now.status === 'playing'), 15_000);
+    };
+    const open = () =>
+      start()
+        .then(lookForShared)
+        .then(lookForWanted)
+        .catch(() => undefined);
+    void open();
     const listener = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       narrator.wake();
-      void lookForShared().then(lookForWanted);
+      void tryAgain();
+      void open();
       void lookForPc();
+      copySoon();
     });
-    return () => listener.remove();
+    copySoon();
+    return () => {
+      listener.remove();
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
+    if (isShut) void SplashScreen.hideAsync();
     if (!isShown) return;
     void SplashScreen.hideAsync();
     const go = () => {
@@ -43,16 +69,23 @@ export default function Layout() {
     };
     go();
     return onWanted(go);
-  }, [isShown]);
+  }, [isShown, isShut]);
 
+  if (isShut && !isReady) return <Shut />;
   if (!isShown) return null;
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: theme.background },
-        statusBarStyle: theme.statusBar,
-      }}
-    />
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          // From iOS 26 a swipe to the right goes back from anywhere, and took the line in the bar out of the hand.
+          fullScreenGestureEnabled: false,
+          contentStyle: { backgroundColor: theme.background },
+          statusBarStyle: theme.statusBar,
+        }}
+      />
+      <StripTabs />
+      <VoiceSheet />
+    </>
   );
 }

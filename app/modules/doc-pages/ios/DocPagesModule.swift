@@ -9,18 +9,30 @@ public final class DocPagesModule: Module {
   /// The PDF that was asked for last stays open, because its pages are asked for one after another.
   private var opened: (address: URL, document: PDFDocument)?
 
+  /// Reading a photo can take seconds. On the queue that all modules share, a tap on Pause would wait for it.
+  private let work = DispatchQueue(label: "doc-pages", qos: .userInitiated)
+
   public func definition() -> ModuleDefinition {
     Name("DocPages")
 
     AsyncFunction("count") { (file: URL) throws -> Int in
       try self.document(file).pageCount
-    }
+    }.runOnQueue(work)
 
-    /// `number` starts at 0. `picture` is where the picture goes.
-    AsyncFunction("page") { (file: URL, number: Int, picture: URL) throws -> [String: Any] in
+    /// The words of a page. `number` starts at 0.
+    AsyncFunction("page") { (file: URL, number: Int) throws -> [String: Any] in
       guard let page = try self.document(file).page(at: number) else { throw PageProblem("That page isn't there.") }
-      return try autoreleasepool { try Self.read(page, picture: picture) }
-    }
+      return try autoreleasepool { try Self.read(page) }
+    }.runOnQueue(work)
+
+    /// The picture of a page, for when it is looked at. A long book would fill the iPhone with them.
+    AsyncFunction("draw") { (file: URL, number: Int, picture: URL) throws in
+      guard let page = try self.document(file).page(at: number) else { throw PageProblem("That page isn't there.") }
+      try autoreleasepool {
+        let (_, size) = try Self.sizes(of: page)
+        try Self.draw(page, size: size).jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
+      }
+    }.runOnQueue(work)
 
     AsyncFunction("photo") { (file: URL, picture: URL) throws -> [String: Any] in
       guard let image = UIImage(contentsOfFile: file.path) else { throw PageProblem("That picture can't be opened.") }
@@ -32,7 +44,7 @@ public final class DocPagesModule: Module {
         try upright.jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
         return Self.answer(size, try Self.look(at: upright, size: size))
       }
-    }
+    }.runOnQueue(work)
   }
 
   private func document(_ file: URL) throws -> PDFDocument {
@@ -58,22 +70,78 @@ public final class DocPagesModule: Module {
     }
   }
 
-  private static func read(_ page: PDFPage, picture: URL) throws -> [String: Any] {
+  private static func sizes(of page: PDFPage) throws -> (box: CGRect, size: CGSize) {
     let box = page.bounds(for: .cropBox)
     let isTurned = page.rotation % 180 != 0
     let size = isTurned ? CGSize(width: box.height, height: box.width) : box.size
     guard size.width > 0, size.height > 0 else { throw PageProblem("That page is empty.") }
+    return (box, size)
+  }
+
+  private static func draw(_ page: PDFPage, size: CGSize) -> UIImage {
     // Sharp enough for a page as wide as an open iPhone Duo, and a little closer.
     let scale = min(3, max(1, 1600 / size.width))
-    let image = draw(size, scale: scale) { context in
+    return draw(size, scale: scale) { context in
       context.translateBy(x: 0, y: size.height)
       context.scaleBy(x: 1, y: -1)
       page.draw(with: .cropBox, to: context)
     }
-    try image.jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
+  }
+
+  private static func read(_ page: PDFPage) throws -> [String: Any] {
+    let (box, size) = try sizes(of: page)
     let rows = words(on: page, box: box, size: size)
-    // A scan has no words of its own, so they are read off the picture.
-    return answer(size, rows.isEmpty ? try look(at: image, size: size) : rows)
+    let own = letters(in: rows)
+    // A scan has no words of its own, so they are read off the picture. Some only have the line that a library
+    // put above it, and in some files the words come out as signs that mean nothing.
+    guard own.count < 200 || own.strange * 5 > own.count else { return answer(size, rows) }
+    guard rows.isEmpty || own.strange * 5 > own.count || hasLargePicture(page) else { return answer(size, rows) }
+    let seen = try look(at: draw(page, size: size), size: size)
+    let isBetter = own.strange * 5 > own.count ? !seen.isEmpty : letters(in: seen).count > own.count * 2
+    return answer(size, isBetter ? seen : rows)
+  }
+
+  /// How many letters were found, and how many of them stand for nothing outside of their own file.
+  private static func letters(in rows: [[[String: Any]]]) -> (count: Int, strange: Int) {
+    var (count, strange) = (0, 0)
+    for case let text as String in rows.joined().map({ $0["text"] }) {
+      for letter in text.unicodeScalars {
+        count += 1
+        if letter.value < 32 || letter.value == 0xFFFD || letter.properties.generalCategory == .privateUse { strange += 1 }
+      }
+    }
+    return (count, strange)
+  }
+
+  /// True when a picture as large as a scanned page is on it.
+  private static func hasLargePicture(_ page: PDFPage) -> Bool {
+    var holder = page.pageRef?.dictionary
+    // A page can have its pictures listed in what it belongs to.
+    for _ in 0..<8 {
+      guard let found = holder else { return false }
+      var resources: CGPDFDictionaryRef?
+      var pictures: CGPDFDictionaryRef?
+      if CGPDFDictionaryGetDictionary(found, "Resources", &resources), let resources {
+        guard CGPDFDictionaryGetDictionary(resources, "XObject", &pictures), let pictures else { return false }
+        var isLarge = false
+        CGPDFDictionaryApplyBlock(pictures, { _, object, _ in
+          var stream: CGPDFStreamRef?
+          var kind: UnsafePointer<CChar>?
+          var (width, height): (CGPDFInteger, CGPDFInteger) = (0, 0)
+          guard CGPDFObjectGetValue(object, .stream, &stream), let stream,
+            let about = CGPDFStreamGetDictionary(stream),
+            CGPDFDictionaryGetName(about, "Subtype", &kind), let kind, String(cString: kind) == "Image",
+            CGPDFDictionaryGetInteger(about, "Width", &width), CGPDFDictionaryGetInteger(about, "Height", &height)
+          else { return true }
+          isLarge = width * height > 500_000
+          return !isLarge
+        }, nil)
+        return isLarge
+      }
+      var parent: CGPDFDictionaryRef?
+      holder = CGPDFDictionaryGetDictionary(found, "Parent", &parent) ? parent : nil
+    }
+    return false
   }
 
   /// The words of a PDF, row by row. Each word is asked for its place as a selection. `characterBounds` counts

@@ -21,8 +21,8 @@ public final class PokkaModule: Module {
       }
     }.runOnQueue(calls)
 
-    Function("start") { (id: Int, folder: URL, speaker: String, text: String) in
-      self.voice.start(id, text, by: speaker, from: folder)
+    Function("start") { (id: Int, folder: URL, speaker: String, text: String, temperature: Double, finish: [Double]) in
+      self.voice.start(id, text, by: speaker, from: folder, temperature: temperature, finish: finish)
     }
 
     AsyncFunction("next") { (id: Int, promise: Promise) in

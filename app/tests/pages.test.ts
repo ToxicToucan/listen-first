@@ -70,7 +70,7 @@ test('one column is plain, and a sentence goes on overleaf', () => {
   const second = page(
     ['bell rang twice.', 'Then they all ran.'].map((text, n) => row(text, 60, 80 + n * 14)),
   );
-  const readings = [first, second].map(readingOf);
+  const readings = [first, second].map((page) => readingOf(page));
   expect(readings.every(isPlain)).toBe(true);
   const lines = pageLines([first, second], readings);
   expect(lines[0].text).toBe(
@@ -115,4 +115,44 @@ test('mends rows that came in parts, also ones cut inside a word, and leaves col
   const said = (all: Row[]) => all.map(({ words }) => words.map(({ text }) => text).join(' ')).sort();
   expect(said(mendRows(cut))).toEqual(said(rows));
   expect(readingOf(page(mendRows(cut))).areas).toHaveLength(2);
+});
+
+test('a title of two rows is one, and the marks of notes are neither a block nor read', () => {
+  const one = page([
+    row('The last lamp that burned', 120, 40, 20),
+    row('on Gull Point', 170, 62, 20),
+    row('*', 262, 98, 6),
+    ...left.map((text, number) => row(text, 50, 100 + number * 14)),
+    row('3', 210, 112, 6),
+  ]);
+  const reading = readingOf(one);
+  expect(reading.areas).toHaveLength(2);
+  expect(pageLines([one], [reading]).map(({ text }) => text)).toEqual([
+    'The last lamp that burned on Gull Point',
+    left.join(' '),
+  ]);
+});
+
+test('each entry of a table of contents stands by itself', () => {
+  const one = page([row('Lamps ........ 2', 50, 100), row('Oil ........ 14', 50, 114)]);
+  const two = page([row('Lamps', 50, 100), ...left.map((text, number) => row(text, 50, 130 + number * 14))]);
+  const lines = pageLines([one, two], [readingOf(one), readingOf(two)]);
+  expect(lines.map(({ text }) => text).slice(0, 3)).toEqual(['Lamps ........ 2', 'Oil ........ 14', 'Lamps']);
+});
+
+test('a long book without a full stop is ready in time', () => {
+  const pages = Array.from({ length: 150 }, () =>
+    page(
+      Array.from({ length: 30 }, (_, at) =>
+        row('the lamp turned all night and nobody saw it', 50, 80 + at * 14),
+      ),
+    ),
+  );
+  const began = Date.now();
+  const lines = pageLines(
+    pages,
+    pages.map((one) => readingOf(one)),
+  );
+  expect(Date.now() - began).toBeLessThan(5000);
+  expect(lines.flatMap(({ spots }) => spots)).toHaveLength(150 * 30 * 9);
 });

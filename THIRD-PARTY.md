@@ -5,7 +5,9 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 ## In the app
 
 - **Departure Mono**, copyright 2022–2024 Helena Zhang. SIL Open Font License 1.1, in [app/assets/fonts/DepartureMono-LICENSE.txt](app/assets/fonts/DepartureMono-LICENSE.txt).
+- **Noto Sans Mono**, copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic). Only the letters for sounds (IPA) are in the app. SIL Open Font License 1.1, in [app/assets/fonts/NotoSansMono-LICENSE.txt](app/assets/fonts/NotoSansMono-LICENSE.txt).
 - **IBM Plex Mono**, copyright 2017 IBM Corp. with Reserved Font Name "Plex". [SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt). It is installed as a package.
+- **fzstd**, copyright 2020 Arjun Barrett. MIT License. It is installed as a package, and opens newer decks from Anki.
 - **PDF.js**, by Mozilla. Apache License 2.0. `app/public/pdf.worker.min.mjs` is a copy from the package, for the browser preview.
 - **expo-speech**, copyright 650 Industries. MIT License. `app/patches` has our change.
 - **kokoro-coreml**, by Matt Mireles. Apache License 2.0. `app/pods/KokoroVoice.podspec` says which parts are used.
@@ -15,6 +17,7 @@ These keep their own licenses. Packages from npm and PyPI are listed in `app/pac
 - **Reaper Dramatic**, a voice of our own for Pokka, was made from sound that Fish Audio's Drama 3 made in our own voice. Built with Fish Audio. [Fish Audio Community License 1.0](https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE). The files are `reaper-dramatic.bin` in `app/assets/voices/pokka` and its sample.
 - **Short samples** made with Kokoro-82M, Phonon 31M and Pokka Mini, in `app/assets/voices/samples`.
 - **CMU Pronouncing Dictionary**, copyright 1993-2015 Carnegie Mellon University. Its license is in [app/assets/voices/CMUDICT-LICENSE.txt](app/assets/voices/CMUDICT-LICENSE.txt). The first way to say each word is kept, in `words.txt`.
+- **Wiktionary**, by its writers, taken out by [Wiktextract](https://github.com/tatuylonen/wiktextract) (Tatu Ylonen). [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so is `app/assets/french/words.txt`, which is made from it: French words with their kinds and English meanings. Changed: only common words, short meanings and no examples are kept. `scripts/french-dictionary.py` does that, with the word counts of **wordfreq** by Robyn Speer (data CC BY-SA 4.0) to tell which words are common. `app/assets/french/sounds.txt` is made from it too, by `scripts/french-sounds.py`, under the same license: how each of these words sounds. Changed: in the signs of the lessons, and a form that always sounds like another one has its sound.
 - **g2p_en**, by Kyubyong Park and Jongseok Park. Apache License 2.0. Its small network guesses how names sound. Its numbers are stored in fewer bits, in `letters.bin`.
 - **The styles of six speakers of Kokoro-82M**, by hexgrad. Apache License 2.0. Stored in fewer bits.
 

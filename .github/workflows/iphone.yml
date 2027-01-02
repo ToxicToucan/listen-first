@@ -8,7 +8,7 @@ on:
     inputs:
       task:
         type: choice
-        options: [simulator, build-ipa]
+        options: [simulator, build-ipa, sound, hearing]
         default: simulator
       runner:
         description: Which Mac. GitHub can be out of the newer ones for hours.
@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: app/simulator-app
-          key: simulator-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'app/patches/**', 'app/plugins/**', 'app/pods/**', 'app/modules/**', 'pokka/**') }}
+          key: simulator-2-${{ hashFiles('app/src/**', 'app/assets/**', 'app/app.json', 'app/package-lock.json', 'app/patches/**', 'app/plugins/**', 'app/pods/**', 'app/modules/**', 'pokka/**') }}
       # The voice Pokka is written in Rust. It is only built again when its folder changes.
       - id: pokka
         if: steps.built.outputs.cache-hit != 'true'
@@ -85,6 +85,8 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
+          # A simulator has no translator, so the pages for it get made-up sentences there, and only there.
+          if [ "$TASK" = simulator ]; then export EXPO_PUBLIC_MADE_UP=yes; fi
           cd ios
           workspace=$(ls -d *.xcworkspace)
           if [ "$TASK" = simulator ]; then
@@ -140,6 +142,57 @@ jobs:
             base64 -i small.jpg | fold -w 1000
             echo "screen-end"
           done
+
+  # Plays and pauses thousands of times in a minute, to see that the app never has to wait for the sound.
+  sound:
+    name: Try the sound
+    if: inputs.task == 'sound'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Play and pause
+        working-directory: .
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone.*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" >/dev/null
+          build() { xcrun -sdk iphonesimulator swiftc -swift-version 5 -O -target "$(uname -m)-apple-ios18.0-simulator" "$@"; }
+          ios=app/modules/stream-player/ios
+          xcrun -sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios18.0-simulator" -c $ios/SoundAttempt.m -o "$RUNNER_TEMP/attempt.o"
+          build -suppress-warnings -D JAM -import-objc-header $ios/SoundAttempt.h "$RUNNER_TEMP/attempt.o" $ios/SoundRow.swift scripts/sound-stress/main.swift -o "$RUNNER_TEMP/new"
+          xcrun simctl spawn "$device" "$RUNNER_TEMP/new" 120
+
+  # Lets Apple's recognizer write down French that someone wrote down before, to know how good it is. A simulator
+  # doesn't have it, so this runs on the Mac itself.
+  hearing:
+    name: Try writing down French
+    if: inputs.task == 'hearing'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build it
+        run: |
+          sw_vers; xcodebuild -version
+          ios=app/modules/own-audio/ios
+          xcrun swiftc -swift-version 5 -O $ios/SoundFile.swift $ios/Hearing.swift scripts/hearing/main.swift -o "$RUNNER_TEMP/hearing"
+      - name: Get the recordings
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy soundfile
+          "$RUNNER_TEMP/venv/bin/python" scripts/hearing/samples.py samples 100
+      # What it heard is in the log, each file as one line.
+      - name: Write them down
+        run: '"$RUNNER_TEMP/hearing" fr-FR samples/long.wav samples/clip*.wav'
+      - name: What was said
+        if: always()
+        run: cat samples/truth.json
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:

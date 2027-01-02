@@ -76,3 +76,40 @@ test('makes lines with IDs of their own, and a title', () => {
     ),
   ).toMatch(/…$/);
 });
+
+test('reads what ChatGPT and mail programs give: a table, steps and a quote that was cut', () => {
+  const pasted = `| Name | Price |
+|------|------:|
+| Lamp | $4 |
+
+1. Fill the lamp. Then wait.
+
+> The crank is broken again and we need to get a new one before the storm that
+> is coming on Friday.
+> Thanks,
+> Orla`;
+  expect(linesOf(paragraphsOf(pasted), 'x').map(({ text }) => text)).toEqual([
+    'Name, Price',
+    'Lamp, $4',
+    '1. Fill the lamp.',
+    'Then wait.',
+    'The crank is broken again and we need to get a new one before the storm that is coming on Friday.',
+    'Thanks,',
+    'Orla',
+  ]);
+});
+
+it('goes on after initials and stops after a country', () => {
+  expect(
+    sentencesOf('J.R.R. Tolkien left the U.S. The U.N. General Assembly met at 5 P.M. He spoke.'),
+  ).toEqual(['J.R.R. Tolkien left the U.S.', 'The U.N. General Assembly met at 5 P.M.', 'He spoke.']);
+});
+
+it('names a picture or a key that came as letters once', () => {
+  const letters = Array.from({ length: 90 }, (_, at) => `aB${at % 10}xQ7/Zk+`).join('');
+  const said = (text: string) => linesOf(paragraphsOf(text), 'a').map((line) => speechOf(line.words).text);
+  expect(said(`Look ${letters} here.`).filter(Boolean)).toEqual(['Look a long code', 'here.']);
+  expect(said('Open GL-iNet-MT3000-Travel-Router-User-Manual-2024 now.')).toEqual([
+    'Open GL-iNet-MT3000-Travel-Router-User-Manual-2024 now.',
+  ]);
+});

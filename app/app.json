@@ -15,10 +15,14 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Finds your PC on the Wi-Fi at home, so its voices can read to you.",
+        "NSLocalNetworkUsageDescription": "Finds your PC, so its voices can read to you.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
-          "NSAllowsLocalNetworking": true
+          "NSAllowsArbitraryLoadsInWebContent": true,
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "100.64.0.0/10": { "NSExceptionAllowsInsecureHTTPLoads": true }
+          }
         },
         "UIBackgroundModes": ["audio"],
         "LSSupportsOpeningDocumentsInPlace": false,
@@ -34,8 +38,38 @@
               "public.plain-text",
               "net.daringfireball.markdown",
               "public.html",
-              "public.image"
+              "public.image",
+              "public.audio",
+              "public.movie"
             ]
+          },
+          {
+            "CFBundleTypeName": "Backup of Alter Vox",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": ["com.toxictoucan.altervox.backup"]
+          },
+          {
+            "CFBundleTypeName": "Deck from Anki",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.toxictoucan.altervox.deck"]
+          }
+        ],
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.toxictoucan.altervox.backup",
+            "UTTypeDescription": "Backup of Alter Vox",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": { "public.filename-extension": ["altervox"] }
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.toxictoucan.altervox.deck",
+            "UTTypeDescription": "Deck from Anki",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": { "public.filename-extension": ["apkg"] }
           }
         ]
       }
@@ -59,7 +93,7 @@
         {
           "photosPermission": "Reads the words on a photo that you pick.",
           "cameraPermission": "Takes a photo of a page, to read its words aloud.",
-          "microphonePermission": false
+          "microphonePermission": "Records a sentence you say, so you can hear it next to the French voice. Only while you tap Record, and it stays on this iPhone."
         }
       ],
       [
