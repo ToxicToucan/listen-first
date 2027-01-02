@@ -52,7 +52,7 @@ export default function Backup() {
         </View>
       </Box>
       <ByItself backups={backups} percent={percent} />
-      <Box title="Bring back">
+      <Box title="From a backup">
         <View style={styles.box}>
           <Words>It only adds what isn’t here. What is on this iPhone stays as it is.</Words>
           <Key label="Pick a backup" isDisabled={isBusy} onPress={() => void pickFile()} />

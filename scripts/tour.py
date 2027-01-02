@@ -1181,6 +1181,47 @@ def _():
     home()
 
 
+@check("Puts a copy in a folder by itself")
+def _():
+    tap("Settings")
+    scroll_to("Save everything", times=12)
+    tap("Save everything")
+    scroll_to("Pick a folder", times=6)
+    tap("Pick a folder")
+    time.sleep(6)
+    shot("folder-picker")
+    print("in the picker:", [label for label, _ in elements()][:40], flush=True)
+    for name in ("Browse", "On My iPhone"):
+        if find(name):
+            tap(name)
+            time.sleep(2)
+    shot("folder-there")
+    tap("Open")
+    time.sleep(3)
+    shot("folder-picked")
+    tap("Copy now")
+    expect("Last copy", 60)
+    shot("folder-copied")
+    devices = Path.home() / "Library/Developer/CoreSimulator/Devices" / udid / "data/Containers"
+    copies = [one for one in devices.rglob("Alter Vox auto *.altervox") if "Caches" not in one.parts]
+    print("copies:", [(one.name, one.stat().st_size) for one in copies], flush=True)
+    assert copies and all(zipfile.is_zipfile(one) for one in copies), "there is no whole copy"
+    halves = list(devices.rglob(".half-*"))
+    assert not halves, f"this was left behind: {halves}"
+    # The bookmark has to open the folder again after a start.
+    simctl("terminate", bundle)
+    simctl("launch", bundle)
+    expect("Write something to hear", 60)
+    tap("Settings")
+    scroll_to("Save everything", times=12)
+    tap("Save everything")
+    scroll_to("Copy now", times=6)
+    assert not find("The folder can’t be reached"), "the folder is gone after a start"
+    tap("Stop")
+    expect("Pick a folder")
+    home()
+
+
 @check("Changes the colors")
 def _():
     tap("Settings")

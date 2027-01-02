@@ -11,15 +11,15 @@
 | Listening | Paste, share, links, the lit word, speed, skips, loop, sleep timer, lock screen, Shortcuts | In use. The new sound player needs more time |
 | Voices | 29 on the phone, voices from files, larger ones from a PC | In use. The PC away from home is open |
 | Documents | PDF, Word, EPUB, web pages, photos, columns in a chosen order, drawn boxes | In part |
-| Library | Recent, Up next, Find in the open text, marks with notes | In part |
+| Library | Recent with pins, Up next, search in all texts, marks with notes, deleted texts, backup | In part. Backup, search and pins are open |
 | Comics | Bubbles in order, manga, French bubbles in English | Open |
 | Translate | Matching colors, Literal, words under words, the whole text in both languages | In use. File 110 is open |
 | Words | Dictionary, sound in two spellings, Anki decks, My words, Say it first, New, Learning and Known | A real deck works. The rest is open |
-| Lessons | 135 lessons from A1 to B1, 1,000 lessons for single words | Open. No French speaker has read them |
+| Lessons | 193 lessons from A1 to B2, 1,000 lessons for single words | Open. No French speaker has read them |
 
 ## Being made
 
-- [ ] B2 lessons
+- [x] B2 lessons
 - [ ] Real French speech with its text
 - [ ] Recording yourself after the voice
 - [ ] Checks of file 110 on the iPhone
@@ -32,14 +32,14 @@ Size: S is a small part of a build, M a feature of its own, L a large project. "
 
 ### Keeping the library safe
 
-There is no backup yet. Until there is, a new copy of the app with another signature starts empty, and deleting the app deletes everything.
+Deleting the app deletes everything, and a new copy with another signature starts empty. So bring a backup back in the new copy before the old one goes.
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A1 | Backup and restore in one file: texts, marks, notes, words, lesson progress, sayings | M | Being made | |
-| A2 | A backup that saves itself to a folder, as P1 in Press Pause | S | Approved 2 January 2027 | Next |
-| A3 | A page of deleted texts, which stay until it is emptied. Now they go after a day | S | Approved 2 January 2027 | Next |
-| A4 | A message and another try when something can't be saved or the library doesn't open | S | Approved 2 January 2027 | Next |
+| A1 | Backup and restore in one file: texts, marks, notes, words, lesson progress, sayings | M | Built, not on the iPhone yet | |
+| A2 | A backup that saves itself to a folder, as P1 in Press Pause | S | Built, not on the iPhone yet | |
+| A3 | A page of deleted texts, which stay until it is emptied | S | Built, not on the iPhone yet | |
+| A4 | A message and another try when something can't be saved or the library doesn't open | S | Built, not on the iPhone yet | |
 | A5 | A page with what takes up space, and a way to clear each | S | Listed | Soon |
 | A6 | Downloaded voices in a place that iOS doesn't empty | S | New | Soon |
 
@@ -47,7 +47,7 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A7 | B1 and B2 lessons | L | Being made | |
+| A7 | B1 and B2 lessons | L | Built, not on the iPhone yet | |
 | A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | Approved 2 January 2027 | Next |
 | A9 | Real French speech with its text | M | Being made | |
 | A10 | Recording yourself and comparing | S | Being made | |
@@ -78,8 +78,8 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A28 | One large key on Home that goes on with the last text | S | Approved 2 January 2027 | Next |
-| A29 | Voice and speed for each text | S | Approved 2 January 2027 | Next |
+| A28 | One large key on Home that goes on with the last text | S | Built, not on the iPhone yet | |
+| A29 | Voice and speed for each text | S | Built, not on the iPhone yet | |
 | A30 | Time left in the chapter, beside the whole text | S | Listed | Soon |
 | A31 | Go on by itself after a call, from the start of the sentence | S | Listed | Soon |
 | A32 | Choose what the buttons of headphones do | S | Listed | Soon |
@@ -92,8 +92,8 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A37 | Search all texts | M | Approved 2 January 2027 | Next |
-| A38 | Pins in Recent | S | Approved 2 January 2027 | Next |
+| A37 | Search all texts | M | Built, not on the iPhone yet | |
+| A38 | Pins in Recent | S | Built, not on the iPhone yet | |
 | A39 | Sort Recent, and show only books, articles, comics or French | S | New | Soon |
 | A40 | Notice when the same text is added again | S | Listed | Soon |
 | A41 | Short pastes that leave by themselves, off at first | S | Listed | Later |
