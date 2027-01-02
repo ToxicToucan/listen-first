@@ -10,6 +10,8 @@ export async function saveBackup(_: string, tell: Tell): Promise<boolean> {
   tell(1);
   return true;
 }
+export const saveToFolder = async (_: string, tell: Tell): Promise<void> => tell(1);
+export const libraryState = async (): Promise<string> => '';
 export const openBackup = async (file: string): Promise<Found> => ({
   file,
   about: {

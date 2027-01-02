@@ -4,6 +4,7 @@ import { allLessons, lessonOf } from '@/domain/course';
 import type { Lesson } from '@/domain/course/build';
 import { library } from '@/storage/library';
 
+import { keepSetting } from './keep';
 import { store } from './store';
 
 export type Progress = { last: string | null; done: string[] };
@@ -25,7 +26,7 @@ async function keep(change: Partial<Progress>) {
   progress.set(change);
   // What was finished before has to be there, or it would be written over.
   await readProgress();
-  await library.setSetting('course', JSON.stringify(progress.get()));
+  await keepSetting('course', JSON.stringify(progress.get()));
 }
 export const lessonOpened = ({ id }: Lesson) => {
   if (progress.get().last !== id) void keep({ last: id }).catch(() => undefined);

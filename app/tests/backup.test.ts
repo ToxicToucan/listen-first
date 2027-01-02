@@ -4,9 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { backupName, isInside, listOf, readAbout } from '@/domain/backup';
+import { backupName, isInside, listOf, oldCopies, readAbout } from '@/domain/backup';
+import type { Doc } from '@/domain/doc';
+import { searchIn } from '@/domain/search';
 import { sumOf } from '@/domain/zip-out';
-import { bringBack, openBackup, saveBackup } from '@/storage/backup';
+import { bringBack, libraryState, openBackup, saveBackup, saveToFolder } from '@/storage/backup';
 import { database, library } from '@/storage/library';
 import { tables } from '@/storage/merge';
 import { bringUp, steps } from '@/storage/steps';
@@ -45,6 +47,22 @@ jest.mock('expo-sqlite', () => ({
         },
       },
     );
+  },
+}));
+/** The folder that gets copies, by their names. */
+const mockFolder = new Map<string, number>();
+let mockIsLost = false;
+jest.mock('@/files/backup-folder', () => ({
+  backupFolder: {
+    put: async (file: string, name: string) => {
+      if (mockIsLost) throw new Error('lost');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { size } = require('fs').statSync(file);
+      mockFolder.set(name, size);
+      return size;
+    },
+    list: async () => [...mockFolder].map(([name, size]) => ({ name, size })),
+    remove: async (name: string) => void mockFolder.delete(name),
   },
 }));
 jest.mock('react-native', () => ({
@@ -189,8 +207,10 @@ async function fullPhone(name: string) {
   await word('w2', 'Port');
   put('own-voices/own-1.safetensors', 'a voice');
   await library.setSetting('ownVoices', JSON.stringify([{ id: 'own-1', name: 'Mine' }]));
-  await library.setSetting('course', JSON.stringify({ last: 'b', done: ['a', 'b'] }));
+  await library.setSetting('course', JSON.stringify({ last: 'b', done: ['a', 'b'], heard: ['s1'] }));
   await library.setSetting('theme', 'midnight');
+  await library.setSetting('never dddd4444', '["GONE-FOR-GOOD sentence"]');
+  await library.setSetting('never aaaa1111', '["skipped"]');
   await library.setSetting('pc', '{"key":"SECRET-OF-THE-PC"}');
 }
 async function saved(name: string) {
@@ -232,7 +252,7 @@ test('everything comes back on an empty phone', async () => {
   expect(await library.pages('bbbb2222')).toHaveLength(1);
   expect(await library.marks('aaaa1111')).toHaveLength(1);
   expect(await library.studyWords()).toHaveLength(2);
-  expect(await library.settings()).toMatchObject({ theme: 'midnight' });
+  expect(await library.settings()).toMatchObject({ theme: 'midnight', 'never aaaa1111': '["skipped"]' });
   expect(await library.settings()).not.toHaveProperty('pc');
   expect(
     readFileSync(join(mockPhone, 'documents/pages/bbbb2222/source.pdf')).equals(Buffer.from(large)),
@@ -260,7 +280,7 @@ test('what is on the phone stays, and what was deleted there comes back', async 
   await word('other', 'LAMPE');
   await library.setSetting('theme', 'beige');
   await library.setSetting('pc', 'mine');
-  await library.setSetting('course', JSON.stringify({ last: 'c', done: ['a', 'c'] }));
+  await library.setSetting('course', JSON.stringify({ last: 'c', done: ['a', 'c'], read: ['r'] }));
   await library.setSetting('ownVoices', JSON.stringify([{ id: 'own-2', name: 'Another' }]));
 
   const found = await openBackup(file);
@@ -276,7 +296,12 @@ test('what is on the phone stays, and what was deleted there comes back', async 
   expect((await library.pages('bbbb2222'))[0].page.width).toBe(1);
   const { theme, pc, course, ownVoices } = await library.settings();
   expect([theme, pc]).toEqual(['beige', 'mine']);
-  expect(JSON.parse(course)).toEqual({ last: 'c', done: ['a', 'b', 'c'] });
+  expect(JSON.parse(course)).toEqual({
+    last: 'c',
+    done: ['a', 'b', 'c'],
+    heard: ['s1'],
+    read: ['r'],
+  });
   expect(JSON.parse(ownVoices).map(({ id }: { id: string }) => id)).toEqual(['own-2', 'own-1']);
 });
 
@@ -365,4 +390,94 @@ test('only files of the library come out of a backup', () => {
   expect(sumOf(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   expect(backupName(new Date(2027, 0, 2, 13, 5))).toBe('Alter Vox 2027-01-02 1305.altervox');
   expect(listOf({ texts: 1, words: 2000, lessons: 0 })).toBe('1 text and 2,000 kept words');
+});
+
+test('a folder gets the newest three, and nothing else in it goes', async () => {
+  await fullPhone('eleven');
+  const mine = ['Alter Vox 2026-01-01 0900.altervox', 'Alter Vox auto of mine.altervox', 'notes.txt'];
+  const old = ['01', '02', '03', '04'].map((day) => `Alter Vox auto 2026-12-${day} 0800.altervox`);
+  for (const name of [...mine, ...old]) mockFolder.set(name, 1);
+  mockIsLost = true;
+  await expect(saveToFolder('110', quiet)).rejects.toThrow('lost');
+  expect(mockFolder.size).toBe(7);
+  expect(existsSync(join(mockPhone, 'cache/backup-auto'))).toBe(false);
+  mockIsLost = false;
+  await saveToFolder('110', quiet);
+  const names = [...mockFolder.keys()];
+  expect(names).toEqual(expect.arrayContaining([...mine, ...old.slice(2)]));
+  expect(names).toHaveLength(6);
+  expect(oldCopies(names)).toEqual([]);
+});
+
+test('the state of a library changes with what is in it', async () => {
+  await fullPhone('twelve');
+  const seen = [await libraryState()];
+  const isNew = async () => {
+    const state = await libraryState();
+    const was = seen.includes(state);
+    seen.push(state);
+    return !was;
+  };
+  // What only this phone knows changes nothing.
+  await library.setSetting('autoBackup', '{}');
+  expect(await isNew()).toBe(false);
+  await library.setPlace('aaaa1111', { line: 's1.0.3', word: 5, letter: 13, near: '' }, 0.5);
+  expect(await isNew()).toBe(true);
+  await word('w3', 'mer');
+  expect(await isNew()).toBe(true);
+  await library.setDeleted('aaaa1111', true);
+  expect(await isNew()).toBe(true);
+});
+
+test('a deleted text waits, and goes for good only when asked', async () => {
+  await fullPhone('thirteen');
+  expect((await library.deleted()).map(({ id }) => id)).toEqual(['dddd4444']);
+  // One that isn't deleted never goes.
+  await library.dropForGood(['aaaa1111', 'dddd4444']);
+  expect(await library.deleted()).toEqual([]);
+  expect(await library.sections('aaaa1111')).toHaveLength(1);
+  await library.setDeleted('aaaa1111', true);
+  await library.dropForGood(['aaaa1111']);
+  expect(await library.sections('aaaa1111')).toEqual([]);
+  expect(await library.marks('aaaa1111')).toEqual([]);
+});
+
+test('a text that is saved twice is there once', async () => {
+  await takePhone('fourteen');
+  const doc = { id: 'x', kind: 'text', title: 'X', at: 1, minutes: 1, total: 0, source: null } as Doc;
+  const sections = ['s1', 's2'].map((id) => ({ id, title: id, paragraphs: [{ text: id, isHead: false }] }));
+  await library.addText(doc, sections);
+  await library.addText(doc, sections);
+  expect(await library.recent()).toHaveLength(1);
+  expect((await library.sections('x')).map(({ id }) => id)).toEqual(['s1', 's2']);
+});
+
+test('a pinned text stays in the list, and a search finds older ones too', async () => {
+  await takePhone('fifteen');
+  for (let at = 0; at < 203; at++)
+    await library.addText(
+      {
+        id: `t${at}`,
+        kind: 'text',
+        title: `Text ${at}`,
+        at,
+        minutes: 1,
+        total: 0,
+        source: null,
+        done: 0,
+        place: null,
+      },
+      [{ id: 's', title: '', paragraphs: [{ text: `A café. The lamp number ${at} turns.`, isHead: false }] }],
+    );
+  const ids = async (pins: string[]) => (await library.recent(pins)).map(({ id }) => id);
+  expect(await ids([])).toHaveLength(200);
+  expect(await ids([])).not.toContain('t0');
+  expect(await ids(['t0', 't5', 'gone'])).toHaveLength(201);
+  const all = await library.all();
+  expect(all).toHaveLength(203);
+  const sections = await library.sections('t0');
+  const found = searchIn(all.at(-1)!, { sections, pages: [] }, 'CAFE');
+  expect(found?.hits).toMatchObject([{ found: 'café', line: 0, word: 1, id: 's.0:0' }]);
+  expect(searchIn(all.at(-1)!, { sections, pages: [] }, 'number 1')).toBeNull();
+  expect(searchIn(all.at(-1)!, { sections, pages: [] }, 'text 0')).toMatchObject({ isNamed: true, hits: [] });
 });

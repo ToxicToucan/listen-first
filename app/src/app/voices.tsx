@@ -20,6 +20,7 @@ const pasteLink = async () => {
 
 export default function Voices() {
   const desk = useDesk();
+  const theme = useTheme();
   const [phone, setPhone] = useState<PhoneVoice[]>([]);
   useEffect(() => {
     phoneVoices().then(setPhone, () => undefined);
@@ -28,6 +29,11 @@ export default function Voices() {
   const isPhone = desk.voice.from === 'phone';
   return (
     <Page title="Voices">
+      {desk.hasOwnSound && desk.doc && (
+        <Words color={theme.onBackground}>
+          {`What you pick here is only for “${desk.doc.title}”. The speed key has the switch for that.`}
+        </Words>
+      )}
       <PhoneVoices desk={desk} />
       <PcBox desk={desk} />
       <Box title="The iPhone’s own voices">

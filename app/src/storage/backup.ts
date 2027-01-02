@@ -10,16 +10,18 @@ import {
   isInside,
   isVoice,
   NotABackup,
+  oldCopies,
   readAbout,
   textOf,
   type About,
   type Adds,
 } from '@/domain/backup';
+import { backupFolder } from '@/files/backup-folder';
 import { entriesIn, type Entry } from '@/domain/zip';
 import { endOf, headOf, mostInZip, sumOf, type Written } from '@/domain/zip-out';
 
 import { database } from './library';
-import { addFrom, copyLibrary, countAll, whatIsNew } from './merge';
+import { addFrom, copyLibrary, countAll, stateOf, whatIsNew } from './merge';
 import { bringUp, stepOf, steps } from './steps';
 
 export const canBackUp = true;
@@ -73,9 +75,14 @@ async function eachPiece(from: FileHandle, size: number, what: (bytes: Uint8Arra
   }
 }
 
-/** Saves everything in one file and opens the share sheet with it. True when it went somewhere. */
-export async function saveBackup(build: string, tell: Tell): Promise<boolean> {
-  const folder = work('backup');
+/** Saves everything in one file, hands it over, and takes it away again. */
+async function withBackup<T>(
+  build: string,
+  tell: Tell,
+  isByItself: boolean,
+  give: (file: File) => Promise<T>,
+): Promise<T> {
+  const folder = work(isByItself ? 'backup-auto' : 'backup');
   try {
     const db = await database();
     const copy = new File(folder, inside.library);
@@ -86,7 +93,7 @@ export async function saveBackup(build: string, tell: Tell): Promise<boolean> {
     if (all > mostInZip.bytes * 0.99 || files.length >= mostInZip.files)
       throw new NotABackup('This library is too large for one file.');
 
-    const target = new File(folder, backupName(new Date()));
+    const target = new File(folder, backupName(new Date(), isByItself));
     target.create();
     const written: Written[] = [];
     const out = target.open(FileMode.ReadWrite);
@@ -138,12 +145,33 @@ export async function saveBackup(build: string, tell: Tell): Promise<boolean> {
       out.close();
     }
     copy.delete();
-    const { action } = await Share.share({ url: target.uri });
-    return action === Share.sharedAction;
+    return await give(target);
   } finally {
     drop(folder);
   }
 }
+
+/** Opens the share sheet with everything in one file. True when it went somewhere. */
+export const saveBackup = (build: string, tell: Tell): Promise<boolean> =>
+  withBackup(build, tell, false, async ({ uri }) => {
+    const { action } = await Share.share({ url: uri });
+    return action === Share.sharedAction;
+  });
+
+/** Puts a copy in the folder that was picked, and only then takes the oldest away. */
+export const saveToFolder = (build: string, tell: Tell): Promise<void> =>
+  withBackup(build, tell, true, async (file) => {
+    if (!backupFolder) throw new Error('no folder');
+    const size = await backupFolder.put(file.uri, file.name);
+    if (size !== file.size) throw new Error('not whole');
+    const names = (await backupFolder.list()).map(({ name }) => name);
+    if (!names.includes(file.name)) throw new Error('not there');
+    // One that stays too long does no harm.
+    for (const name of oldCopies(names)) await backupFolder.remove(name).catch(() => undefined);
+  });
+
+/** Changes with everything that would be in a backup. */
+export const libraryState = async (): Promise<string> => stateOf(await database());
 
 // ---- Bringing back
 

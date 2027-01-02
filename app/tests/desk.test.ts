@@ -14,7 +14,11 @@ import {
   removePage,
   setComic,
   setNever,
+  setOwnSound,
   setPasteMode,
+  setSpeed,
+  turnPin,
+  removeDoc,
   takeFile,
   takeFiles,
   takePage,
@@ -53,7 +57,7 @@ jest.mock('@/storage/library', () => {
   const none = () => Promise.resolve([]);
   return {
     library: new Proxy(
-      { settings: () => Promise.resolve({}), recent: none, sweep: none, sections: none, pages: none },
+      { settings: () => Promise.resolve({}), recent: none, sections: none, pages: none },
       { get: (all: Record<string, unknown>, name: string) => mockLibrary[name] ?? all[name] ?? nothing },
     ),
   };
@@ -279,4 +283,62 @@ test('a star makes a voice a favorite, and a second tap takes it away', () => {
   expect(getDesk().favorites).not.toContain('phonon/maeve');
   turnFavorite('pokka/clara');
   expect(getDesk().favorites).toContain('pokka/clara');
+});
+
+test('a text keeps its own speed, and the others keep theirs', async () => {
+  const saved: Record<string, string> = {};
+  mockLibrary.setSetting = (name: string, value: string) => Promise.resolve(void (saved[name] = value));
+  await takeText('A French story that is read slowly.');
+  const story = getDesk().doc!;
+  setSpeed(1.5);
+  setOwnSound(true);
+  setSpeed(0.75);
+  expect(saved.speed).toBe('1.5');
+  expect(JSON.parse(saved[`sound ${story.id}`])).toMatchObject({ speed: 0.75 });
+  await takeText('An article that is read fast.');
+  expect(narrator.now.speed).toBe(1.5);
+  expect(getDesk().hasOwnSound).toBe(false);
+  mockLibrary.doc = () => Promise.resolve(story);
+  await openDoc(story.id);
+  expect(narrator.now.speed).toBe(0.75);
+  expect(getDesk().hasOwnSound).toBe(true);
+  setOwnSound(false);
+  expect(narrator.now.speed).toBe(1.5);
+  setSpeed(1);
+  turnPin(story.id);
+  expect(saved.pins).toBe(JSON.stringify([story.id]));
+  turnPin(story.id);
+  for (const name of ['setSetting', 'doc']) delete mockLibrary[name];
+});
+
+test('a text that can’t be saved says so, and another try saves it', async () => {
+  jest.useFakeTimers();
+  let isFull = true;
+  const added: string[] = [];
+  mockLibrary.addText = ({ title }: { title: string }) =>
+    isFull ? Promise.reject(new Error('full')) : Promise.resolve(void added.push(title));
+  const taking = takeText('This one has no room.');
+  await jest.advanceTimersByTimeAsync(1500);
+  await taking;
+  expect(getDesk().note).toMatchObject({ label: 'Try again' });
+  isFull = false;
+  getDesk().note!.undo!();
+  await jest.advanceTimersByTimeAsync(10);
+  expect(added).toEqual(['This one has no room']);
+  expect(getDesk().note?.text).toBe('Saved.');
+  delete mockLibrary.addText;
+  jest.useRealTimers();
+});
+
+test('a deleted text closes and can come back', async () => {
+  await takeText('This goes and comes back.');
+  const doc = getDesk().doc!;
+  const asked: boolean[] = [];
+  mockLibrary.setDeleted = (_: string, isDeleted: boolean) => Promise.resolve(void asked.push(isDeleted));
+  await removeDoc(doc);
+  expect(getDesk().doc).toBeNull();
+  getDesk().note!.undo!();
+  await Promise.resolve();
+  expect(asked).toEqual([true, false]);
+  delete mockLibrary.setDeleted;
 });

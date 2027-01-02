@@ -12,7 +12,8 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **For the evening.** A sleep timer lets the sentence end and keeps your place.
 - **Shortcuts.** "Go on listening", "Read what I copied" and "Read text aloud" work from the Action button and in Shortcuts.
 - **Settings.** One key on Home has the voice, the colors, the speed, the size of the text, the buzz and the extras.
-- **Backup.** One file with your texts, marks, kept words, lessons and own voices, saved where you want. Bringing it back only adds what isn't there. Decks from Anki stay out of it.
+- **Backup.** One file with your texts, marks, kept words, lessons and own voices, saved where you want. Bringing it back only adds what isn't there. Decks from Anki stay out of it. It can also put a copy into a folder by itself.
+- **Library.** One key goes on with the last text. Search looks in all texts, pins stay on top, a text can keep its own voice and speed, and what is deleted waits until you empty its page.
 - **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there. You can also add a voice of your own from a small file made for Pokka.
 - **Extras.** All off until you switch them on.
@@ -25,7 +26,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
   - *Record yourself*: a Record key under a sentence on Translate. You hear yourself next to the French voice, without a score. The microphone is only on while you record.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 
-Early work. Nothing is in a store.
+Early work. Nothing is in a store. [The roadmap](docs/ROADMAP.md) has what might come next.
 
 ## What is where
 

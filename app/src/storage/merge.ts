@@ -5,9 +5,9 @@ import type { Adds } from '@/domain/backup';
 import type { Db } from './steps';
 
 /** The code of the PC lets anyone in who has it, so it stays on the phone. The others say things about this phone only. */
-const staysHere = ['pc', 'backedUp', 'restored'];
+const staysHere = ['pc', 'backedUp', 'restored', 'autoBackup'];
 /** Lists in the settings that grow together. */
-const lists = ['ownVoices', 'favorites'];
+const lists = ['ownVoices', 'favorites', 'pins'];
 /** What belongs to a text, and comes back with it. Every other table is looked at by itself below. */
 const ofTexts = ['sections', 'pages', 'marks'];
 export const tables = ['docs', ...ofTexts, 'study', 'settings'];
@@ -31,6 +31,10 @@ export async function copyLibrary(db: Db, path: string): Promise<void> {
       await db.execAsync(
         `DELETE FROM old.${table} WHERE doc NOT IN (SELECT id FROM old.docs WHERE deleted_at IS NULL)`,
       );
+    // Settings of one text are named after it, and can have sentences of it in them.
+    await db.execAsync(
+      "DELETE FROM old.settings WHERE substr(name, instr(name, ' ') + 1) IN (SELECT id FROM old.docs WHERE deleted_at IS NOT NULL)",
+    );
     await db.execAsync('DELETE FROM old.docs WHERE deleted_at IS NOT NULL');
     for (const name of staysHere) await db.runAsync('DELETE FROM old.settings WHERE name = ?', name);
   });
@@ -49,7 +53,8 @@ const settingOf = async <T>(db: Db, where: 'main' | 'old', name: string): Promis
     return null;
   }
 };
-type Course = { last?: string | null; done?: string[] };
+/** `last` is one lesson, and the others are lists that grow, such as `done`. */
+type Course = { last?: string | null; done?: string[]; [list: string]: unknown };
 
 /** How much is in the library, for the list on a backup. */
 export async function countAll(db: Db) {
@@ -59,6 +64,21 @@ export async function countAll(db: Db) {
     words: await countOf(db, 'main.study'),
     lessons: (await settingOf<Course>(db, 'main', 'course'))?.done?.length ?? 0,
   };
+}
+
+/** Changes with everything that a backup would have in it. It is quick, because it only counts and adds up. */
+export async function stateOf(db: Db): Promise<string> {
+  const all = await db.getAllAsync<{ value: string }>(
+    `SELECT COUNT(*) || ' ' || TOTAL(at) || ' ' || TOTAL(done) || ' ' || TOTAL(letter) || ' ' || TOTAL(LENGTH(title)) AS value
+       FROM main.docs WHERE deleted_at IS NULL
+     UNION ALL SELECT COUNT(*) || ' ' || TOTAL(LENGTH(data)) FROM main.sections
+     UNION ALL SELECT COUNT(*) || ' ' || TOTAL(LENGTH(reading)) FROM main.pages
+     UNION ALL SELECT COUNT(*) || ' ' || TOTAL(LENGTH(data)) FROM main.marks
+     UNION ALL SELECT COUNT(*) || ' ' || TOTAL(at) || ' ' || TOTAL(LENGTH(data)) FROM main.study
+     UNION ALL SELECT COUNT(*) || ' ' || TOTAL(LENGTH(value)) FROM main.settings
+       WHERE name NOT IN (${staysHere.map((name) => `'${name}'`).join()})`,
+  );
+  return all.map(({ value }) => value).join();
 }
 
 /** A text that was deleted here a moment ago isn't here. */
@@ -71,8 +91,11 @@ async function courseOf(db: Db) {
     (await settingOf<Course>(db, 'main', 'course')) ?? {},
     (await settingOf<Course>(db, 'old', 'course')) ?? {},
   ];
-  const done = [...new Set([...(there.done ?? []), ...(here.done ?? [])])];
-  return { last: here.last ?? there.last ?? null, done, added: done.length - (here.done?.length ?? 0) };
+  const course: Course = { ...there, ...here, last: here.last ?? there.last ?? null, done: [] };
+  for (const name of Object.keys(course))
+    if ([here[name], there[name]].some(Array.isArray))
+      course[name] = [...new Set([there[name] ?? [], here[name] ?? []].flat())];
+  return { course, added: course.done!.length - (here.done?.length ?? 0) };
 }
 
 /** What a backup has that isn't here. */
@@ -125,8 +148,8 @@ async function addSettings(db: Db): Promise<void> {
       name,
       JSON.stringify(value),
     );
-  const { last, done } = await courseOf(db);
-  if (last !== null || done.length > 0) await put('course', { last, done });
+  const { course } = await courseOf(db);
+  if (course.last !== null || course.done!.length > 0) await put('course', course);
   for (const name of lists) {
     const [here, there] = [
       await settingOf<unknown[]>(db, 'main', name),

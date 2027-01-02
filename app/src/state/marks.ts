@@ -8,6 +8,7 @@ import { sendAnywhere } from '@/files/send';
 import { library } from '@/storage/library';
 
 import { getDesk, narrator, subscribeDesk, tell } from './desk';
+import { keep } from './keep';
 import { store } from './store';
 
 export const marks = store<{ doc: string | null; all: Mark[] }>({ doc: null, all: [] });
@@ -36,7 +37,7 @@ export function placed(all: Mark[], lines: Line[]): Placed[] {
 
 const put = (mark: Mark) => {
   marks.set({ all: [...marks.get().all.filter(({ id }) => id !== mark.id), mark] });
-  void library.setMark(mark).catch(() => tell('That mark couldn’t be kept.'));
+  void keep(`mark ${mark.id}`, () => library.setMark(mark));
 };
 
 /** Marks the line that is being read, or takes its mark away. The voice goes on. */
@@ -62,7 +63,7 @@ export const setNote = (id: string, note: string) => {
 };
 export function dropMark(mark: Mark, isTold = true) {
   marks.set({ all: marks.get().all.filter(({ id }) => id !== mark.id) });
-  void library.removeMark(mark.id).catch(() => undefined);
+  void keep(`mark ${mark.id}`, () => library.removeMark(mark.id));
   if (isTold) tell('Mark taken away', () => put(mark));
 }
 

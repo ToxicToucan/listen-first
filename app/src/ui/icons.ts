@@ -61,6 +61,9 @@ export const icons = {
   write:
     'M0.5 0.5h7.5v0.5h-7.5zM9 0.5h1v0.5h-1zM0.5 1h7.5v0.5h-7.5zM8.5 1h2v0.5h-2zM0.5 1.5h1v0.5h-1zM7 1.5h0.5v0.5h-0.5zM9 1.5h1.5v0.5h-1.5zM0.5 2h1v0.5h-1zM8.5 2h2v0.5h-2zM0.5 2.5h1v0.5h-1zM2.5 2.5h4v0.5h-4zM8 2.5h0.5v0.5h-0.5zM9 2.5h1v0.5h-1zM0.5 3h1v0.5h-1zM7.5 3h1.5v0.5h-1.5zM0.5 3.5h1v0.5h-1zM7 3.5h2v0.5h-2zM0.5 4h1v0.5h-1zM2.5 4h2.5v0.5h-2.5zM6.5 4h2v0.5h-2zM0.5 4.5h1v0.5h-1zM6 4.5h2v0.5h-2zM0.5 5h1v0.5h-1zM5.5 5h2v0.5h-2zM0.5 5.5h1v0.5h-1zM2.5 5.5h1v0.5h-1zM5 5.5h2v0.5h-2zM0.5 6h1v0.5h-1zM4.5 6h2v0.5h-2zM7.5 6h0.5v0.5h-0.5zM0.5 6.5h1v0.5h-1zM4 6.5h2v0.5h-2zM7 6.5h1v0.5h-1zM0.5 7h1v0.5h-1zM4 7h1v0.5h-1zM7 7h1v0.5h-1zM0.5 7.5h1v0.5h-1zM3.5 7.5h0.5v0.5h-0.5zM7 7.5h1v0.5h-1zM0.5 8h1v0.5h-1zM7 8h1v0.5h-1zM0.5 8.5h7.5v0.5h-7.5zM0.5 9h7.5v0.5h-7.5z',
   photo: 'M0 1h11v8H0zM1 2v5h1V6h1V5h1V4h1v1h1v1h1V5h1v1h1v1h1V2zM7 3h2v1H7z',
+  pin: 'M3 0h5v1H7v3h1v1h1v1H6v4H5V6H2V5h1V4h1V1H3z',
+  /** What else can be done with something. */
+  dots: 'M1 4h2v2H1zM4.5 4h2v2h-2zM8 4h2v2H8z',
   file: 'M2 0h5v1h1v1h1v8H2zM3 1v8h5V3H6V1z',
 } as const;
 export type IconName = keyof typeof icons;

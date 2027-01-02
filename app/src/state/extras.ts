@@ -2,9 +2,9 @@
 
 import { leavesNothing, type LeaveOut } from '@/domain/page-rules';
 import type { Saying } from '@/domain/sayings';
-import { library } from '@/storage/library';
 import type { Practice } from '@/voice/take';
 
+import { keepSetting } from './keep';
 import { store } from './store';
 
 export type ExtraId = 'french' | 'recordings' | 'myVoice' | 'sayFirst' | 'known' | 'sayings' | 'send';
@@ -34,7 +34,7 @@ export const extras = store<Extras>({
 
 export function setExtras(change: Partial<Extras>) {
   extras.set(change);
-  void library.setSetting('extras', JSON.stringify(extras.get()));
+  void keepSetting('extras', JSON.stringify(extras.get()));
 }
 
 export function readExtras(saved: string | undefined) {

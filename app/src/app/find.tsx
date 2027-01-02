@@ -1,5 +1,6 @@
 /** Finds words in what is open, and lists its marks and its parts. Each is a tap away. */
 
+import { router } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -68,6 +69,13 @@ export default function Find() {
             </Row>
           ))}
         </Box>
+      )}
+      {isAsking && (
+        <Key
+          label="Look in all texts"
+          icon="search"
+          onPress={() => router.push({ pathname: '/search', params: { asked: wanted.trim() } })}
+        />
       )}
       {!isAsking && marks.length > 0 && (
         <Box

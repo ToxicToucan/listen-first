@@ -10,6 +10,7 @@ import { library } from '@/storage/library';
 
 import { tell } from './desk';
 import { browsing } from './browsing';
+import { keep } from './keep';
 import { store } from './store';
 
 export const study = store<{ words: StudyWord[] }>({ words: [] });
@@ -32,13 +33,13 @@ export async function keepWord(word: NewWord) {
   const now = Date.now();
   const kept: StudyWord = { ...word, id: randomUUID(), at: now, known: 0, due: now };
   study.set({ words: [kept, ...study.get().words] });
-  await library.setStudyWord(kept);
+  await keep(`word ${kept.id}`, () => library.setStudyWord(kept));
 }
 
 export async function answerWord(word: StudyWord, isKnown: boolean) {
   const next = answered(word, isKnown, Date.now());
   study.set({ words: study.get().words.map((one) => (one.id === word.id ? next : one)) });
-  await library.setStudyWord(next);
+  await keep(`word ${next.id}`, () => library.setStudyWord(next));
 }
 
 // ---- New, learning and known
@@ -71,15 +72,15 @@ export async function markWord(word: NewWord & { base: string }, mark: Mark) {
     : { ...word, id: randomUUID(), at: now, known: 0, due: now, isKnown };
   const { words } = study.get();
   study.set({ words: old ? words.map((one) => (one === old ? next : one)) : [next, ...words] });
-  await library.setStudyWord(next);
+  await keep(`word ${next.id}`, () => library.setStudyWord(next));
 }
 
 export async function dropWord(word: StudyWord) {
   study.set({ words: study.get().words.filter(({ id }) => id !== word.id) });
-  await library.removeStudyWord(word.id);
+  await keep(`word ${word.id}`, () => library.removeStudyWord(word.id));
   tell(`“${word.word}” is gone`, () => {
     study.set({ words: [word, ...study.get().words].sort((a, b) => b.at - a.at) });
-    void library.setStudyWord(word);
+    void keep(`word ${word.id}`, () => library.setStudyWord(word));
   });
 }
 

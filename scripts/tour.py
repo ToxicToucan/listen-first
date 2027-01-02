@@ -1098,6 +1098,57 @@ def _():
     shot("comic-text")
 
 
+@check("Finds, pins and deletes a text, and goes on with the last one")
+def _():
+    for text in ("Alpha text. The clockwork turns here, and it turns slowly.", "Beta text. Nothing of that kind is in this one."):
+        paste(text)
+        quiet()
+        home()
+    shot("home-go-on")
+    tap("Search all texts")
+    time.sleep(3)
+    write("clockwork")
+    expect("Read from: ", 30)
+    shot("search-all")
+    tap("Read from: ")
+    time.sleep(3)
+    shot("search-opened")
+    quiet()
+    tap("Speed 1")
+    tap("Only this one")
+    tap("0.75 times as fast")
+    shot("own-speed")
+    home()
+    tap("More for Beta text")
+    time.sleep(1)
+    shot("more")
+    tap("Pin on top")
+    time.sleep(1)
+    shot("pinned")
+    simctl("terminate", bundle)
+    simctl("launch", bundle)
+    expect("Beta text. ", 60)
+    rows = [label for label, _ in elements() if re.search(r"(Alpha|Beta) text.*(min|end)", label)]
+    print("recent:", rows, flush=True)
+    assert any(label.endswith("pinned") for label in rows), "the pin is gone after a start"
+    shot("go-on-after-start")
+    tap("Go on with Alpha text")
+    expect("Speed 0.75", 30)
+    quiet()
+    home()
+    tap("More for Beta text")
+    tap("Delete")
+    time.sleep(1)
+    tap("Settings")
+    scroll_to("Deleted texts", times=12)
+    tap("Deleted texts")
+    shot("deleted")
+    tap("Bring Beta text")
+    expect("is back in Recent")
+    home()
+    expect("Beta text. ")
+
+
 @check("Saves everything and brings it back on an empty phone")
 def _():
     here = Path(simctl("get_app_container", bundle, "data").strip())
@@ -1188,6 +1239,47 @@ def _():
     shot("backup-pdf")
     assert not find("This backup"), "it opened the backup again"
     quiet()
+    home()
+
+
+@check("Puts a copy in a folder by itself")
+def _():
+    tap("Settings")
+    scroll_to("Save everything", times=12)
+    tap("Save everything")
+    scroll_to("Pick a folder", times=6)
+    tap("Pick a folder")
+    time.sleep(6)
+    shot("folder-picker")
+    print("in the picker:", [label for label, _ in elements()][:40], flush=True)
+    for name in ("Browse", "On My iPhone"):
+        if find(name):
+            tap(name)
+            time.sleep(2)
+    shot("folder-there")
+    tap("Open")
+    time.sleep(3)
+    shot("folder-picked")
+    tap("Copy now")
+    expect("Last copy", 60)
+    shot("folder-copied")
+    devices = Path.home() / "Library/Developer/CoreSimulator/Devices" / udid / "data/Containers"
+    copies = [one for one in devices.rglob("Alter Vox auto *.altervox") if "Caches" not in one.parts]
+    print("copies:", [(one.name, one.stat().st_size) for one in copies], flush=True)
+    assert copies and all(zipfile.is_zipfile(one) for one in copies), "there is no whole copy"
+    halves = list(devices.rglob(".half-*"))
+    assert not halves, f"this was left behind: {halves}"
+    # The bookmark has to open the folder again after a start.
+    simctl("terminate", bundle)
+    simctl("launch", bundle)
+    expect("Write something to hear", 60)
+    tap("Settings")
+    scroll_to("Save everything", times=12)
+    tap("Save everything")
+    scroll_to("Copy now", times=6)
+    assert not find("The folder can’t be reached"), "the folder is gone after a start"
+    tap("Stop")
+    expect("Pick a folder")
     home()
 
 
