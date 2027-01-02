@@ -110,7 +110,7 @@ export default function Translate() {
               onClose={() => setPicked(null)}
               onHear={hearWord}
               onRead={() => {
-                sayFrom(picked.line ?? 0, 'fr');
+                sayFrom(picked.line ?? 0, 'fr', picked.word.from);
                 setPicked(null);
               }}
             />

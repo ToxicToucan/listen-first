@@ -34,7 +34,9 @@ test('an expression is one word, and two small words are not', () => {
 });
 
 /** Each French part with the English it became. */
-const shown = (french: string, english: string, pairs: [string, string][]) => {
+const shown = (french: string, english: string, pairs: [string, string][]) =>
+  found(french, english, pairs).words;
+const found = (french: string, english: string, pairs: [string, string][]) => {
   const places = placesToMark(french, 'fr');
   const marks: Mark[] = pairs.map(([from, to]) => {
     const number = places.findIndex(([start, end]) => french.slice(start, end) === from);
@@ -42,7 +44,7 @@ const shown = (french: string, english: string, pairs: [string, string][]) => {
     return { from: at, to: at + to.length, first: number, last: number };
   });
   marks.sort((a, b) => a.from - b.from);
-  return translationOf(french, 'fr', { text: english, marks }, new Map(), dictionary).words;
+  return translationOf(french, 'fr', { text: english, marks }, new Map(), dictionary);
 };
 
 test('no word is left without a meaning, also when the translator has no single words', () => {
@@ -78,6 +80,33 @@ test('no word is left without a meaning, also when the translator has no single 
   expect(one('bande dessinée').here).toBe('comic book');
   // The sentence says that it is the verb.
   expect(one('signe').entries[0].base).toBe('signer');
+});
+
+test('an expression and "ne … pas" have one color, also when the translator only names a part', () => {
+  const french = 'Mémoires d’une famille : parce que la vie n’est pas toujours un jeu, à travers de siècles';
+  const { frenchPieces, englishPieces, words } = found(
+    french,
+    'Memoirs of a family: because life is not always a game, through centuries',
+    [
+      ['que', 'because'],
+      ['vie', 'life'],
+      ['est', 'is'],
+      ['pas', 'not'],
+      ['travers', 'through'],
+      ['siècles', 'centuries'],
+    ],
+  );
+  const inColor = (name: string) => {
+    const at = french.indexOf(name);
+    return frenchPieces.find(({ from, to }) => from <= at && at + name.length <= to)?.phrase;
+  };
+  expect(inColor('parce que')).toBe(englishPieces[0].phrase);
+  expect(inColor('n’')).toBe(inColor('pas'));
+  expect(inColor('à travers')).toBeDefined();
+  // What isn't known stays plain.
+  expect(inColor('la')).toBeUndefined();
+  expect(inColor('de')).toBeUndefined();
+  expect(words.find(({ word }) => word === 'parce que')?.here).toBe('because');
 });
 
 test('the words around one tell a noun from a verb', () => {

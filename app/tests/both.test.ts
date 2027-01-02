@@ -1,4 +1,4 @@
-import { lineOn, litOn } from '@/domain/both';
+import { lineOn, litOn, startingAt, wordAt } from '@/domain/both';
 import { linesIn } from '@/domain/text';
 import { translationOf } from '@/domain/translation';
 
@@ -38,4 +38,18 @@ test('lights the word that is said, and what it became', () => {
   expect(words('fr', 'en', 3).join(' ')).toMatch(/est perdu/);
   expect(words('en', 'en', 9)).toEqual([]);
   expect(litOn('en', 'fr', 1, line, undefined)).toEqual([]);
+});
+
+test('reads on from a word in the middle', () => {
+  const letter = line.text.indexOf('est');
+  expect(wordAt(line, letter)).toBe(2);
+  expect(wordAt(line, 0)).toBe(0);
+  const { words } = startingAt(line, letter);
+  expect(
+    words
+      .map(({ say }) => say)
+      .join(' ')
+      .trim(),
+  ).toMatch(/^est perdu/);
+  expect(words).toHaveLength(line.words.length);
 });

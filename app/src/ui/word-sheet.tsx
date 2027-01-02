@@ -23,7 +23,7 @@ type WordSheetProps = {
   word: Meaning | null;
   onClose: () => void;
   onHear: (text: string) => void;
-  /** Reads on from the sentence it is in. */
+  /** Reads on from this word. */
   onRead?: () => void;
 };
 
@@ -92,7 +92,6 @@ function Entries({
         <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
           {word.word}
         </Words>
-        {onRead && <Key icon="play" says="Read from this sentence" onPress={onRead} />}
         <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
         <Key
           label={isThere ? 'Kept' : 'Keep'}
@@ -176,6 +175,8 @@ function Entries({
           <Words color={theme.onBar}>{alone.join(', ')}</Words>
         )}
       </ScrollView>
+      {/* Beside the speaker, which only says the word, it wasn't clear which of them does what. */}
+      {onRead && <Key icon="play" label="Read on from here" onPress={onRead} style={styles.read} />}
     </View>
   );
 }
@@ -186,5 +187,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   picture: { width: 84, height: 84, borderWidth: 2 },
+  read: { marginRight: 3, marginBottom: 3 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });

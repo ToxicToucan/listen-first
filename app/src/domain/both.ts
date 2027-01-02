@@ -20,6 +20,18 @@ export function lineOn(side: Language, line: Line, found: Translation | null | u
   return other;
 }
 
+/** The number of the word at this letter of a line. */
+export const wordAt = ({ words }: Line, letter: number): number =>
+  Math.max(
+    0,
+    words.findIndex(({ to }) => to > letter),
+  );
+/** The same line, with nothing said before the word at this letter. */
+export function startingAt(line: Line, letter: number): Line {
+  const first = wordAt(line, letter);
+  return { ...line, words: line.words.map((word, at) => (at < first ? { ...word, say: '' } : word)) };
+}
+
 /** What is lit on one side while this word of the line is said on `said`. On the other side it is what that word became. */
 export function litOn(
   side: Language,

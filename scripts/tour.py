@@ -581,9 +581,9 @@ def _():
     words = [f for label, f in elements() if re.fullmatch(r"[\w']{3,}", label) and top + 60 < f["y"] < end - 50]
     frame = words[len(words) // 2]
     ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
-    expect("Read from this sentence")
+    expect("Read on from here")
     shot("whole-meanings")
-    tap("Read from this sentence")
+    tap("Read on from here")
     time.sleep(2)
     shot("whole-from-there")
     tap("Smaller")

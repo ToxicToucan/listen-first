@@ -154,9 +154,11 @@ export function translationOf(
     else own.push({ from, to, phrase });
   });
   const isFrench = language === 'fr';
-  const [french, frenchPieces] = isFrench ? [text, own] : [found.text, phrases.pieces];
+  const [french, sure] = isFrench ? [text, own] : [found.text, phrases.pieces];
+  const parts = wordsOf(french, dictionary);
+  const frenchPieces = wholePhrases(french, sure, parts);
   const [english, englishPieces] = isFrench ? [found.text, phrases.pieces] : [text, own];
-  const words = wordsOf(french, dictionary).map((part): Meaning => {
+  const words = parts.map((part): Meaning => {
     const inside = frenchPieces.filter(({ from, to }) => from < part.to && to > part.from);
     const here = hereOf(
       english,
@@ -179,6 +181,33 @@ export function translationOf(
     return { ...part, phrase: inside[0]?.phrase ?? -1, short, here, own, entries, card };
   });
   return { french, english, frenchPieces, englishPieces, words };
+}
+
+const nots = new Set(['pas', 'plus', 'jamais', 'rien', 'personne', 'guère']);
+/**
+ * The translator often puts "because" on "que" alone, and "not" on "pas" alone. The rest of an expression gets the
+ * same color when nothing else has it, and so does the "ne" that belongs to a "pas".
+ */
+function wholePhrases(french: string, pieces: Piece[], parts: Part[]): Piece[] {
+  const inside = ({ from, to }: { from: number; to: number }) =>
+    pieces.filter((one) => one.from < to && one.to > from);
+  const more = parts.flatMap((part, at): Piece[] => {
+    const { from, to, word } = part;
+    const has = inside(part);
+    if (has.length === 0 && /^n(?:e|['’])$/i.test(word)) {
+      const not = parts.slice(at + 1, at + 5).find((one) => nots.has(bareWord(one.word)));
+      const [found] = not ? inside(not) : [];
+      return found ? [{ from, to, phrase: found.phrase }] : [];
+    }
+    return new Set(has.map(({ phrase }) => phrase)).size === 1 ? [{ from, to, phrase: has[0].phrase }] : [];
+  });
+  const all: Piece[] = [];
+  for (const one of [...pieces, ...more].sort((a, b) => a.from - b.from || b.to - a.to)) {
+    const last = all.at(-1);
+    if (last?.phrase === one.phrase && one.from <= last.to) last.to = Math.max(last.to, one.to);
+    else all.push({ ...one });
+  }
+  return all;
 }
 
 /** Small words have to be exactly the same: "his" or "her". */

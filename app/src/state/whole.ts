@@ -1,6 +1,6 @@
 /** Reads a whole text aloud while both languages are in view. */
 
-import { lineOn } from '@/domain/both';
+import { lineOn, startingAt, wordAt } from '@/domain/both';
 import type { Language } from '@/domain/language';
 import type { Line } from '@/domain/text';
 
@@ -37,11 +37,14 @@ export function getReady(from: number) {
   }
 }
 
-/** In the language of the text the usual voice reads, and the other one is said from the translation. */
-export function sayFrom(line: number, language: Language) {
+/**
+ * In the language of the text the usual voice reads, and the other one is said from the translation. `letter` is
+ * where in the line it starts, in the language that is said.
+ */
+export function sayFrom(line: number, language: Language, letter = 0) {
   const { lines } = getDesk();
   if (!lines[line]) return;
-  if (lines[line].language === language) return narrator.playFrom(line);
+  if (lines[line].language === language) return narrator.playFrom(line, wordAt(lines[line], letter));
   // The place goes along, for when the other language or the page that reads goes on.
   narrator.seek(line);
   order = lines.flatMap(({ isSkipped }, at) => (isSkipped && at !== line ? [] : [at]));
@@ -52,7 +55,9 @@ export function sayFrom(line: number, language: Language) {
     const found = foundFor(next);
     if (found === undefined) getReady(mine[at]);
     // What couldn't be translated is left out.
-    return found === null ? { ...next, text: '', words: [] } : (lineOn(language, next, found) ?? undefined);
+    if (found === null) return { ...next, text: '', words: [] };
+    const other = lineOn(language, next, found);
+    return other ? (mine[at] === line && letter > 0 ? startingAt(other, letter) : other) : undefined;
   });
 }
 
