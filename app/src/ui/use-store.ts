@@ -9,6 +9,7 @@ import { browsing } from '@/state/browsing';
 import { backups } from '@/state/backup';
 import { decks } from '@/state/deck';
 import { progress } from '@/state/course';
+import { search } from '@/state/search';
 import { sayFirst } from '@/state/say-first';
 import { marksNow, study } from '@/state/study';
 import { translating, translationIn } from '@/state/translating';
@@ -28,6 +29,7 @@ export const useTranslation = (text: string, language: Language) => {
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useBackups = () => useStore(backups);
+export const useSearch = () => useStore(search);
 export const useProgress = () => useStore(progress);
 export const useStudy = () => useStore(study);
 export const useSayFirst = () => useStore(sayFirst);

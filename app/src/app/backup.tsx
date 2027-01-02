@@ -4,7 +4,16 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listOf, whenOf } from '@/domain/backup';
-import { bring, forget, readLastBackup, save, type Backups } from '@/state/backup';
+import {
+  bring,
+  copyNow,
+  forget,
+  forgetFolder,
+  pickFolder,
+  readLastBackup,
+  save,
+  type Backups,
+} from '@/state/backup';
 import { narrator } from '@/state/desk';
 import { Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
@@ -14,7 +23,8 @@ import { useBackups } from '@/ui/use-store';
 
 export default function Backup() {
   const theme = useTheme();
-  const { last, doing, share, found, said } = useBackups();
+  const backups = useBackups();
+  const { last, doing, share, found, said } = backups;
   useEffect(() => void readLastBackup(), []);
   const isBusy = doing !== null;
   const percent = `${Math.floor(share * 100)}%`;
@@ -41,6 +51,7 @@ export default function Backup() {
           </Words>
         </View>
       </Box>
+      <ByItself backups={backups} percent={percent} />
       <Box title="Bring back">
         <View style={styles.box}>
           <Words>It only adds what isn’t here. What is on this iPhone stays as it is.</Words>
@@ -54,11 +65,55 @@ export default function Backup() {
         <View style={styles.box}>
           <Words>
             Decks from Anki: add them again from their own files. Voices that were downloaded: get them again
-            on Voices. The code of your PC: scan it again.
+            on Voices. The code of your PC: scan it again. Deleted texts aren’t in it either.
           </Words>
         </View>
       </Box>
     </Page>
+  );
+}
+
+/** A folder in Files, such as one in iCloud Drive, that gets a copy each day. */
+function ByItself({ backups, percent }: { backups: Backups; percent: string }) {
+  const theme = useTheme();
+  const { folder, lastAuto, hasFailed, doing } = backups;
+  const isBusy = doing !== null;
+  if (!folder)
+    return (
+      <Box title="By itself">
+        <View style={styles.box}>
+          <Words>
+            Pick a folder in Files, best in iCloud Drive. It gets a copy each day that something changed, and
+            keeps the newest three.
+          </Words>
+          <Key label="Pick a folder" isDisabled={isBusy} onPress={() => void pickFolder()} />
+        </View>
+      </Box>
+    );
+  const isLost = !folder.isOpen || hasFailed;
+  return (
+    <Box title="By itself">
+      <View style={styles.box}>
+        <Words>{folder.name ? `Each day in “${folder.name}”, when something changed.` : 'Each day.'}</Words>
+        <Words color={isLost ? theme.danger : theme.muted}>
+          {[
+            isLost && 'The folder can’t be reached right now. It is tried again when the app opens.',
+            lastAuto ? `Last copy ${whenOf(lastAuto)}.` : 'No copy yet.',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Words>
+        <View style={styles.keys}>
+          <Key label="Stop" isDisabled={isBusy} onPress={() => void forgetFolder()} style={styles.grow} />
+          <Key
+            label={doing === 'copying' ? percent : 'Copy now'}
+            isDisabled={isBusy}
+            onPress={() => void copyNow()}
+            style={styles.grow}
+          />
+        </View>
+      </View>
+    </Box>
   );
 }
 

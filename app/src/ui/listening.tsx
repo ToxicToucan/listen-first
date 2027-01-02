@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { changeExtras, narrator, setAwake, setSkip, setSpeed } from '@/state/desk';
+import { changeExtras, narrator, setAwake, setOwnSound, setSkip, setSpeed } from '@/state/desk';
 import { skipLengths, speeds, type Sleep } from '@/voice/narrator';
 
 import { Key, Words } from './parts';
@@ -22,7 +22,7 @@ export function sleepWords(sleep: Sleep | null): string | null {
 const timers = [15, 30, 60];
 
 export function Listening() {
-  const { doc, sections, pages } = useDesk();
+  const { doc, sections, pages, hasOwnSound } = useDesk();
   const isTimed = useNarrationPart((now) => now.sleep !== null);
   const minutesSet = useNarrationPart(({ sleep }) => (sleep && sleep !== 'part' ? (sleep.minutes ?? 0) : 0));
   const timer = useNarrationPart((now) => sleepWords(now.sleep) ?? '');
@@ -40,6 +40,17 @@ export function Listening() {
       scrollEnabled={inside > most}
       onContentSizeChange={(_, tall) => setInside(tall)}>
       <SpeedChoice />
+      {doc && (
+        <Choices name="This voice and speed are for">
+          <Key label="All texts" isOn={!hasOwnSound} onPress={() => setOwnSound(false)} style={styles.key} />
+          <Key
+            label="Only this one"
+            isOn={hasOwnSound}
+            onPress={() => setOwnSound(true)}
+            style={styles.key}
+          />
+        </Choices>
+      )}
       {french && (
         <Choices name="Each French sentence">
           {[1, 2, 3].map((times) => (
@@ -93,10 +104,14 @@ export function Listening() {
 /** These three are also on the page of settings, where the words have another color. */
 export function SpeedChoice({ color }: { color?: string }) {
   const speed = useNarrationPart((now) => now.speed);
+  const { hasOwnSound } = useDesk();
   // Beside the page on an open iPhone Duo six in a row are narrower than "0.75".
   const [isNarrow, setNarrow] = useState(false);
   return (
-    <Choices color={color} name="Speed" onWidth={(width) => setNarrow(width < 340)}>
+    <Choices
+      color={color}
+      name={hasOwnSound ? 'Speed, for this text only' : 'Speed'}
+      onWidth={(width) => setNarrow(width < 340)}>
       {speeds.map((one) => (
         <Key
           key={one}

@@ -49,11 +49,24 @@ export const isInside = (name: string): boolean =>
   name === inside.library || isVoice(name) || textOf(name) !== null;
 
 /** "Alter Vox 2027-01-02 1305.altervox": they sort by day, and two of one day don't get in each other's way. */
-export function backupName(now: Date): string {
+export function backupName(now: Date, isByItself = false): string {
   const two = (value: number) => String(value).padStart(2, '0');
   const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return `Alter Vox ${date} ${two(now.getHours())}${two(now.getMinutes())}.${backupEnding}`;
+  return `Alter Vox ${isByItself ? 'auto ' : ''}${date} ${two(now.getHours())}${two(now.getMinutes())}.${backupEnding}`;
 }
+
+/** Only such a file is ever taken away again. One that someone saved or named by hand stays. */
+const ownName = /^Alter Vox auto \d{4}-\d\d-\d\d \d{4}\.altervox$/;
+export const keptCopies = 3;
+/** The copies that are one too many, now that the newest is there. Their names sort by day. */
+export const oldCopies = (names: string[]): string[] =>
+  names
+    .filter((name) => ownName.test(name))
+    .sort()
+    .slice(0, -keptCopies);
+
+export const isSameDay = (one: number, other: number): boolean =>
+  new Date(one).toDateString() === new Date(other).toDateString();
 
 const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 /** "Jan 2 at 1:05 PM" */

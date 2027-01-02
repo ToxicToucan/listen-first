@@ -10,7 +10,12 @@ import { bringUp } from './steps';
 
 let opening: Promise<SQLiteDatabase> | null = null;
 /** For a backup, which needs all of it at once. */
-export const database = () => (opening ??= open());
+export const database = () =>
+  (opening ??= open().catch((error) => {
+    // The next one who asks tries again.
+    opening = null;
+    throw error;
+  }));
 
 async function open() {
   const db = await openDatabaseAsync('library.db');
@@ -27,10 +32,23 @@ const toDoc = ({ line, word, letter, near, ...doc }: DocRow): Doc => ({
 const columns = 'id, kind, title, at, total, source, line, word, letter, near, done, minutes';
 
 export const library = {
-  async recent(): Promise<Doc[]> {
+  /** The ones that were open last, and those that are pinned, however long ago that was. */
+  async recent(pins: string[] = []): Promise<Doc[]> {
     const db = await database();
     const rows = await db.getAllAsync<DocRow>(
-      `SELECT ${columns} FROM docs WHERE deleted_at IS NULL ORDER BY at DESC LIMIT 200`,
+      `SELECT ${columns} FROM docs WHERE deleted_at IS NULL AND (
+         id IN (SELECT id FROM docs WHERE deleted_at IS NULL ORDER BY at DESC LIMIT 200)
+         OR id IN (SELECT value FROM json_each(?)))
+       ORDER BY at DESC`,
+      JSON.stringify(pins),
+    );
+    return rows.map(toDoc);
+  },
+  /** Every text there is, for a search. */
+  async all(): Promise<Doc[]> {
+    const db = await database();
+    const rows = await db.getAllAsync<DocRow>(
+      `SELECT ${columns} FROM docs WHERE deleted_at IS NULL ORDER BY at DESC`,
     );
     return rows.map(toDoc);
   },
@@ -48,6 +66,14 @@ export const library = {
       'INSERT INTO docs (id, kind, title, at, minutes, total, source) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [id, kind, title, at, minutes, total, source],
     );
+  },
+  /** A text with all its sections. It is only in the list once it is whole, so a second try doubles nothing. */
+  async addText(doc: Doc, sections: Section[]): Promise<void> {
+    const db = await database();
+    await db.runAsync('DELETE FROM docs WHERE id = ?', doc.id);
+    await db.runAsync('DELETE FROM sections WHERE doc = ?', doc.id);
+    for (const section of sections) await library.addSection(doc.id, section);
+    await library.addDoc(doc);
   },
   async touch(id: string): Promise<void> {
     await (await database()).runAsync('UPDATE docs SET at = ? WHERE id = ?', Date.now(), id);
@@ -71,26 +97,28 @@ export const library = {
   async rename(id: string, title: string): Promise<void> {
     await (await database()).runAsync('UPDATE docs SET title = ? WHERE id = ?', title, id);
   },
-  /** It only goes from the list, so Undo can bring it back. */
+  /** It only goes from the list, and waits on the page of deleted texts. */
   async setDeleted(id: string, isDeleted: boolean): Promise<void> {
     await (
       await database()
     ).runAsync('UPDATE docs SET deleted_at = ? WHERE id = ?', isDeleted ? Date.now() : null, id);
   },
-  /** Things that were deleted a day ago or longer are gone for good. Returns their IDs. */
-  async sweep(): Promise<string[]> {
+  async deleted(): Promise<(Doc & { deletedAt: number })[]> {
     const db = await database();
-    const old = await db.getAllAsync<{ id: string }>(
-      'SELECT id FROM docs WHERE deleted_at < ?',
-      Date.now() - 86_400_000,
+    const rows = await db.getAllAsync<DocRow & { deletedAt: number }>(
+      `SELECT ${columns}, deleted_at AS deletedAt FROM docs WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`,
     );
-    for (const { id } of old) {
-      await db.runAsync('DELETE FROM sections WHERE doc = ?', id);
-      await db.runAsync('DELETE FROM pages WHERE doc = ?', id);
-      await db.runAsync('DELETE FROM marks WHERE doc = ?', id);
-      await db.runAsync('DELETE FROM docs WHERE id = ?', id);
+    return rows.map((row) => ({ ...toDoc(row), deletedAt: row.deletedAt }));
+  },
+  /** Takes texts away for good. Only ones that were deleted go. */
+  async dropForGood(ids: string[]): Promise<void> {
+    const db = await database();
+    for (const id of ids) {
+      const { changes } = await db.runAsync('DELETE FROM docs WHERE id = ? AND deleted_at IS NOT NULL', id);
+      if (changes === 0) continue;
+      for (const table of ['sections', 'pages', 'marks'])
+        await db.runAsync(`DELETE FROM ${table} WHERE doc = ?`, id);
     }
-    return old.map(({ id }) => id);
   },
 
   async sections(doc: string): Promise<Section[]> {

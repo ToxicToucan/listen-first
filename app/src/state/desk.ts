@@ -81,6 +81,7 @@ import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
 import { look } from './backup';
 import { takeDeck } from './deck';
+import { keep as keepSafe, keepSetting, onTrouble, tryAgain } from './keep';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
 /** Some words that were held. `text` is what stands there. */
@@ -89,7 +90,11 @@ export type OpenPage = { page: Page; reading: Reading };
 export type Desk = {
   /** False until the settings and the list are read. */
   isReady: boolean;
+  /** The library didn't open. */
+  isShut: boolean;
   recent: Doc[];
+  /** What stays on top of Recent, by its ID, the newest pin first. */
+  pins: string[];
   doc: Doc | null;
   sections: Section[];
   pages: OpenPage[];
@@ -110,6 +115,8 @@ export type Desk = {
   voice: { from: PackId | 'pc' | 'phone'; id: string };
   /** The voice for what is written in French. */
   french: string;
+  /** The voice and the speed only count for the text that is open. */
+  hasOwnSound: boolean;
   /** Voices from files of the player's own. */
   ownVoices: OwnVoice[];
   /** The voices with a star, as `kokoro/heart` or `pc/heart`. */
@@ -142,7 +149,10 @@ export const narrator = new Narrator();
 
 let desk: Desk = {
   isReady: false,
+  isShut: false,
   recent: [],
+  pins: [],
+  hasOwnSound: false,
   doc: null,
   sections: [],
   pages: [],
@@ -201,7 +211,15 @@ export function tell(text: string | null, undo?: () => void, label?: string) {
   if (text) noteTimer = setTimeout(() => set({ note: null }), undo ? 7000 : 4500);
 }
 
-const refresh = async () => set({ recent: await library.recent() });
+const sayTrouble = () =>
+  tell(
+    'That couldn’t be saved. Is the iPhone full?',
+    () => void tryAgain().then((isSaved) => (isSaved ? tell('Saved.') : sayTrouble())),
+    'Try again',
+  );
+onTrouble(sayTrouble);
+
+const refresh = async () => set({ recent: await library.recent(desk.pins) });
 /** For a page that lists what was read, when it comes into view. */
 export const readRecent = () => void refresh().catch(() => undefined);
 
@@ -211,14 +229,26 @@ let turn = 0;
 // ---- Start
 
 let starting: Promise<void> | null = null;
-export const start = () => (starting ??= begin());
+export const start = () =>
+  (starting ??= begin().catch((error) => {
+    // Nothing is lost by that, and the next one who asks tries again.
+    starting = null;
+    set({ isShut: true });
+    throw error;
+  }));
 
 async function begin() {
-  const [saved, recent] = await Promise.all([library.settings(), library.recent()]);
+  const saved = await library.settings();
+  const pins = read<string[]>(saved.pins) ?? [];
+  const recent = await library.recent(pins);
   readExtras(saved.extras);
   for (const [name, value] of Object.entries(saved))
     if (name.startsWith(neverKey('')))
       never.set(name.slice(neverKey('').length), read<string[]>(value) ?? []);
+    else if (name.startsWith(soundKey(''))) {
+      const sound = read<Sound>(value);
+      if (sound) ownSounds.set(name.slice(soundKey('').length), sound);
+    }
   draft = read<Draft>(saved.draft) ?? draft;
   narrator.setPractice(practiceNow());
   const link = read<PcLink>(saved.pc);
@@ -227,13 +257,20 @@ async function begin() {
   const ownVoices = read<OwnVoice[]>(saved.ownVoices) ?? [];
   setOwnVoices(ownVoices);
   await placeOwnVoices(ownVoices).catch(() => undefined);
-  set({
-    isReady: true,
-    recent,
-    pasteMode: pasteModes.find((one) => one === saved.pasteMode) ?? 'new',
-    next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
+  usual = {
     voice: known(read<Desk['voice']>(saved.voice) ?? desk.voice),
     french: speakerOf(saved.french ?? '') ? saved.french : firstFrench.id,
+    speed: Number(saved.speed) || 1,
+  };
+  set({
+    isReady: true,
+    isShut: false,
+    recent,
+    pins,
+    pasteMode: pasteModes.find((one) => one === saved.pasteMode) ?? 'new',
+    next: (read<string[]>(saved.next) ?? []).filter((id) => recent.some((doc) => doc.id === id)),
+    voice: usual.voice,
+    french: usual.french,
     ownVoices,
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     bothSteps: Number(saved.bothSteps ?? 0),
@@ -251,7 +288,7 @@ async function begin() {
     tell(saved.restored);
     void library.dropSetting('restored').catch(() => undefined);
   }
-  narrator.setSpeed(Number(saved.speed) || 1);
+  narrator.setSpeed(usual.speed);
   translated = saved.translated ?? null;
   narrator.setSkip(desk.skip);
   applyVoice();
@@ -259,17 +296,8 @@ async function begin() {
     ?.prepare(desk.voice.id)
     .catch(() => undefined);
   void lookForPc();
-  library.sweep().then(
-    (old) => {
-      old.forEach(dropFolder);
-      old.forEach((id) => void library.dropSetting(neverKey(id)).catch(() => undefined));
-      // Pages of a PDF are drawn again when they are looked at, so their pictures need no room meanwhile.
-      desk.recent
-        .filter(({ id, source }) => source && id !== desk.doc?.id)
-        .forEach(({ id }) => dropPictures(id));
-    },
-    () => undefined,
-  );
+  // Pages of a PDF are drawn again when they are looked at, so their pictures need no room meanwhile.
+  desk.recent.filter(({ id, source }) => source && id !== desk.doc?.id).forEach(({ id }) => dropPictures(id));
 }
 
 function read<T>(saved: string | undefined): T | null {
@@ -332,7 +360,7 @@ let waiting: string | null = null;
 function setOwn(ownVoices: OwnVoice[]) {
   setOwnVoices(ownVoices);
   set({ ownVoices });
-  void library.setSetting('ownVoices', JSON.stringify(ownVoices));
+  void keepSetting('ownVoices', JSON.stringify(ownVoices));
 }
 
 /** Adds a voice from a file, made for Pokka, and says something with it. */
@@ -389,12 +417,12 @@ export function turnFavorite(name: string) {
     ? desk.favorites.filter((one) => one !== name)
     : [...desk.favorites, name];
   set({ favorites });
-  void library.setSetting('favorites', JSON.stringify(favorites));
+  void keepSetting('favorites', JSON.stringify(favorites));
 }
 
 function pickFrench(french: string) {
   set({ french });
-  void library.setSetting('french', french);
+  keepSound({ french });
   applyVoice();
   if (narrator.now.status !== 'playing') sayExample(frenchExample);
 }
@@ -412,9 +440,50 @@ function another(): Desk['voice'] {
   const other = [firstSpeaker, ...speakers].find(isThere);
   return other ? { from: other.from, id: other.id } : { from: 'phone', id: '' };
 }
-/** A voice that was picked can be missing from a newer app. */
+/** A voice that was picked can be missing from a newer app, or was on a PC that isn't connected any more. */
 const known = (voice: Desk['voice']) =>
-  voice.from === 'pc' || voice.from === 'phone' || speakerOf(voice.id) ? voice : another();
+  voice.from === 'phone' || (voice.from === 'pc' ? source : speakerOf(voice.id)) ? voice : another();
+
+/** How something is read. A French story can stay slow while an article is fast. */
+type Sound = { voice: Desk['voice']; french: string; speed: number };
+/** For every text without a voice and a speed of its own. */
+let usual: Sound = { voice: desk.voice, french: desk.french, speed: 1 };
+/** By text. */
+const ownSounds = new Map<string, Sound>();
+const soundKey = (doc: string) => `sound ${doc}`;
+
+/** Takes over the voice and the speed of the text that was opened. */
+function soundFor(doc: string | null) {
+  const own = doc ? ownSounds.get(doc) : undefined;
+  const { voice, french, speed } = own ?? usual;
+  narrator.setSpeed(speed);
+  set({ voice: known(voice), french: speakerOf(french) ? french : firstFrench.id, hasOwnSound: !!own });
+  applyVoice();
+}
+/** Keeps a change for the text that is open, or for all. */
+function keepSound(change: Partial<Sound>) {
+  const { doc, hasOwnSound } = desk;
+  if (doc && hasOwnSound) {
+    const own = { ...(ownSounds.get(doc.id) ?? usual), ...change };
+    ownSounds.set(doc.id, own);
+    return void keepSetting(soundKey(doc.id), JSON.stringify(own));
+  }
+  usual = { ...usual, ...change };
+  for (const [name, value] of Object.entries(change))
+    void keepSetting(name, typeof value === 'object' ? JSON.stringify(value) : String(value));
+}
+/** The voice and the speed count only for this text from now on, or are the usual ones again. */
+export function setOwnSound(hasOwnSound: boolean) {
+  const { doc, voice, french } = desk;
+  if (!doc || hasOwnSound === desk.hasOwnSound) return;
+  if (hasOwnSound) {
+    set({ hasOwnSound });
+    return keepSound({ voice, french, speed: narrator.now.speed });
+  }
+  ownSounds.delete(doc.id);
+  void keepSafe(`setting ${soundKey(doc.id)}`, () => library.dropSetting(soundKey(doc.id)));
+  soundFor(doc.id);
+}
 
 export async function lookForPc(): Promise<void> {
   const mine = source;
@@ -498,7 +567,7 @@ export async function connectPc(text: string): Promise<boolean> {
 export function forgetPc() {
   source = null;
   set({ pc: null });
-  void library.setSetting('pc', '');
+  void keepSetting('pc', '');
   if (desk.voice.from === 'pc') pickVoice({ from: 'phone', id: '' }, false);
 }
 
@@ -509,7 +578,7 @@ const sayExample = (text: string) => narrator.preview(linesOf([{ text, isHead: f
 
 export function pickVoice(voice: Desk['voice'], isHeard = true) {
   set({ voice });
-  void library.setSetting('voice', JSON.stringify(voice));
+  keepSound({ voice });
   waiting = voice.id;
   sourceOf(voice.from)
     ?.prepare(voice.id)
@@ -522,52 +591,52 @@ export function pickVoice(voice: Desk['voice'], isHeard = true) {
 
 export function setSpeed(speed: number) {
   narrator.setSpeed(speed);
-  void library.setSetting('speed', String(speed));
+  keepSound({ speed });
 }
 export function setSkip(skip: number) {
   set({ skip });
   narrator.setSkip(skip);
-  void library.setSetting('skip', String(skip));
+  void keepSetting('skip', String(skip));
 }
 export function setBuzz(hasBuzz: boolean) {
   set({ hasBuzz });
-  void library.setSetting('buzz', hasBuzz ? 'on' : 'off');
+  void keepSetting('buzz', hasBuzz ? 'on' : 'off');
 }
 export function setAwake(isAwake: boolean) {
   set({ isAwake });
-  void library.setSetting('awake', isAwake ? 'on' : 'off');
+  void keepSetting('awake', isAwake ? 'on' : 'off');
 }
 export function setPasteMode(pasteMode: PasteMode) {
   set({ pasteMode });
-  void library.setSetting('pasteMode', pasteMode);
+  void keepSetting('pasteMode', pasteMode);
 }
 export function setTheme(theme: string) {
   set({ theme });
-  void library.setSetting('theme', theme);
+  void keepSetting('theme', theme);
 }
 export function setTextSize(textSize: number) {
   set({ textSize });
-  void library.setSetting('textSize', String(textSize));
+  void keepSetting('textSize', String(textSize));
 }
 export function changeBothSteps(by: number) {
   const bothSteps = Math.min(fitSteps.most, Math.max(fitSteps.least, desk.bothSteps + by));
   set({ bothSteps });
-  void library.setSetting('bothSteps', String(bothSteps));
+  void keepSetting('bothSteps', String(bothSteps));
 }
 
 export function setWhole(isWhole: boolean) {
   set({ isWhole });
-  void library.setSetting('whole', isWhole ? 'on' : 'off');
+  void keepSetting('whole', isWhole ? 'on' : 'off');
 }
 
 export function turnUnder(box: keyof Under) {
   const under = { ...desk.under, [box]: !desk.under[box] };
   set({ under });
-  void library.setSetting('under', JSON.stringify(under));
+  void keepSetting('under', JSON.stringify(under));
 }
 export function openLiteral(isLiteralOpen: boolean) {
   set({ isLiteralOpen });
-  void library.setSetting('literal', isLiteralOpen ? 'on' : 'off');
+  void keepSetting('literal', isLiteralOpen ? 'on' : 'off');
 }
 
 // ---- Where the voice is, kept for the next time
@@ -650,7 +719,7 @@ export function translateShows(line: number) {
   const id = desk.doc?.id;
   if (line < 0 || !id || id === translated) return;
   translated = id;
-  void library.setSetting('translated', id).catch(() => undefined);
+  void keepSetting('translated', id);
 }
 /** The text that was translated last. */
 let translated: string | null = null;
@@ -700,7 +769,7 @@ export function setNever(text: string, isNever: boolean) {
   const others = (never.get(doc.id) ?? []).filter((one) => one !== same);
   const all = isNever ? [...others, same] : others;
   never.set(doc.id, all);
-  void library.setSetting(neverKey(doc.id), JSON.stringify(all));
+  void keepSetting(neverKey(doc.id), JSON.stringify(all));
   resay();
 }
 
@@ -749,7 +818,7 @@ export const lastDraft = () => draft;
 export function keepDraft(next: Draft) {
   if (next.text === draft.text && next.doc === draft.doc) return;
   draft = next;
-  void library.setSetting('draft', JSON.stringify(next)).catch(() => undefined);
+  void keepSetting('draft', JSON.stringify(next));
 }
 
 /** Reads what was written. Heard before, it is the same text with other words. Returns its ID. */
@@ -773,7 +842,7 @@ export async function takeWritten({ text, doc: id }: Draft): Promise<string | nu
   narrator.play();
   show('/read');
   if (isSame) return id;
-  await library.setSection(id, section);
+  await keepSafe(`section ${section.id}`, () => library.setSection(id, section));
   await library.rename(id, section.title);
   await library.setMinutes(id, minutesOf(text.length));
   keepOrigin(id, section.id, { text, ending: 'txt' });
@@ -823,9 +892,9 @@ async function takeParagraphs(
     total: 0,
     source: null,
   };
+  const saveText = () => keepSafe(`text ${doc.id}`, () => library.addText(doc, sections));
   if (waits) {
-    await library.addDoc(doc);
-    for (const section of sections) await library.addSection(doc.id, section);
+    if (!(await saveText())) return;
     keepOrigin(doc.id, sections[0].id, origin);
     return addNext(doc);
   }
@@ -833,12 +902,12 @@ async function takeParagraphs(
   // It is read before it is saved, so nothing waits for the storage.
   set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
+  soundFor(doc.id);
   if (!isForTranslate) {
     narrator.play();
     show('/read');
   }
-  await library.addDoc(doc);
-  for (const section of sections) await library.addSection(doc.id, section);
+  await saveText();
   keepOrigin(doc.id, sections[0].id, origin);
   await refresh();
 }
@@ -859,7 +928,8 @@ async function addTo(target: Doc, added: Section[]): Promise<boolean> {
   show('/read');
   const undo = () => added.forEach(({ id }) => void removeSection(id));
   tell(`Added as section ${sections.length}`, undo);
-  for (const section of added) await library.addSection(target.id, section);
+  for (const section of added)
+    await keepSafe(`section ${section.id}`, () => library.addSection(target.id, section));
   await library.setMinutes(target.id, minutes);
   await library.touch(target.id);
   await refresh();
@@ -1088,10 +1158,13 @@ async function showPages(
     selected: null,
   });
   narrator.open(lines, doc.title);
+  soundFor(doc.id);
   if (isClear && lines.length > 0) narrator.play();
   show('/read');
-  await library.addDoc(doc);
-  await library.addPage(id, 0, page, pages[0].reading);
+  await keepSafe(`text ${id}`, async () => {
+    await library.addText(doc, []);
+    await library.addPage(id, 0, page, pages[0].reading);
+  });
   await refresh();
   await readOn(id, opened, 1, isClear && lines.length === 0);
 }
@@ -1118,7 +1191,7 @@ async function readOn(id: string, opened: Opened, from: number, isWaiting = fals
       pages.push({ page, reading });
       liner.add(page, reading);
       // A page that doesn't open isn't kept, and the ones after it keep their numbers.
-      if (!isBroken) void library.addPage(id, number, page, reading).catch(() => undefined);
+      if (!isBroken) void keepSafe(`page ${id} ${number}`, () => library.addPage(id, number, page, reading));
     }
     fresh = [];
     const lines = asSaid(liner.lines);
@@ -1313,7 +1386,7 @@ async function putPages(pages: OpenPage[]): Promise<void> {
     narrator.open(lines, doc.title, next.line, next.word);
     if (status === 'playing') narrator.play();
   }
-  await library.setPages(doc.id, pages);
+  await keepSafe(`pages ${doc.id}`, () => library.setPages(doc.id, pages));
   await library.setMinutes(doc.id, minutes);
   await refresh();
 }
@@ -1410,7 +1483,7 @@ export function finishPicking() {
   if (first >= 0) narrator.playFrom(first);
 }
 const keep = (id: string, number: number, { reading }: OpenPage) =>
-  void library.setReading(id, number, reading).catch(() => undefined);
+  void keepSafe(`reading ${id} ${number}`, () => library.setReading(id, number, reading));
 /** Keeps the order that was picked, also for the pages after it when that is on. */
 function keepPicks() {
   const { doc, picking, pages: old, isForAll } = desk;
@@ -1437,7 +1510,7 @@ const isLater = () =>
 
 function setNext(next: string[]) {
   set({ next });
-  void library.setSetting('next', JSON.stringify(next));
+  void keepSetting('next', JSON.stringify(next));
 }
 async function addNext(doc: Doc) {
   set({ busy: null });
@@ -1487,6 +1560,7 @@ export async function openDoc(id: string, isShown = true): Promise<boolean> {
   set({ doc, sections, pages, lines, picking: isUnpicked ? 0 : null, before: null, selected: null });
   const place = findPlace(lines, doc.place, doc.done);
   narrator.open(lines, doc.title, place.line, place.word);
+  soundFor(id);
   // It isn't over after the pages there are, when more have to be read in.
   const isMore = !!doc.source && pages.length < doc.total;
   if (isMore) narrator.extend(lines, true);
@@ -1519,18 +1593,40 @@ export async function renameDoc(id: string, name: string): Promise<void> {
 
 export async function removeDoc(doc: Doc): Promise<void> {
   if (desk.doc?.id === doc.id) closeDoc();
-  await library.setDeleted(doc.id, true);
+  await keepSafe(`deleted ${doc.id}`, () => library.setDeleted(doc.id, true));
   await refresh();
-  tell('Deleted', () => {
-    tell(null);
-    void library.setDeleted(doc.id, false).then(refresh);
-  });
+  tell('Deleted. It waits under Settings.', () => void bringDoc(doc.id));
 }
+/** Back from the page of deleted texts. */
+export async function bringDoc(id: string): Promise<void> {
+  await keepSafe(`deleted ${id}`, () => library.setDeleted(id, false));
+  await refresh();
+}
+/** Takes deleted texts away for good, with their files. */
+export async function dropForGood(ids: string[]): Promise<void> {
+  await library.dropForGood(ids);
+  for (const id of ids) {
+    dropFolder(id);
+    never.delete(id);
+    ownSounds.delete(id);
+    for (const name of [neverKey(id), soundKey(id)]) await library.dropSetting(name);
+  }
+  if (desk.pins.some((id) => ids.includes(id))) setPins(desk.pins.filter((id) => !ids.includes(id)));
+}
+
+function setPins(pins: string[]) {
+  set({ pins });
+  void keepSetting('pins', JSON.stringify(pins));
+}
+/** Keeps a text on top of Recent, or lets it go. */
+export const turnPin = (id: string) =>
+  setPins(desk.pins.includes(id) ? desk.pins.filter((one) => one !== id) : [id, ...desk.pins]);
 
 function closeDoc() {
   turn += 1;
   narrator.close();
   set({ doc: null, sections: [], pages: [], lines: [], picking: null, before: null, selected: null });
+  soundFor(null);
 }
 
 // ---- From Shortcuts and the Action button

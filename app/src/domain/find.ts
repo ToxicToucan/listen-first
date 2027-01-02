@@ -18,7 +18,7 @@ export type Hit = { line: number; word: number; before: string; found: string; a
 const most = 100;
 const around = 46;
 
-export function findIn(lines: Line[], asked: string): Hit[] {
+export function findIn(lines: Line[], asked: string, atMost = most): Hit[] {
   const wanted = plainOf(asked.trim());
   if (wanted.length < 2) return [];
   const hits: Hit[] = [];
@@ -37,7 +37,7 @@ export function findIn(lines: Line[], asked: string): Hit[] {
         found: text.slice(at, end),
         after: `${text.slice(end, end + around)}${end + around < text.length ? '…' : ''}`,
       });
-      if (hits.length === most) return hits;
+      if (hits.length === atMost) return hits;
     }
   }
   return hits;

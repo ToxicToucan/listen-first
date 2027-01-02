@@ -21,6 +21,7 @@ import { browsing, openBooks } from './browsing';
 import { decks, openDeck } from './deck';
 import { getDesk, narrator } from './desk';
 import { extras } from './extras';
+import { keepSetting } from './keep';
 import { store } from './store';
 import { deckMark, marksNow, readStudy, study } from './study';
 import { askFor, lookAtTranslator, translating, translationIn } from './translating';
@@ -122,7 +123,7 @@ export function chooseSayFirst(change: Partial<Chosen>) {
 
 function save() {
   const { from, what, wait, isTwice, last } = sayFirst.get();
-  void library.setSetting('sayFirst', JSON.stringify({ from, what, wait, isTwice, last }));
+  void keepSetting('sayFirst', JSON.stringify({ from, what, wait, isTwice, last }));
 }
 
 /** So many sentences are translated before they are asked. */

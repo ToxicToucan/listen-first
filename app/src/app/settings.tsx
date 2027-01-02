@@ -23,7 +23,8 @@ const sizeNames = ['XS', 'S', 'M', 'L', 'XL'];
 export default function Settings() {
   const theme = useTheme();
   const desk = useDesk();
-  const { last } = useBackups();
+  const { last: byHand, lastAuto, hasFailed } = useBackups();
+  const last = Math.max(byHand ?? 0, lastAuto ?? 0);
   useEffect(() => void readLastBackup(), []);
   const { french, sayFirst, known, sayings, send } = useExtras();
   const on = [
@@ -109,7 +110,7 @@ export default function Settings() {
           </View>
         </Row>
       </Box>
-      <Box title="Backup">
+      <Box title="Your library">
         <Row
           onPress={() => router.push('/backup')}
           says={last ? `Backup: last saved ${whenOf(last)}` : 'Backup: nothing is saved yet'}>
@@ -118,6 +119,16 @@ export default function Settings() {
             <Words>Save everything, or bring it back</Words>
             <Words kind="small" color={theme.muted}>
               {last ? `Last saved ${whenOf(last)}` : 'Nothing is saved yet'}
+              {hasFailed && '. The copy by itself didn’t get through'}
+            </Words>
+          </View>
+        </Row>
+        <Row onPress={() => router.push('/deleted')} says="Deleted texts">
+          <Icon name="bin" color={theme.accent} />
+          <View style={styles.grow}>
+            <Words>Deleted texts</Words>
+            <Words kind="small" color={theme.muted}>
+              They wait until you empty it
             </Words>
           </View>
         </Row>
@@ -141,6 +152,7 @@ function Looks({ desk }: { desk: Desk }) {
         : desk.voice.from === 'pc'
           ? 'On your PC'
           : 'On this iPhone';
+  const isOwn = desk.hasOwnSound && desk.doc;
   return (
     <Box title="Voice and colors" isMain>
       <Row onPress={() => router.push('/voices')} says={`Voice: ${voiceName(desk)}. ${where}`}>
@@ -148,7 +160,7 @@ function Looks({ desk }: { desk: Desk }) {
         <View style={styles.grow}>
           <Words>{voiceName(desk)}</Words>
           <Words kind="small" color={isGone ? theme.danger : theme.muted}>
-            {where}
+            {isOwn ? `${where}, only for “${desk.doc!.title}”` : where}
           </Words>
         </View>
       </Row>

@@ -6,23 +6,22 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Doc } from '@/domain/doc';
-import { openDoc, readRecent, removeDoc, toggleNext, type Desk } from '@/state/desk';
+import { openDoc, readRecent, toggleNext, type Desk } from '@/state/desk';
 import { Dock } from '@/ui/dock';
 import { VoiceOffer } from '@/ui/phone-voices';
 import { Note } from '@/ui/note';
 import { UnderClock } from '@/ui/page';
 import type { IconName } from '@/ui/icons';
-import { Box, Icon, Key, Row, Words } from '@/ui/parts';
+import { Box, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
 import { pickFile, takePhoto } from '@/ui/pick';
 import { useStrip } from '@/ui/back';
 import { openTranslate } from '@/ui/strip';
+import { GoOnKey, Recent, RecentKeys } from '@/ui/recent';
+import { Beside, Sheet } from '@/ui/sheet';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
-
-/** So many texts show at first. Drawing two hundred takes a moment each time. */
-const few = 15;
 
 /** Everything here starts something new. The order is the owner's. */
 const ways: { name: string; says: string; icon: IconName; open: () => void }[] = [
@@ -47,7 +46,14 @@ const ways: { name: string; says: string; icon: IconName; open: () => void }[] =
 export default function Home() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [isWhole, setWhole] = useState(false);
+  const [more, setMore] = useState<Doc | null>(null);
+  // It keeps its text while it slides away.
+  const [isMore, setIsMore] = useState(false);
+  const openMore = (doc: Doc) => {
+    setMore(doc);
+    setIsMore(true);
+  };
+  const closeMore = () => setIsMore(false);
   const desk = useDesk();
   // What is heard goes on here, so it can also be stopped here.
   useFocusEffect(useCallback(() => readRecent(), []));
@@ -73,6 +79,7 @@ export default function Home() {
           <Key label="Settings" icon="settings" onPress={() => router.push('/settings')} />
         </View>
         <PasteKey isLarge />
+        {!isHeard && <GoOnKey desk={desk} />}
         <View style={styles.keys}>
           {ways.map(({ name, says, icon, open }) => (
             <View key={icon} style={styles.way}>
@@ -89,20 +96,7 @@ export default function Home() {
         <VoiceOffer />
         <UpNext desk={desk} />
         {desk.recent.length > 0 ? (
-          <Box title="Recent" isMain>
-            {desk.recent.slice(0, isWhole ? undefined : few).map((doc) => (
-              <RecentRow
-                key={doc.id}
-                doc={doc}
-                isNext={desk.doc?.id === doc.id ? null : desk.next.includes(doc.id)}
-              />
-            ))}
-            {!isWhole && desk.recent.length > few && (
-              <View style={styles.more}>
-                <Key label={`Show all ${desk.recent.length}`} onPress={() => setWhole(true)} />
-              </View>
-            )}
-          </Box>
+          <Recent desk={desk} onMore={openMore} />
         ) : (
           <Words color={theme.onBackgroundMuted}>
             Copy some text or a link anywhere, come back and tap Paste. It starts reading at once. You can
@@ -112,6 +106,12 @@ export default function Home() {
       </ScrollView>
       <UnderClock />
       {isHeard && <Dock insets={insets} />}
+      {isMore && <Beside onClose={closeMore} />}
+      <Sheet isOpen={isMore} onClose={closeMore} isAtBottom>
+        <View style={{ paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
+          {more && <RecentKeys doc={more} desk={desk} onDone={closeMore} />}
+        </View>
+      </Sheet>
       <Note bottom={insets.bottom + (isHeard ? 120 : 18)} />
     </View>
   );
@@ -170,43 +170,10 @@ function UpNext({ desk: { next, recent } }: { desk: Desk }) {
   );
 }
 
-function RecentRow({ doc, isNext }: { doc: Doc; isNext: boolean | null }) {
-  const theme = useTheme();
-  const left = Math.max(1, Math.round(doc.minutes * (1 - doc.done)));
-  const said = doc.done >= 1 ? 'Heard to the end' : doc.done > 0 ? `${left} min left` : `${doc.minutes} min`;
-  return (
-    <Row
-      onPress={() => void openDoc(doc.id)}
-      says={`${doc.title}. ${said}`}
-      side={
-        <View style={styles.side}>
-          {isNext !== null && (
-            <Key
-              icon="next"
-              says={isNext ? `Take ${doc.title} out of up next` : `Read ${doc.title} next`}
-              isOn={isNext}
-              onPress={() => toggleNext(doc.id)}
-            />
-          )}
-          <Key icon="bin" says={`Delete ${doc.title}`} onPress={() => void removeDoc(doc)} />
-        </View>
-      }>
-      <Icon name={doc.kind === 'pages' ? 'file' : 'pad'} color={theme.muted} />
-      <View style={styles.grow}>
-        <Words numberOfLines={2}>{doc.title}</Words>
-        <Words kind="small" color={doc.done >= 1 ? theme.done : theme.muted}>
-          {said}
-        </Words>
-      </View>
-    </Row>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flex: 1 },
   way: { flex: 1, paddingHorizontal: 2 },
-  more: { padding: gap.md },
   wide: { width: '100%', paddingHorizontal: 2 },
   name: { textAlign: 'center', marginTop: gap.sm, fontSize: 12 },
   side: { flexDirection: 'row', gap: gap.sm, paddingRight: gap.md },
