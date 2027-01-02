@@ -60,6 +60,17 @@ export function tapLight({ found, tap }: Tapped, side: Language): Range[] {
   return tap.side === side ? [tap] : [];
 }
 
+/** What is said of it, as it is in the sentence: in English all that stands together and is lit, as "comic book". */
+export function soundOf({ found, tap }: Tapped): string {
+  if (tap.side === 'fr' && tap.word) return tap.word.word;
+  const text = tap.side === 'fr' ? found.french : found.english;
+  let { from, to } = tap;
+  for (const one of tapLight({ found, tap }, tap.side)) {
+    if (one.from <= to && one.to >= from) [from, to] = [Math.min(from, one.from), Math.max(to, one.to)];
+  }
+  return text.slice(from, to);
+}
+
 /** If what is tapped is lit already. */
 export function isLit(one: Tapped | null, { found, tap, line }: Tapped): boolean {
   if (one?.found !== found || one.line !== line) return false;

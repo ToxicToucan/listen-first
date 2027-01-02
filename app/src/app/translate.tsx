@@ -6,7 +6,7 @@ import { type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from '
 
 import { fitSteps } from '@/domain/translation';
 import type { Language } from '@/domain/language';
-import { isLit, type Tapped } from '@/domain/taps';
+import { isLit, soundOf, type Tapped } from '@/domain/taps';
 import { linesIn } from '@/domain/text';
 import {
   changeBothSteps,
@@ -18,7 +18,16 @@ import {
 } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
 import { readStudy } from '@/state/study';
-import { goBy, goOn, lineBeside, lineNow, saidNow, sayFrom, stopSaying } from '@/state/whole';
+import {
+  goBy,
+  goOn,
+  isReading as isTalking,
+  lineBeside,
+  lineNow,
+  saidNow,
+  sayFrom,
+  stopSaying,
+} from '@/state/whole';
 import { BothBar } from '@/ui/both-bar';
 import { Field } from '@/ui/field';
 import { Page } from '@/ui/page';
@@ -34,7 +43,8 @@ import { useTranslating } from '@/ui/use-store';
 
 const hear = (text: string, language: Language) => narrator.preview(linesIn(text, language, language));
 /** A word of the dictionary. It has a name of its own, so nothing of the sentence is lit. */
-const hearWord = (text: string) => narrator.preview(linesIn(text, 'fr', 'word'), 1);
+const hearWord = (text: string, language: Language = 'fr') =>
+  narrator.preview(linesIn(text, language, 'word'), 1);
 
 export default function Translate() {
   const theme = useTheme();
@@ -67,10 +77,16 @@ export default function Translate() {
   const [isOpen, setOpen] = useState(false);
   const word = isOpen && tapped ? tapped.tap.word : null;
   const close = () => setOpen(false);
-  /** The first tap lights a word in both languages, and the second opens its meanings. */
+  /**
+   * The first tap lights a word in both languages, and the second opens its meanings. Both say it, but two quick ones
+   * only once. What is being read isn't cut off for it.
+   */
   const tap = (one: Tapped) => {
+    const opens = isLit(tapped, one) && one.tap.word !== null;
     setTapped(one);
-    setOpen(isLit(tapped, one) && one.tap.word !== null);
+    setOpen(opens);
+    const isSaid = opens && narrator.now.sample !== null;
+    if (!isTalking() && !isSaid) hearWord(soundOf(one), one.tap.side);
   };
 
   useEffect(() => {
@@ -175,7 +191,7 @@ export default function Translate() {
               inside={tapped.tap.inside}
               side={tapped.tap.side}
               onClose={close}
-              onHear={hearWord}
+              onHear={(text) => hearWord(text)}
               onRead={(from) => {
                 sayFrom(tapped.line ?? 0, tapped.tap.side, from ?? tapped.tap.from);
                 setTapped(null);
@@ -221,7 +237,7 @@ export default function Translate() {
             word={word}
             inside={tapped?.tap.inside}
             onClose={close}
-            onHear={hearWord}
+            onHear={(text) => hearWord(text)}
           />
         )
       }>

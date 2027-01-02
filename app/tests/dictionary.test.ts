@@ -5,7 +5,7 @@ import { join } from 'path';
 import { Dictionary, kindOf } from '@/domain/dictionary';
 import type { Mark } from '@/domain/phrases';
 import { wordsOf } from '@/domain/expressions';
-import { tapLight, tapsOn } from '@/domain/taps';
+import { soundOf, tapLight, tapsOn } from '@/domain/taps';
 import { briefOf, placesToMark, translationOf } from '@/domain/translation';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
@@ -199,6 +199,7 @@ test('a phrase has each of its words in its popup, and knows which one was tappe
   expect(tapLight({ found: one, tap }, 'fr')).toEqual([
     expect.objectContaining({ from: text.indexOf('coup') }),
   ]);
+  expect(soundOf({ found: one, tap })).toBe(phrase.word);
   // The English has no single word for it, so none is marked.
   expect(tapsOn(one, 'en').at(-1)).toMatchObject({ word: phrase });
   expect(tapsOn(one, 'en').at(-1)!.inside).toBeUndefined();

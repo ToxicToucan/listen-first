@@ -95,7 +95,7 @@ export const wideEnough = 760;
 const edgesOfBox = 2 * gap.md + 4;
 type Hear = (text: string, language: Language) => void;
 
-const howToTap = 'Tap a word to light it in both languages, and again for its meanings.';
+const howToTap = 'Tap a word to hear it and light it in both languages, and again for its meanings.';
 
 /** One language, with keys to hear it. The word that is said is lit, and so is what it means on the other side. */
 function Side({
@@ -280,7 +280,7 @@ export function TranslationView({
               key={word.from}
               accessibilityRole="button"
               accessibilityLabel={`${word.word}, ${word.short}`}
-              accessibilityHint="Lights it in both languages. Again opens its meanings"
+              accessibilityHint="Says it and lights it in both languages. Again opens its meanings"
               onPress={() => onTap({ from: word.from, to: word.to, side: 'fr', word })}
               style={[
                 styles.word,

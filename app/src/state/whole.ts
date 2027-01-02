@@ -24,6 +24,11 @@ export function saidNow(): Said {
   const own = getDesk().lines[line];
   return status === 'playing' && own ? { line, word, language: own.language } : null;
 }
+/** Something longer than a word is being said, on this page or from the text. */
+export const isReading = (): boolean => {
+  const { sample, status } = narrator.now;
+  return sample === null ? status === 'playing' : !sample.startsWith('word');
+};
 /** The line it is at, also while it is quiet. */
 export const lineNow = (): number => saidNow()?.line ?? narrator.now.line;
 
