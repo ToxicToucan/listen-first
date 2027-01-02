@@ -11,12 +11,12 @@ import { allSigns, plainSpelling } from '@/domain/sound';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
 const names =
-  /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit|mamie|jeanne|paul|léa|canadien|métro)$/;
+  /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit|mamie|jeanne|paul|léa|canadien|métro|espagne)$/;
 /** Right, but the dictionary has no entry of its own for them. */
 const unlisted =
-  /^(?:vieil|aujourd’hui|quelqu’un|férié|finissiez|jusqu’|c’est-à-dire|(?:[ts]ien|[nv]ôtre)s?)$/;
+  /^(?:vieil|aujourd’hui|quelqu’un|férié|finissiez|prépariez|réduisions|pleuvrait|arrosait|jaunie|va-t’|chef-d’|dispo|huitante|essencerie|jusqu’|c’est-à-dire|(?:[ts]ien|[nv]ôtre)s?)$/;
 /** It only has these as a form of the man. */
-const onlyForms = /^(?:cousine|voisine|plus)$/;
+const onlyForms = /^(?:cousine|voisine|plus|meilleure|citoyenne|chercheuse|avocate)$/;
 /** Single letters, which are said as the sound they stand for, and what “à le” became. */
 const sounds = /^(?:[éèêçu]|in|ain|aux?)$/;
 /** "J’ai" is j’ and ai, and "est-ce" is est and ce. */
@@ -25,8 +25,8 @@ const wordsIn = (french: string) =>
     .toLowerCase()
     .replace(/états-unis/g, 'étatsunis')
     .replace(/(?<!aujourd|quelqu|(?<!\p{L})c(?=’est-à-dire))’/gu, '’ ')
-    .replace(/-t-(?=il)/g, ' ')
-    .replace(/-(?=(?:vous|ce|ci|là|moi|toi|le|lui|y|il)(?!\p{L}))/gu, ' ')
+    .replace(/-t-(?=(?:il|elle))/g, ' ')
+    .replace(/-(?=(?:vous|ce|ci|là|moi|toi|le|lui|y|il|elle)(?!\p{L}))/gu, ' ')
     .match(/aujourd’hui|quelqu’un|c’est-à-dire|[\p{L}]+(?:-\p{L}+)*’?/gu)!
     .map((word) => word.replace('étatsunis', 'états-unis'));
 const frenchIn = (part: Part): string[] =>
