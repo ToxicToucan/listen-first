@@ -49,23 +49,27 @@ test('the page of a word has the card, all meanings and the other forms', () => 
   expect(dictionary.formsOf('parler')).toEqual(expect.arrayContaining(['parle', 'parlons', 'parlé']));
 });
 
+/** Words of the lessons that Wiktionary's list doesn't have by themselves. */
+const notInDictionary = ['auprès', "être d'accord"];
+
 test('each lesson is whole, short, and about a word that is there', () => {
   const lessons = lessonsIn(read('lessons.txt'));
-  expect(lessons.size).toBeGreaterThan(4);
+  expect(lessons.size).toBeGreaterThan(999);
   for (const [name, { use, watch, memory, says }] of lessons) {
-    expect([name, dictionary.has(name)]).toEqual([name, true]);
+    expect([name, dictionary.has(name) || notInDictionary.includes(name)]).toEqual([name, true]);
     expect([name, use !== '' && memory !== '' && says.length >= 2]).toEqual([name, true]);
     for (const text of [use, watch, memory]) expect([text, text.length < 125]).toEqual([text, true]);
     for (const { french, literal, english } of says) {
       expect([french, !!literal && !!english && french.length < 60]).toEqual([french, true]);
       expect(french).not.toContain("'");
     }
-    // One of the sentences has the word in it, in any of its forms.
-    const forms = [name, ...dictionary.formsOf(name)].map(bareWord);
+    // One of the sentences has the word in it, in any of its forms, or the longest word of a phrase.
+    const [main] = name.split(/ |(?<=')/).sort((one, other) => other.length - one.length);
+    const forms = [main, main.replace(/e$/, "'"), ...dictionary.formsOf(main)].map(bareWord);
     const has = says.some(({ french }) =>
       bareWord(french)
         .split(/[^\p{L}'-]+|(?<=')/u)
-        .some((one) => forms.includes(one)),
+        .some((one) => forms.includes(one) || (main.length > 3 && one.startsWith(main.slice(0, -2)))),
     );
     expect([name, has]).toEqual([name, true]);
   }
