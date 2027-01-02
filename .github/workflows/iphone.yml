@@ -187,16 +187,12 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy soundfile
           "$RUNNER_TEMP/venv/bin/python" scripts/hearing/samples.py samples 100
+      # What it heard is in the log, each file as one line.
       - name: Write them down
-        run: '"$RUNNER_TEMP/hearing" fr-FR samples/long.wav samples/clip*.wav > samples/heard.jsonl'
-      - uses: actions/upload-artifact@v6
+        run: '"$RUNNER_TEMP/hearing" fr-FR samples/long.wav samples/clip*.wav'
+      - name: What was said
         if: always()
-        with:
-          name: heard
-          path: |
-            samples/heard.jsonl
-            samples/truth.json
-          retention-days: 5
+        run: cat samples/truth.json
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:

@@ -1,6 +1,6 @@
 /**
  * The French course, from the first sound up. Each lesson only uses what came before it, and
- * `tests/course.test.ts` checks that. To add one, write it into its unit. To add a unit, name it here.
+ * `tests/course.test.ts` checks that. To add one, write it into its unit. To add a unit, name it in its level here.
  */
 
 import { asking } from './asking';
@@ -15,22 +15,34 @@ import { talking } from './talking';
 import { telling } from './telling';
 import { things } from './things';
 import { wishing } from './wishing';
+import { before } from './before';
+import { living } from './living';
+import { feeling } from './feeling';
+import { supposing } from './supposing';
+import { joining } from './joining';
+import { doneBy } from './doneby';
+import { reporting } from './reporting';
 import type { Lesson, Unit } from './build';
 
-export const course: Unit[] = [
-  sounds,
-  firstWords,
-  things,
-  doing,
-  asking,
-  numbers,
-  standingIn,
-  past,
-  telling,
-  comparing,
-  wishing,
-  talking,
+/** The units by level, as schools count them: A1 is the first steps, and B2 is at home in it. */
+export const levels: { name: string; about: string; units: Unit[] }[] = [
+  {
+    name: 'A1',
+    about: 'The ground floor: sounds, short sentences and an ordinary day',
+    units: [sounds, firstWords, things, doing, asking, numbers],
+  },
+  {
+    name: 'A2',
+    about: 'Tell what happened, compare, give reasons and make plans',
+    units: [standingIn, past, telling, comparing, wishing, talking],
+  },
+  {
+    name: 'B1',
+    about: 'Wishes, regrets, opinions, and stories with a before and an after',
+    units: [before, living, feeling, supposing, joining, doneBy, reporting],
+  },
 ];
+export const course: Unit[] = levels.flatMap(({ units }) => units);
 export const allLessons: Lesson[] = course.flatMap(({ lessons }) => lessons);
 export const lessonOf = (id: string | undefined) => allLessons.find((one) => one.id === id);
 /** The one after it, or null after the last. */

@@ -254,7 +254,7 @@ export const talking: Unit = {
     {
       id: 'story-neighbor',
       title: 'Story: The new neighbor',
-      about: 'The last story: everything together',
+      about: 'The biggest story so far: everything together',
       parts: [
         text(`This one is longer. It has both pasts, the future, a would, and people who talk as people do.`),
         words(`
@@ -341,9 +341,9 @@ export const talking: Unit = {
           just like English. You will meet it properly after this.`),
         watch(`French counts the floors you climb. The ground floor is *le rez-de-chaussée*, and *le premier étage* is
           the one above it. So the French third floor is the fourth in America.`),
-        text(`That was the last lesson for now. You can read and hear simple stories, talk about your day, your past
-          and your plans, and say why. What you need most from here is more words and more French. So read, listen,
-          and come back to a lesson when something puzzles you.`),
+        text(`With this, A2 is behind you. You can read and hear simple stories, talk about your day, your past and your plans, and say
+          why. What you need most beside the next lessons is more words and more French. So read, listen, and come back to a lesson when
+          something puzzles you.`),
         remember(`To say *tu* to someone is *se tutoyer*. In French, a friendship has a first day, and it is a
           word.`),
         words(`se tutoyer = to say tu to each other`),

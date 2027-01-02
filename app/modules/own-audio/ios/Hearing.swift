@@ -11,18 +11,59 @@ enum Hearing {
     let to: Double
   }
 
-  private static func transcriber(_ language: String) async -> SpeechTranscriber? {
-    guard SpeechTranscriber.isAvailable,
-      let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language))
-    else { return nil }
-    return SpeechTranscriber(
-      locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
+  /// Apple has two. The newer one is made for long recordings. The one behind dictation is the next best, for an
+  /// iPhone or a language without the newer one.
+  private enum Recognizer {
+    case long(SpeechTranscriber)
+    case dictation(DictationTranscriber)
+
+    var module: any SpeechModule {
+      switch self {
+      case .long(let it): return it
+      case .dictation(let it): return it
+      }
+    }
+
+    /// What was understood, piece by piece, each with the second it ends at.
+    func read(_ take: (AttributedString, Double) -> Void) async throws {
+      switch self {
+      case .long(let it):
+        for try await result in it.results where result.isFinal { take(result.text, result.range.end.seconds) }
+      case .dictation(let it):
+        for try await result in it.results where result.isFinal { take(result.text, result.range.end.seconds) }
+      }
+    }
+  }
+
+  private static func recognizer(_ language: String) async -> Recognizer? {
+    let asked = Locale(identifier: language)
+    if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: asked) {
+      return .long(
+        SpeechTranscriber(
+          locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange]))
+    }
+    if let locale = await DictationTranscriber.supportedLocale(equivalentTo: asked) {
+      return .dictation(
+        DictationTranscriber(
+          locale: locale, contentHints: [], transcriptionOptions: [.punctuation], reportingOptions: [],
+          attributeOptions: [.audioTimeRange]))
+    }
+    return nil
+  }
+
+  /// Which one it is, for a test on a Mac.
+  static func name(_ language: String) async -> String {
+    switch await recognizer(language) {
+    case .long: return "the one for long recordings"
+    case .dictation: return "the one for dictation"
+    case nil: return "none"
+    }
   }
 
   /// `ready`, `download`, or `never` for an iPhone or a language that can't.
   static func state(_ language: String) async -> String {
-    guard let transcriber = await transcriber(language) else { return "never" }
-    switch await AssetInventory.status(forModules: [transcriber]) {
+    guard let recognizer = await recognizer(language) else { return "never" }
+    switch await AssetInventory.status(forModules: [recognizer.module]) {
     case .installed: return "ready"
     case .unsupported: return "never"
     default: return "download"
@@ -30,20 +71,20 @@ enum Hearing {
   }
 
   static func listen(to url: URL, language: String, progress: @escaping (Double) -> Void) async throws -> [Word] {
-    guard let transcriber = await transcriber(language) else {
+    guard let recognizer = await recognizer(language) else {
       throw AudioProblem("This iPhone can’t write down speech by itself.")
     }
-    if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+    if let request = try await AssetInventory.assetInstallationRequest(supporting: [recognizer.module]) {
       try await request.downloadAndInstall()
     }
     let file = try AVAudioFile(forReading: url)
     let length = Double(file.length) / file.processingFormat.sampleRate
-    let analyzer = SpeechAnalyzer(modules: [transcriber])
+    let analyzer = SpeechAnalyzer(modules: [recognizer.module])
     let reading = Task {
       var words: [Word] = []
-      for try await result in transcriber.results where result.isFinal {
-        words += Self.words(in: result.text)
-        if length > 0 { progress(min(1, result.range.end.seconds / length)) }
+      try await recognizer.read { text, end in
+        words += Self.words(in: text)
+        if length > 0 { progress(min(1, end / length)) }
       }
       return words
     }

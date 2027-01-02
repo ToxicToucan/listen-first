@@ -1,10 +1,13 @@
-/** All lessons of the French course, unit by unit. Any of them can be opened. */
+/**
+ * All lessons of the French course, by level and unit. Any of them can be opened. Only the unit you are in is
+ * open at first, or the list would be longer than anyone scrolls.
+ */
 
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { allLessons, course } from '@/domain/course';
+import { allLessons, course, levels } from '@/domain/course';
 import type { Lesson } from '@/domain/course/build';
 import { goOnWith, readProgress } from '@/state/course';
 import { Page } from '@/ui/page';
@@ -19,6 +22,8 @@ export default function Course() {
   const progress = useProgress();
   useEffect(() => void readProgress(), []);
   const next = goOnWith(progress);
+  /** The units that were opened or shut by hand. */
+  const [byHand, setByHand] = useState<Record<string, boolean>>({});
   return (
     <Page title="Lessons">
       <Words color={theme.onBackgroundMuted}>
@@ -31,39 +36,71 @@ export default function Course() {
         isTall
         onPress={() => open(next)}
       />
-      {course.map(({ title, about, lessons }, unit) => (
-        <Box
-          key={title}
-          title={`${unit + 1}. ${title}`}
-          isMain={lessons.includes(next)}
-          right={
-            <Count done={lessons.filter(({ id }) => progress.done.includes(id)).length} of={lessons.length} />
-          }>
-          <Words kind="small" color={theme.muted} style={styles.about}>
-            {about}
-          </Words>
-          {lessons.map((lesson) => {
-            const isDone = progress.done.includes(lesson.id);
+      {levels.map(({ name, about: whatFor, units }) => (
+        <Fragment key={name}>
+          <View style={styles.level}>
+            <Words kind="title" accessibilityRole="header">
+              {name}
+            </Words>
+            <Words kind="small" color={theme.onBackgroundMuted}>
+              {whatFor}
+            </Words>
+          </View>
+          {units.map(({ title, about, lessons }) => {
+            const isOpen = byHand[title] ?? lessons.includes(next);
             return (
-              <Row
-                key={lesson.id}
-                onPress={() => open(lesson)}
-                isOn={lesson === next}
-                says={`Lesson ${allLessons.indexOf(lesson) + 1}, ${lesson.title}. ${lesson.about}${isDone ? '. Done' : ''}`}>
-                <Words kind="head" color={lesson === next ? theme.accent : theme.muted} style={styles.number}>
-                  {allLessons.indexOf(lesson) + 1}
-                </Words>
-                <View style={styles.grow}>
-                  <Words>{lesson.title}</Words>
+              <Box
+                key={title}
+                title={`${course.findIndex((one) => one.title === title) + 1}. ${title}`}
+                isMain={lessons.includes(next)}
+                right={
+                  <Count
+                    done={lessons.filter(({ id }) => progress.done.includes(id)).length}
+                    of={lessons.length}
+                  />
+                }>
+                <Row
+                  onPress={() => setByHand({ ...byHand, [title]: !isOpen })}
+                  says={`${title}. ${about}. ${lessons.length} lessons. ${isOpen ? 'Hide them' : 'Show them'}`}>
+                  <View style={styles.grow}>
+                    <Words kind="small" color={theme.muted}>
+                      {about}
+                    </Words>
+                  </View>
                   <Words kind="small" color={theme.muted}>
-                    {lesson.about}
+                    {lessons.length}
                   </Words>
-                </View>
-                {isDone && <Icon name="done" color={theme.done} />}
-              </Row>
+                  <Icon name={isOpen ? 'less' : 'more'} color={theme.muted} />
+                </Row>
+                {isOpen &&
+                  lessons.map((lesson) => {
+                    const isDone = progress.done.includes(lesson.id);
+                    return (
+                      <Row
+                        key={lesson.id}
+                        onPress={() => open(lesson)}
+                        isOn={lesson === next}
+                        says={`Lesson ${allLessons.indexOf(lesson) + 1}, ${lesson.title}. ${lesson.about}${isDone ? '. Done' : ''}`}>
+                        <Words
+                          kind="head"
+                          color={lesson === next ? theme.accent : theme.muted}
+                          style={styles.number}>
+                          {allLessons.indexOf(lesson) + 1}
+                        </Words>
+                        <View style={styles.grow}>
+                          <Words>{lesson.title}</Words>
+                          <Words kind="small" color={theme.muted}>
+                            {lesson.about}
+                          </Words>
+                        </View>
+                        {isDone && <Icon name="done" color={theme.done} />}
+                      </Row>
+                    );
+                  })}
+              </Box>
             );
           })}
-        </Box>
+        </Fragment>
       ))}
     </Page>
   );
@@ -82,6 +119,7 @@ function Count({ done, of }: { done: number; of: number }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  about: { paddingHorizontal: 12, paddingVertical: 9 },
-  number: { width: 24 },
+  level: { marginTop: 8, gap: 2 },
+  /** Three figures have to fit. */
+  number: { width: 32 },
 });

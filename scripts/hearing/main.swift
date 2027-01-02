@@ -3,6 +3,7 @@ import Foundation
 
 let language = CommandLine.arguments[1]
 func say(_ words: String) { FileHandle.standardError.write((words + "\n").data(using: .utf8)!) }
+say("recognizer: \(await Hearing.name(language))")
 say("state: \(await Hearing.state(language))")
 for path in CommandLine.arguments.dropFirst(2) {
   let url = URL(fileURLWithPath: path)

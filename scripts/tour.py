@@ -997,11 +997,19 @@ def _():
         tap("Close")
 
 
+def find_lesson(number, unit):
+    """Only the unit someone is in is open."""
+    tap("Lessons")
+    scroll_to(f"{unit}. ", times=20)
+    if not find(f"Lesson {number},"):
+        tap(f"{unit}. ")
+    scroll_to(f"Lesson {number},", times=20)
+
+
 @check("Reads a lesson of the course")
 def _():
-    tap("Lessons")
+    find_lesson(9, "Sounds")
     shot("course")
-    scroll_to("Lesson 9,")
     tap("Lesson 9,")
     shot("lesson")
     tap("Hear the lesson")
@@ -1027,8 +1035,7 @@ def _():
 
 @check("Plays the first story of the course")
 def _():
-    tap("Lessons")
-    scroll_to("Lesson 46,", times=60)
+    find_lesson(46, "Numbers, time and places")
     shot("story-in-list")
     tap("Lesson 46,")
     shot("story")
@@ -1044,8 +1051,7 @@ def _():
 
 @check("Shows the signs of the IPA")
 def _():
-    tap("Lessons")
-    scroll_to("Lesson 11,")
+    find_lesson(11, "Sounds")
     tap("Lesson 11,")
     shot("signs")
     tap("Back")
