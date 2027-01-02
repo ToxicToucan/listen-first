@@ -33,6 +33,25 @@ export function startingAt(line: Line, letter: number): Line {
   return { ...line, words: line.words.map((word, at) => (at < first ? { ...word, say: '' } : word)) };
 }
 
+/** The same line, with only the words said that touch this part of it. */
+export const within = (line: Line, from: number, to: number): Line => ({
+  ...line,
+  words: line.words.map((word) => (word.to > from && word.from < to ? word : { ...word, say: '' })),
+});
+
+/** Where each line starts in a whole text, in letters, and last where it ends. */
+export function lettersOf(lines: Line[]): number[] {
+  const all = [0];
+  for (const { text } of lines) all.push(all[all.length - 1] + Math.max(1, text.length));
+  return all;
+}
+/** The line at this part of a whole text, from 0 to 1, and the part of that line. */
+export function placeOf(letters: number[], share: number): { line: number; part: number } {
+  const at = Math.min(1, Math.max(0, share)) * letters[letters.length - 1];
+  const line = letters.findLastIndex((start, number) => start <= at && number < letters.length - 1);
+  return { line, part: (at - letters[line]) / (letters[line + 1] - letters[line]) };
+}
+
 /** What is lit on one side while this word of the line is said on `said`. On the other side it is what that word became. */
 export function litOn(
   side: Language,

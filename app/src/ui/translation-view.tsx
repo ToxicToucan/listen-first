@@ -15,12 +15,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Language } from '@/domain/language';
 import type { Piece } from '@/domain/phrases';
 import { matchOf, tapLight, tapsOn, type Tap, type Tapped } from '@/domain/taps';
-import { linesIn, startOf } from '@/domain/text';
+
 import { fitBoth, lettersIn, rowOf, rowStarts, type Translation } from '@/domain/translation';
 
-import { narrator, textSizes } from '@/state/desk';
+import { textSizes } from '@/state/desk';
+import { linesOfOne, placeIn, stopOne } from '@/state/one';
 
 import { Box, Key, Words } from './parts';
+import { SelectText } from './select-text';
 import { gap, useTheme } from './theme';
 import { useDesk, useNarrationPart } from './use-desk';
 import { useDeck } from './use-store';
@@ -38,6 +40,9 @@ export function Colored({
   lit = [],
   taps,
   onTap,
+  held,
+  onHold,
+  onReach,
 }: {
   text: string;
   pieces: Piece[];
@@ -52,6 +57,11 @@ export function Colored({
   /** With these, each word can be tapped. */
   taps?: Tap[];
   onTap?: (tap: Tap) => void;
+  /** Words that are held, with the iPhone's own handles to hold more of them. */
+  held?: Held | null;
+  onHold?: (tap: Tap) => void;
+  /** Other words are held now, or none. */
+  onReach?: (range: Range | null) => void;
 }) {
   const theme = useTheme();
   // It is cut where a color or a line starts or ends.
@@ -65,7 +75,7 @@ export function Colored({
     isLit: lit.some(isIn(from)),
     tap: taps?.find(isIn(from)),
   }));
-  return (
+  const words = (
     <Words
       selectable={!taps}
       color={color}
@@ -75,6 +85,7 @@ export function Colored({
           key={at}
           suppressHighlighting
           onPress={tap && onTap && (() => onTap(tap))}
+          onLongPress={tap && onHold && (() => onHold(tap))}
           style={[
             phrase >= 0 && { color: colors[phrase % colors.length] },
             isLined && styles.lined,
@@ -85,17 +96,47 @@ export function Colored({
       ))}
     </Words>
   );
+  if (!onHold) return words;
+  return (
+    <View>
+      {words}
+      {held && (
+        // Its letters can't be seen, so the colors under it stay.
+        <SelectText
+          key={held.number}
+          style={StyleSheet.absoluteFill}
+          text={text}
+          font="IBMPlexMono-Regular"
+          size={size}
+          lineHeight={Math.round(size * rowHeight)}
+          color="transparent"
+          tint={theme.accent}
+          start={held.start.from}
+          end={held.start.to}
+          onSelect={({ nativeEvent: { from, to } }) => onReach?.(to > from ? { from, to } : null)}
+        />
+      )}
+    </View>
+  );
 }
 
+/** What is held. The handles start at `start`, and each time the app itself holds something the number is another. */
+export type Held = Range & { side: Language; line?: number; start: Range; number: number };
+
 /** What is around the two texts: the top of the page, the bars of the boxes, the bar that plays, and the gaps. */
-const aroundTexts = { under: 360, beside: 270 };
+const aroundTexts = { under: 374, beside: 284 };
 /** From here on there is room for both beside each other. */
 export const wideEnough = 760;
 /** The padding and the edges of a box. */
 const edgesOfBox = 2 * gap.md + 4;
-type Hear = (text: string, language: Language) => void;
+type Hear = (language: Language) => void;
+type Holding = {
+  held: Held | null;
+  onHold: (tap: Tap) => void;
+  onReach: (range: Range | null) => void;
+};
 
-const howToTap = 'Tap a word to hear it and light it in both languages, and again for its meanings.';
+const howToTap = 'Tap a word to hear it, and again for its meanings. Hold one to play or loop a part.';
 
 /** One language, with keys to hear it. The word that is said is lit, and so is what it means on the other side. */
 function Side({
@@ -108,6 +149,9 @@ function Side({
   onHear,
   tapped,
   onTap,
+  held,
+  onHold,
+  onReach,
 }: {
   found: Translation;
   language: Language;
@@ -119,7 +163,7 @@ function Side({
   onHear: Hear;
   tapped: Tapped | null;
   onTap: (tap: Tap) => void;
-}) {
+} & Holding) {
   const theme = useTheme();
   const isFrench = language === 'fr';
   const sides = {
@@ -155,12 +199,12 @@ function Side({
       isMain={isFrench}
       right={
         own ? (
-          <Key icon="pause" says="Stop" onPress={() => narrator.hush()} />
+          <Key icon="pause" says="Stop" onPress={stopOne} />
         ) : (
           <Key
             icon="speaker"
             says={`Hear the ${isFrench ? 'French' : 'English'}`}
-            onPress={() => onHear(text, language)}
+            onPress={() => onHear(language)}
           />
         )
       }>
@@ -181,6 +225,9 @@ function Side({
           lit={[...lit, ...light]}
           taps={taps}
           onTap={onTap}
+          held={held?.side === language ? held : null}
+          onHold={onHold}
+          onReach={onReach}
         />
       </ScrollView>
     </Box>
@@ -189,15 +236,14 @@ function Side({
 
 /** Where the word is that is said of this side, or null while it is quiet. */
 function useSaid(text: string, language: Language): Range | null {
-  const at = useNarrationPart(({ sample, sampleLine, sampleWord }) =>
-    sample === `${language}.0` ? `${sampleLine} ${sampleWord}` : '',
-  );
-  const lines = useMemo(() => linesIn(text, language, language), [text, language]);
+  const lines = useMemo(() => linesOfOne(text, language), [text, language]);
+  const at = useNarrationPart(() => {
+    const place = placeIn(lines, language);
+    return place ? `${place.from} ${place.to}` : '';
+  });
   if (!at) return null;
-  const [line, word] = at.split(' ').map(Number);
-  const said = lines[line]?.words[word];
-  const start = lines[line] ? startOf(lines[line]) : 0;
-  return said ? { from: start + said.from, to: start + said.to } : { from: 0, to: 0 };
+  const [from, to] = at.split(' ').map(Number);
+  return { from, to };
 }
 
 export function TranslationView({
@@ -206,6 +252,7 @@ export function TranslationView({
   onTap,
   onHear,
   page,
+  ...holding
 }: {
   found: Translation;
   /** The word that is lit on both sides. */
@@ -214,7 +261,7 @@ export function TranslationView({
   onHear: Hear;
   /** It scrolls to both texts when one is said. */
   page: RefObject<ScrollViewInstance | null>;
-}) {
+} & Holding) {
   const theme = useTheme();
   const { phrases: colors } = theme;
   const { deck } = useDeck();
@@ -258,6 +305,7 @@ export function TranslationView({
             onHear={onHear}
             tapped={tapped}
             onTap={onTap}
+            {...holding}
           />
         </View>
         <View style={isBeside && styles.grow}>
@@ -270,6 +318,7 @@ export function TranslationView({
             onHear={onHear}
             tapped={tapped}
             onTap={onTap}
+            {...holding}
           />
         </View>
       </View>
@@ -282,6 +331,7 @@ export function TranslationView({
               accessibilityLabel={`${word.word}, ${word.short}`}
               accessibilityHint="Says it and lights it in both languages. Again opens its meanings"
               onPress={() => onTap({ from: word.from, to: word.to, side: 'fr', word })}
+              onLongPress={() => holding.onHold({ from: word.from, to: word.to, side: 'fr', word })}
               style={[
                 styles.word,
                 { borderColor: word === tapped?.tap.word ? theme.mainLine : 'transparent' },

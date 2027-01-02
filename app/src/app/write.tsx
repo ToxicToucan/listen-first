@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { keepDraft, lastDraft, takeWritten } from '@/state/desk';
 import { Field } from '@/ui/field';
 import { Note } from '@/ui/note';
-import { goBack } from '@/ui/page';
+import { BackKey } from '@/ui/back';
+
 import { Key, Words } from '@/ui/parts';
 import { gap } from '@/ui/theme';
 
@@ -39,7 +40,7 @@ export default function Write() {
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { paddingTop: Math.max(insets.top, 20) }]}>
       <View style={[styles.head, edges]}>
-        <Key icon="back" says="Back" onPress={goBack} />
+        <BackKey />
         <Words kind="title" accessibilityRole="header" style={styles.fill}>
           Write
         </Words>

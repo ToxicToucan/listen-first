@@ -12,12 +12,12 @@ import type { Line } from '@/domain/text';
 import { lettersIn, rowOf, rowStarts } from '@/domain/translation';
 import { textSizes, translateShows } from '@/state/desk';
 import { askFor, forget } from '@/state/translating';
-import { getReady, lineNow, saidNow, sayFrom, stopSaying } from '@/state/whole';
+import { getReady, lineNow, saidNow, stopSaying } from '@/state/whole';
 
 import { useListPart } from './list-part';
 import { Box, Key, Words } from './parts';
 import { gap, useTheme } from './theme';
-import { Colored, wideEnough } from './translation-view';
+import { Colored, wideEnough, type Held } from './translation-view';
 import { useDesk, useNarrationPart } from './use-desk';
 import { usePageWords } from './page-words';
 import { useExtras, useTranslation } from './use-store';
@@ -27,9 +27,20 @@ const smallest = 9;
 /** The edge beside the line the voice is at, and the room after it. */
 const edge = 3 + gap.sm;
 
-type Tapping = { tapped: Tapped | null; onTap: (tapped: Tapped) => void };
+type Tapping = {
+  tapped: Tapped | null;
+  onTap: (tapped: Tapped) => void;
+  held: Held | null;
+  onHold: (tapped: Tapped) => void;
+  onReach: (range: { from: number; to: number } | null) => void;
+};
+type WholeProps = Tapping & {
+  onHear: (language: Language) => void;
+  /** Goes up each time a key or the line in the bar moves the place, so the text comes along again. */
+  jumps: number;
+};
 
-export function WholeView({ tapped, onTap }: Tapping) {
+export function WholeView(rest: WholeProps) {
   const { lines, textSize, bothSteps } = useDesk();
   const [width, setWidth] = useState(0);
   const at = useNarrationPart(lineNow);
@@ -49,15 +60,16 @@ export function WholeView({ tapped, onTap }: Tapping) {
     <View
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       style={[styles.both, width >= wideEnough && styles.beside]}>
-      <Side language="fr" lines={lines} at={at} size={size} tapped={tapped} onTap={onTap} />
-      <Side language="en" lines={lines} at={at} size={size} tapped={tapped} onTap={onTap} />
+      <Side {...rest} language="fr" lines={lines} at={at} size={size} />
+      <Side {...rest} language="en" lines={lines} at={at} size={size} />
     </View>
   );
 }
 
-type SideProps = Tapping & { language: Language; lines: Line[]; at: number; size: number };
+type SideProps = WholeProps & { language: Language; lines: Line[]; at: number; size: number };
 
-function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
+function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProps) {
+  const { tapped, held } = tapping;
   const isFrench = language === 'fr';
   const name = isFrench ? 'French' : 'English';
   const { known: hasMarks } = useExtras();
@@ -86,6 +98,11 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
   const [wasQuiet, setWasQuiet] = useState(isQuiet);
   if (isQuiet !== wasQuiet) {
     setWasQuiet(isQuiet);
+    setFollowing(true);
+  }
+  const [lastJump, setLastJump] = useState(jumps);
+  if (jumps !== lastJump) {
+    setLastJump(jumps);
     setFollowing(true);
   }
   const { start, number, addAbove, keepsPlace } = useListPart(at, isFollowing);
@@ -137,7 +154,7 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
             <Key
               icon={isSaid ? 'pause' : 'speaker'}
               says={isSaid ? 'Stop' : `Hear the ${name} from here`}
-              onPress={() => (isSaid ? stopSaying() : sayFrom(at, language))}
+              onPress={() => (isSaid ? stopSaying() : onHear(language))}
             />
           </>
         }>
@@ -147,7 +164,7 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
           data={shown}
           maintainVisibleContentPosition={keepsPlace}
           onStartReached={() => !isFollowing && addAbove()}
-          extraData={tapped}
+          extraData={[tapped, held]}
           onViewableItemsChanged={onSeen}
           viewabilityConfig={wellSeen}
           keyExtractor={({ id }) => id}
@@ -175,8 +192,9 @@ function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
                 isHere={index === at}
                 isLast={lines[index + 1]?.para !== item.para}
                 size={size}
+                {...tapping}
                 tapped={tapped?.line === index ? tapped : null}
-                onTap={onTap}
+                held={held?.line === index && held.side === language ? held : null}
               />
             );
           }}
@@ -210,7 +228,8 @@ type RowProps = Tapping & {
   size: number;
 };
 
-const Row = memo(function Row({ language, line, number, isHere, isLast, size, tapped, onTap }: RowProps) {
+const Row = memo(function Row({ language, line, number, isHere, isLast, size, ...tapping }: RowProps) {
+  const { tapped, onTap, held, onHold, onReach } = tapping;
   const theme = useTheme();
   const found = useTranslation(line.text, line.language);
   const isOver = found !== undefined;
@@ -247,6 +266,9 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, ta
           ]}
           taps={taps}
           onTap={(tap) => found && onTap({ found, tap, line: number })}
+          held={held}
+          onHold={(tap) => found && onHold({ found, tap, line: number })}
+          onReach={onReach}
         />
       ) : (
         <Words color={theme.muted}>{found === null ? 'This one couldn’t be translated.' : '…'}</Words>

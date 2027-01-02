@@ -15,7 +15,8 @@ import type { IconName } from '@/ui/icons';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
 import { pickFile, takePhoto } from '@/ui/pick';
-import { openTranslate, useStrip } from '@/ui/strip';
+import { useStrip } from '@/ui/back';
+import { openTranslate } from '@/ui/strip';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
@@ -119,23 +120,19 @@ export default function Home() {
 /** Only there while the French extra is on. */
 function French() {
   const { french } = useExtras();
-  const hasTab = useStrip() !== null;
-  if (!french) return null;
-  const lessons = (
-    <Key label="Lessons" icon="list" onPress={() => router.push('/course')} style={styles.way} />
-  );
+  // On iPhone Duo these are in the strip with the clock.
+  const hasTabs = useStrip() !== null;
+  if (!french || hasTabs) return null;
   return (
     <>
       <View style={styles.keys}>
-        {/* On iPhone Duo it has a tab under the clock. */}
-        {!hasTab && (
-          <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
-        )}
+        <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
         <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
-        {hasTab && lessons}
       </View>
       {/* Three don't fit beside each other on a narrow phone. */}
-      {!hasTab && <View style={styles.keys}>{lessons}</View>}
+      <View style={styles.keys}>
+        <Key label="Lessons" icon="list" onPress={() => router.push('/course')} style={styles.way} />
+      </View>
     </>
   );
 }
