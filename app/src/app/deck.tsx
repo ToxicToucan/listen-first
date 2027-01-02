@@ -1,6 +1,6 @@
 /** All words of a deck, to look through. A tap opens the page of a word. */
 
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
@@ -30,7 +30,9 @@ export default function DeckWords() {
   const { known: hasMarks } = useExtras();
   const { words: kept } = useStudy();
   const [mark, setMark] = useState<Mark | null>(null);
-  const words = deck?.file.words ?? none;
+  // The same page shows our own common words.
+  const isOurs = useLocalSearchParams<{ list?: string }>().list === 'common';
+  const words = (isOurs ? books?.basics : deck?.file.words) ?? none;
   const [asked, setAsked] = useState('');
   const wanted = useDeferredValue(asked);
   const found = useMemo(() => listed(words, wanted, order), [words, wanted, order]);
@@ -49,7 +51,7 @@ export default function DeckWords() {
     void readStudy();
   }, []);
   return (
-    <Page title={deck?.file.name ?? 'No deck yet'} isFixed>
+    <Page title={isOurs ? 'Common words' : (deck?.file.name ?? 'No deck yet')} isFixed>
       <Field
         label="Find in French or English"
         defaultValue=""
@@ -61,7 +63,7 @@ export default function DeckWords() {
       />
       <View style={styles.keys}>
         <Key
-          label="Deck order"
+          label={isOurs ? 'In order' : 'Deck order'}
           isOn={order === 'deck'}
           onPress={() => browsing.set({ order: 'deck' })}
           style={styles.key}
@@ -101,7 +103,7 @@ export default function DeckWords() {
               : shown.length === 0
                 ? mark
                   ? 'None of these yet'
-                  : 'Not in this deck'
+                  : 'Not in this list'
                 : `${shown.length.toLocaleString('en')} words`
           }
           isMain

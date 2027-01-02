@@ -1,7 +1,8 @@
 /** The Paste key, and what can be added to what is open. */
 
 import * as Clipboard from 'expo-clipboard';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 
 import { readCopied, takeFile, takesPictures, takeText } from '@/state/desk';
 
@@ -31,6 +32,7 @@ export function PasteKey({ isLarge = false, isAdding = false, onText, isSmall = 
       ? 'Paste at the end of this'
       : 'Paste and read';
   const isPlain = !!onText;
+  const hasText = useCopiedText();
   if (!Clipboard.isPasteButtonAvailable) {
     return (
       <Key
@@ -40,6 +42,18 @@ export function PasteKey({ isLarge = false, isAdding = false, onText, isSmall = 
         isMain={!isPlain}
         isTall={isLarge}
         onPress={() => void readCopied(isAdding, onText)}
+      />
+    );
+  }
+  // Apple's own is an empty square then, which looked broken. Nothing may lie over it, or it doesn't paste.
+  if (isPlain && !hasText) {
+    return (
+      <Key
+        label={isSmall ? undefined : 'Paste'}
+        icon="paste"
+        says="No text is copied yet"
+        isDisabled
+        onPress={() => undefined}
       />
     );
   }
@@ -66,6 +80,30 @@ export function PasteKey({ isLarge = false, isAdding = false, onText, isSmall = 
       />
     </View>
   );
+}
+
+/** If there is text to paste. It looks again when the app comes back from another one. */
+function useCopiedText(): boolean {
+  const [hasText, setHasText] = useState(true);
+  useEffect(() => {
+    // A browser can't tell.
+    if (!Clipboard.isPasteButtonAvailable) return;
+    let isHere = true;
+    const look = () =>
+      void Clipboard.hasStringAsync().then(
+        (has) => isHere && setHasText(has),
+        () => undefined,
+      );
+    look();
+    const back = AppState.addEventListener('change', (state) => state === 'active' && look());
+    const copied = Clipboard.addClipboardListener(look);
+    return () => {
+      isHere = false;
+      back.remove();
+      copied.remove();
+    };
+  }, []);
+  return hasText;
 }
 
 async function pastePicture(data: string, isAdding: boolean) {

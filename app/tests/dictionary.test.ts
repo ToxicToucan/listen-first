@@ -68,14 +68,14 @@ test('no word is left without a meaning, also when the translator has no single 
   const said = Object.fromEntries(words.map(({ word, short }) => [word, short]));
   expect(said).toMatchObject({
     histoire: 'story',
-    répète: 'repeat',
+    répète: 'repeats',
     Boréal: 'Boréal',
     nous: 'us',
     // Word for word. Its popup says that it became "takes" here.
-    embarque: 'board',
+    embarque: 'boards',
     Orla: 'Orla',
     Finch: 'Finch',
-    signe: 'sign',
+    signe: 'signs',
     'bande dessinée': 'strip drawn',
   });
   const one = (name: string) => words.find(({ word }) => word === name)!;
@@ -163,12 +163,23 @@ test('under a word stands what it means word for word, and never how it is used'
     ],
   );
   const short = Object.fromEntries(words.map((one) => [one.word, one.short]));
-  expect(short).toMatchObject({ 'Il y a': 'there is', vies: 'life', plus: 'no longer' });
+  expect(short).toMatchObject({ 'Il y a': 'there is', vies: 'lives', plus: 'no longer' });
   const literal = (text: string, name: string) =>
     found(text, '', []).words.find(({ word }) => word === name)?.short;
   expect(literal('Un coup d’essai.', 'coup d’essai')).toMatch(/^stroke of (trial|test|try)$/);
   expect(literal('Il donne un coup.', 'coup')).toBe('stroke');
   expect(literal('Il est parti parce que tu es là.', 'parce que')).toBe('because');
+  // In the form that the word has, and a name is the only thing that the translation says.
+  const forms = (text: string) =>
+    found(text, 'Nothing of this.', [])
+      .words.map(({ short }) => short)
+      .join(' ');
+  expect(forms('Ils parlent vite mais elle parlait.')).toBe('they speak quickly but she was speaking');
+  expect(forms('Tu viendras et il perdrait tout.')).toBe('you will come and he would lose all');
+  expect(forms('Elle a mangé trois pommes.')).toBe('she has eaten three apples');
+  expect(forms('Je parle et il parle.')).toBe('I speak and he speaks');
+  expect(forms('Regarde les oiseaux !')).toBe('look at the birds');
+  expect(forms('Une lettre écrite par un ami.')).toBe('a letter written by a friend');
   // Words that say by themselves what they mean together aren't an expression.
   expect(literal('Elle est en colère.', 'colère')).toBe('anger');
   expect(literal('Une tasse de thé.', 'tasse')).toBe('cup');

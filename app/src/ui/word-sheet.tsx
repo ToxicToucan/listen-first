@@ -1,24 +1,29 @@
 /** A small dictionary that comes up for one word: what it is, all it can mean, and what it means in this sentence. */
 
+import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isOnCard, plainName } from '@/domain/deck';
+import { isOnCard, nameOf, plainName } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
 import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
 import { merged } from '@/domain/merged';
+import { plainSpelling } from '@/domain/sound';
+import { soundOfWord } from '@/domain/word-sounds';
 import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
+import { browsing, lessonFor, pageFor } from '@/state/browsing';
 import { mediaOf, playCard, stopCard } from '@/state/deck';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
 import { MarkKeys } from './mark-keys';
 import { Icon, Key, Words } from './parts';
+import { Signs } from './signs';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
-import { useDeck, useExtras, useStudy } from './use-store';
+import { useBrowsing, useDeck, useExtras, useStudy } from './use-store';
 
 type WordSheetProps = {
   found: Translation;
@@ -180,6 +185,15 @@ function Entries({
     line: found.french,
     english: found.english,
   };
+  const { books } = useBrowsing();
+  const signs = soundOfWord(books?.sounds ?? '', word.word, entries[0]?.kind);
+  const cardSigns = isOther && card ? soundOfWord(books?.sounds ?? '', nameOf(card)) : null;
+  // On its own page it is already.
+  const page = part ? null : pageFor(word);
+  const hasLesson = !!page && !!lessonFor(nameOf(page.shown[page.at]));
+  const isOurs = card?.isOurs;
+  const cardColor = isOurs ? theme.onBar : theme.onBarDeck;
+  const deckName = isOurs ? 'Alter Vox' : (deck?.file.name ?? 'Your deck');
   return (
     <View style={styles.all}>
       {part !== 'dictionary' && (
@@ -199,6 +213,7 @@ function Entries({
           )}
         </View>
       )}
+      {part !== 'dictionary' && <Sounds signs={signs} />}
       {part !== 'dictionary' && hasMarks && <MarkKeys word={toKeep} />}
       {here ? (
         <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>
@@ -216,14 +231,15 @@ function Entries({
             <View style={styles.example}>
               <View style={styles.grow}>
                 <Words kind="small" color={theme.onBarMuted}>
-                  <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
+                  <Text style={{ color: cardColor }}>{deckName}</Text>
                   {both.same && ` · ${kindOf(both.same)}`}
                 </Words>
                 {isOther && (
-                  <Words kind="title" color={theme.onBarDeck}>
+                  <Words kind="title" color={cardColor}>
                     {cardWord}
                   </Words>
                 )}
+                {cardSigns !== signs && <Sounds signs={cardSigns} />}
               </View>
               {!part && cardWord && (isOther || card.sound) && (
                 <Key
@@ -237,14 +253,14 @@ function Entries({
               <View style={styles.grow}>
                 {both.lines.map(({ text, added }, at) => (
                   <Words key={text} color={theme.onBar}>
-                    <Text style={{ color: theme.onBarDeck }}>
+                    <Text style={{ color: cardColor }}>
                       {both.lines.length > 1 ? `${at + 1}. ${text}` : text}
                     </Text>
                     {added}
                   </Words>
                 ))}
                 {card.forms.length > 0 && (
-                  <Words kind="small" color={theme.onBarDeck}>{`Also: ${card.forms.join(', ')}`}</Words>
+                  <Words kind="small" color={cardColor}>{`Also: ${card.forms.join(', ')}`}</Words>
                 )}
               </View>
               {picture && (
@@ -259,8 +275,8 @@ function Entries({
             {!!card.line && (
               <View style={styles.example}>
                 <View style={styles.grow}>
-                  <Words color={theme.onBarDeck}>{card.line}</Words>
-                  {!!card.english && <Words color={theme.onBarDeck}>{card.english}</Words>}
+                  <Words color={cardColor}>{card.line}</Words>
+                  {!!card.english && <Words color={cardColor}>{card.english}</Words>}
                 </View>
                 <Key
                   icon="speaker"
@@ -290,14 +306,38 @@ function Entries({
         {children && <View>{children}</View>}
       </ScrollView>
       {/* Beside the speaker, which only says the word, it wasn't clear which of them does what. */}
-      {onRead && (
-        <Key
-          icon="play"
-          label={side === 'en' ? 'Read on in English' : 'Read on from here'}
-          onPress={onRead}
-          style={styles.read}
-        />
-      )}
+      <View style={styles.read}>
+        {onRead && (
+          <Key
+            icon="play"
+            label={side === 'en' ? 'Read on in English' : 'Read on from here'}
+            onPress={onRead}
+            style={styles.grow}
+          />
+        )}
+        {page && (
+          <Key
+            label={hasLesson ? 'Lesson' : 'Card'}
+            says={`The ${hasLesson ? 'lesson on' : 'card of'} ${nameOf(page.shown[page.at])}`}
+            onPress={() => {
+              browsing.set({ shown: page.shown });
+              router.push({ pathname: '/card', params: { at: page.at } });
+            }}
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** How it sounds: the signs of a dictionary, and the same for English eyes. */
+function Sounds({ signs }: { signs: string | null }) {
+  const theme = useTheme();
+  if (!signs) return null;
+  return (
+    <View style={styles.sounds}>
+      <Signs color={theme.onBar}>{`/${signs}/`}</Signs>
+      <Signs color={theme.onBarMuted}>{plainSpelling(signs)}</Signs>
     </View>
   );
 }
@@ -321,7 +361,8 @@ const styles = StyleSheet.create({
   tapped: { borderLeftWidth: 8, paddingLeft: gap.sm },
   strong: { fontWeight: '700' },
   picture: { width: 84, height: 84, borderWidth: 2 },
-  read: { marginRight: 3, marginBottom: 3 },
+  read: { flexDirection: 'row', gap: gap.sm, marginRight: 3, marginBottom: 3 },
+  sounds: { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap.md, marginTop: -4 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });
 

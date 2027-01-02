@@ -15,6 +15,9 @@ export const icons = {
   start: 'M1 1h2v8h-2zM4 4h1v2h-1zM5 3h1v4h-1zM6 2h1v6h-1zM7 1h1v8h-1zM8 0h1v10h-1z',
   /** Again and again. */
   loop: 'M7 0h1v1h1v1h1v1H9v1H8v1H7V3H2v2H0V2h1V1h6zM9 5h2v3h-1v1H4v1H3V9H2V8H1V7h1V6h1V5h1v2h5z',
+  /** Opens and shuts a box. */
+  more: 'M5 1h2v3h3v2H7v3H5V6H2V4h3z',
+  less: 'M2 4h8v2H2z',
   rewind: 'M1 4h1v1h-1zM2 3h1v3h-1zM3 2h1v5h-1zM4 1h1v7h-1zM6 4h1v1h-1zM7 3h1v3h-1zM8 2h1v5h-1zM9 1h1v7h-1z',
   skip: 'M1 1h1v7h-1zM2 2h1v5h-1zM3 3h1v3h-1zM4 4h1v1h-1zM6 1h1v7h-1zM7 2h1v5h-1zM8 3h1v3h-1zM9 4h1v1h-1z',
   speaker:

@@ -89,6 +89,8 @@ plupart=most|accord=agreement|suite=following,rest|étranger=foreign,stranger|pi
 changer=to change|herbes=herbs,grass|populaire=popular|japonais=Japanese|espagnol=Spanish|français=French|allemand=German|italien=Italian
 franc=frank|propos=matter,words|semblant=pretense|chez=at|bourse=purse,grant,scholarship|ainsi=thus|travers=across|dessiné=drawn|dessinés=drawn|dessinée=drawn|dessinées=drawn|aise=ease|essai=trial,try,essay|essais=trials,tries|bande=strip,band,gang|bandes=strips,bands|longtemps=long,a long time|plait=pleases|web=web|terme=term|termes=terms
 mien=mine|mienne=mine|tien=yours|tienne=yours|sien=his,hers|sienne=his,hers|nôtre=ours|vôtre=yours|réussir=to succeed|réussissent=succeed
+né=born|née=born|nés=born|nées=born|devenu=become|devenue=become
+devrais=should|devrait=should|devrions=should|devriez=should|devraient=should|pourrai=will be able to|pourras=will be able to|pourra=will be able to|pourrons=will be able to|pourrez=will be able to|pourront=will be able to|arrivée=arrived,arrival
 poser=to put,to ask|évanouir=to faint|cause=cause|maître=master,teacher|œuvre=work|tour=turn,tower|pièce=room,piece,coin
 `;
 const plainOnes = new Map(
@@ -119,5 +121,8 @@ export function literalOf(
   if (bare === 'en')
     return (last && before.has(last)) || next === 'avoir' ? ['of it', 'some', 'in'] : ['in', 'of it'];
   if (bare === "s'" && (next === 'il' || next === 'ils')) return ['if'];
+  if (bare === 'fait' && last && /^(?:a|ai|as|ont|avons|avez|avait|avaient|est|été|tout)$/.test(last))
+    return ['done', 'made'];
+  if (bare === 'fait' && (last === 'le' || last === 'un')) return ['fact'];
   return plainOnes.get(bare) ?? meaningsOf(word);
 }

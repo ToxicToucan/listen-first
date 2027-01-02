@@ -8,12 +8,13 @@ import { dueNow, type StudyWord } from '@/domain/study';
 import { linesIn } from '@/domain/text';
 import { dropDeck, openDeck } from '@/state/deck';
 import { narrator, tell } from '@/state/desk';
+import { openBooks } from '@/state/browsing';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
 import { Page } from '@/ui/page';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { pickFile } from '@/ui/pick';
-import { useDeck, useExtras, useStudy } from '@/ui/use-store';
+import { useBrowsing, useDeck, useExtras, useStudy } from '@/ui/use-store';
 
 const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'heard'));
 
@@ -28,9 +29,12 @@ export default function StudyWords() {
   const [now] = useState(Date.now);
   const due = dueNow(words, now);
   const { deck } = useDeck();
+  const { books } = useBrowsing();
+  const common = books?.basics.length ?? 0;
   useEffect(() => {
     void readStudy();
     void openDeck();
+    void openBooks();
   }, []);
   return (
     <Page title="My words">
@@ -75,6 +79,21 @@ export default function StudyWords() {
             />
           }>
           {isKnownOpen && known.map((word) => <WordRow key={word.id} word={word} />)}
+        </Box>
+      )}
+      {common > 0 && (
+        <Box title="Common words">
+          <Row
+            onPress={() => router.push({ pathname: '/deck', params: { list: 'common' } })}
+            says="Look through the common words">
+            <View style={styles.grow}>
+              <Words>{`Look through ${common} common words`}</Words>
+              <Words kind="small" color={theme.muted}>
+                Words like “un”, “se” and “que” that decks leave out. Each has a small lesson.
+              </Words>
+            </View>
+            <Icon name="open" color={theme.muted} />
+          </Row>
         </Box>
       )}
       <Box

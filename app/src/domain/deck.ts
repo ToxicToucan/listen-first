@@ -15,6 +15,8 @@ export type DeckWord = {
   sound?: string;
   lineSound?: string;
   picture?: string;
+  /** Our own, for a common word that decks leave out. */
+  isOurs?: boolean;
 };
 export type DeckFile = {
   name: string;

@@ -564,6 +564,9 @@ def _():
     tap(word)  # The first tap lights it in both languages, the second opens its meanings.
     shot("lit")
     assert not find("Keep "), "the first tap opened the meanings"
+    tap("English under each word")
+    shot("plain")
+    tap("English under each word")
     tap(word)
     sheet = expect("Keep ")
     shot("meanings")
@@ -630,7 +633,7 @@ def _():
     shot("held-english")
     if find("Let go"):
         tap("Let go")
-    tap("Translate the whole text")
+    tap("The whole text")
     line = expect("Place in the text")
     y = int(line["y"] + line["height"] / 2)
     ui("swipe", int(line["x"] + 8), y, int(line["x"] + line["width"] * 0.7), y, "--duration", "0.6")
@@ -688,9 +691,17 @@ def _():
     paste(lesson)
     listen(1, "before-whole")
     translate()
-    tap("Translate the whole text")
-    expect("Show one sentence")
+    tap("The whole text")
+    expect("Close this box")
     shot("whole")
+    for name in ("English", "French"):
+        tap(f"{name} under each word")
+    shot("whole-plain")
+    for name in ("English", "French"):
+        tap(f"{name} under each word")
+    tap("Close this box")
+    shot("whole-shut")
+    tap("Open this box")
     for language in ("French", "English"):
         tap(f"Hear the {language} from here")
         for number in range(4):
@@ -718,7 +729,7 @@ def _():
     time.sleep(2)
     shot("whole-from-there")
     tap("Smaller")
-    tap("Show one sentence")
+    tap("One sentence")
     expect("Hear the English")
     shot("whole-to-one")
     tap("Back")
@@ -735,6 +746,12 @@ def _():
     tap("Knew it")
     expect("One word")
     shot("words-after")
+    tap("Look through the common words")
+    tap("un, a, one")
+    expect("Word 2 of")
+    shot("common-word")
+    tap("Back")
+    tap("Back")
     tap("Back")
 
 

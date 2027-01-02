@@ -116,6 +116,10 @@ export type Desk = {
   bothSteps: number;
   /** Translate shows the whole text, and not one sentence. */
   isWhole: boolean;
+  /** Which boxes of Translate have the other language under their words. */
+  under: Under;
+  /** The box with the literal words is open below the whole text. */
+  isLiteralOpen: boolean;
   /** Seconds of the two arrows. */
   skip: number;
   /** The screen stays on while something is read. */
@@ -127,6 +131,7 @@ export type Desk = {
   pc: { link: PcLink; answer: PcAnswer | null; state: 'looking' | 'here' | 'gone' | 'key' } | null;
 };
 
+export type Under = { fr: boolean; en: boolean; literal: boolean };
 export const textSizes = [15, 17, 20, 24, 29] as const;
 export const narrator = new Narrator();
 
@@ -151,6 +156,8 @@ let desk: Desk = {
   textSize: 1,
   bothSteps: 0,
   isWhole: false,
+  under: { fr: true, en: true, literal: true },
+  isLiteralOpen: true,
   skip: skipLengths[0],
   isAwake: false,
   before: null,
@@ -225,6 +232,8 @@ async function begin() {
     favorites: read<string[]>(saved.favorites) ?? desk.favorites,
     bothSteps: Number(saved.bothSteps ?? 0),
     isWhole: saved.whole === 'on',
+    under: { ...desk.under, ...read<Partial<Under>>(saved.under) },
+    isLiteralOpen: saved.literal !== 'off',
     textSize: Math.min(textSizes.length - 1, Number(saved.textSize ?? 1)),
     skip: skipLengths.find((one) => one === Number(saved.skip)) ?? skipLengths[0],
     isAwake: saved.awake === 'on',
@@ -534,6 +543,16 @@ export function changeBothSteps(by: number) {
 export function setWhole(isWhole: boolean) {
   set({ isWhole });
   void library.setSetting('whole', isWhole ? 'on' : 'off');
+}
+
+export function turnUnder(box: keyof Under) {
+  const under = { ...desk.under, [box]: !desk.under[box] };
+  set({ under });
+  void library.setSetting('under', JSON.stringify(under));
+}
+export function openLiteral(isLiteralOpen: boolean) {
+  set({ isLiteralOpen });
+  void library.setSetting('literal', isLiteralOpen ? 'on' : 'off');
 }
 
 // ---- Where the voice is, kept for the next time

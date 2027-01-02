@@ -135,7 +135,7 @@ const after = (words: string) => new Set(words.split(' '));
 const namers = after(
   "le la l' les un une des du au aux ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs chaque quelques plusieurs deux trois quatre cinq six sept huit neuf dix cent cents",
 );
-const doers = after("je j' tu il elle on nous vous ils elles se s' me m' te t' ne n' y qui");
+const doers = after("je j' tu il elle on nous vous ils elles se s' me m' te t' ne n' y lui qui");
 
 /** If the words around one make it a noun or a verb: "la monte" or "Orla monte les marches". */
 export function kindAround(text: string, { from, to }: { from: number; to: number }): 'n' | 'v' | null {
@@ -144,6 +144,9 @@ export function kindAround(text: string, { from, to }: { from: number; to: numbe
   const last = bareWord(word);
   if (namers.has(last)) return 'n';
   if (doers.has(last)) return 'v';
+  // "Elle est arrivée", and no "arrival".
+  if (/^(?:est|sont|suis|es|sommes|êtes|était|étaient|a|ont|ai|as|avons|avez|avait|avaient)$/.test(last))
+    return /(?:é|u|i)e?s?$/.test(text.slice(from, to)) ? 'v' : null;
   const next = bareWord(/^\s*(\p{L}+['’]?)/u.exec(text.slice(to))?.[1] ?? '');
   // A name, or the start of something, and then what is done to a thing.
   const isStart = !word || last === 'et' || last === 'ou' || /^\p{Lu}/u.test(word);

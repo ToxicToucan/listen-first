@@ -18,6 +18,7 @@ import {
   translateShows,
 } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
+import { openBooks } from '@/state/browsing';
 import { readStudy } from '@/state/study';
 import { forgetRest, linesOfOne, placeIn, restOf, sayOne, stopOne } from '@/state/one';
 import {
@@ -42,7 +43,7 @@ import { SendKeys } from '@/ui/send-keys';
 import { gap, useTheme } from '@/ui/theme';
 import { WordSheet } from '@/ui/word-sheet';
 import { Track } from '@/ui/track';
-import { TranslationView, wideEnough, type Held } from '@/ui/translation-view';
+import { TranslationView, wideEnough, type BoxName, type Held } from '@/ui/translation-view';
 import { WholeView } from '@/ui/whole-view';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useTranslating } from '@/ui/use-store';
@@ -79,6 +80,8 @@ export default function Translate() {
   // The sentence it belongs to goes along, so another sentence puts out the light.
   const [last, setTapped] = useState<Tapped | null>(null);
   const tapped = last && (isWhole || last.found === found) ? last : null;
+  // A tap on a word takes its box too.
+  const [used, setUsed] = useState<BoxName | null>(null);
   const [isOpen, setOpen] = useState(false);
   const word = isOpen && tapped ? tapped.tap.word : null;
   const close = () => setOpen(false);
@@ -86,7 +89,8 @@ export default function Translate() {
    * The first tap lights a word in both languages, and the second opens its meanings. Both say it, but two quick ones
    * only once. What is being read isn't cut off for it.
    */
-  const tap = (one: Tapped) => {
+  const tap = (one: Tapped, box: BoxName = one.tap.side) => {
+    setUsed(box);
     setHeld(null);
     const opens = isLit(tapped, one) && one.tap.word !== null;
     setTapped(one);
@@ -103,6 +107,7 @@ export default function Translate() {
   const hold = ({ found, tap, line }: Tapped) => {
     stop();
     setTapped(null);
+    setUsed(tap.side);
     close();
     const range = { from: tap.from, to: tap.to };
     setHeld({ ...range, start: range, side: tap.side, line, found, number: (lastHeld?.number ?? 0) + 1 });
@@ -118,6 +123,7 @@ export default function Translate() {
   useEffect(() => {
     void lookAtTranslator();
     void readStudy();
+    void openBooks();
   }, []);
   useEffect(() => {
     if (state === 'ready' && !isWhole) askFor(text, { language });
@@ -306,14 +312,17 @@ export default function Translate() {
     sayOne(next === 'fr' ? found.french : found.english, next);
   }, [found]);
 
-  const wholeKey = (
+  // The one that is in view is lit, so nobody has to guess where they are.
+  const viewKeys = [false, true].map((one) => (
     <Key
-      label={isWhole ? (isRoomy ? 'One sentence' : 'Sentence') : 'All text'}
-      says={isWhole ? 'Show one sentence' : 'Translate the whole text'}
-      onPress={turn}
-      style={(!isWhole || !isRoomy) && styles.turn}
+      key={String(one)}
+      label={one ? (isRoomy ? 'All text' : 'All') : isRoomy ? 'One sentence' : 'One'}
+      says={one ? 'The whole text' : 'One sentence'}
+      isOn={isWhole === one}
+      onPress={() => isWhole !== one && turn()}
+      style={!isRoomy && styles.turn}
     />
-  );
+  ));
   if (isWhole && state === 'ready') {
     return (
       <Page
@@ -324,7 +333,7 @@ export default function Translate() {
         right={
           <>
             <PasteKey isSmall onText={take} />
-            {wholeKey}
+            {viewKeys}
             <SizeKeys />
           </>
         }
@@ -364,6 +373,8 @@ export default function Translate() {
           onReach={reach}
           onHear={start}
           jumps={jumps}
+          used={used}
+          onUse={setUsed}
         />
       </Page>
     );
@@ -374,11 +385,12 @@ export default function Translate() {
       title={isRoomy || !isReading ? 'Translate' : ''}
       scroller={page}
       isWide
+      onEmpty={() => setUsed(null)}
       right={
         isReading && (
           <>
             <PasteKey isSmall onText={take} />
-            {wholeKey}
+            {viewKeys}
             {found && <SizeKeys />}
           </>
         )
@@ -442,12 +454,14 @@ export default function Translate() {
           key={text}
           found={found}
           tapped={tapped}
-          onTap={(one) => tap({ found, tap: one })}
+          onTap={(one, box) => tap({ found, tap: one }, box)}
           onHear={start}
           held={held}
           onHold={(one) => hold({ found, tap: one })}
           onReach={reach}
           page={page}
+          used={used}
+          onUse={setUsed}
         />
       ) : (
         text !== '' && (

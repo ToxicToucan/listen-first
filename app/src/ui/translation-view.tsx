@@ -1,6 +1,6 @@
 /** A sentence in French and English. Words that belong together have one color on both sides. */
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,6 +9,8 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,18 +18,58 @@ import type { Language } from '@/domain/language';
 import type { Piece } from '@/domain/phrases';
 import { matchOf, tapLight, tapsOn, type Tap, type Tapped } from '@/domain/taps';
 
-import { fitBoth, lettersIn, rowOf, rowStarts, type Translation } from '@/domain/translation';
+import { fitBoth, type Translation } from '@/domain/translation';
+import { smallOf } from '@/domain/under';
 
-import { textSizes } from '@/state/desk';
+import { textSizes, turnUnder } from '@/state/desk';
 import { linesOfOne, placeIn, stopOne } from '@/state/one';
 
 import { Box, Key, Words } from './parts';
+import { rowsOf, useRows, type Rows } from './rows';
 import { SelectText } from './select-text';
 import { gap, useTheme } from './theme';
 import { useDesk, useNarrationPart } from './use-desk';
 import { useDeck } from './use-store';
 
 type Range = { from: number; to: number };
+
+type Looks = {
+  text: string;
+  pieces: Piece[];
+  colors: string[];
+  lined: Range[];
+  lit: Range[];
+  taps?: Tap[];
+  onTap?: (tap: Tap) => void;
+  onHold?: (tap: Tap) => void;
+};
+/** A part of a text in its colors. It is cut where a color or a line starts or ends. */
+function Spans({ text, pieces, colors, lined, lit, taps, onTap, onHold, from, to }: Looks & Range) {
+  const theme = useTheme();
+  const cuts = [...pieces, ...lined, ...lit, ...(taps ?? [])]
+    .flatMap((one) => [one.from, one.to])
+    .filter((cut) => cut > from && cut < to);
+  const edges = [...new Set([from, ...cuts, to])].sort((a, b) => a - b);
+  const isIn = (at: number) => (one: Range) => one.from <= at && at < one.to;
+  return edges.slice(0, -1).map((start, at) => {
+    const phrase = pieces.find(isIn(start))?.phrase ?? -1;
+    const tap = taps?.find(isIn(start));
+    return (
+      <Text
+        key={start}
+        suppressHighlighting
+        onPress={tap && onTap && (() => onTap(tap))}
+        onLongPress={tap && onHold && (() => onHold(tap))}
+        style={[
+          phrase >= 0 && { color: colors[phrase % colors.length] },
+          lined.some(isIn(start)) && styles.lined,
+          lit.some(isIn(start)) && { backgroundColor: theme.phraseLit },
+        ]}>
+        {text.slice(start, edges[at + 1])}
+      </Text>
+    );
+  });
+}
 
 export function Colored({
   text,
@@ -36,6 +78,7 @@ export function Colored({
   color,
   size,
   rowHeight = 1.5,
+  rows,
   lined = [],
   lit = [],
   taps,
@@ -50,6 +93,8 @@ export function Colored({
   color: string;
   size: number;
   rowHeight?: number;
+  /** With parts in them, the other language stands under the words. */
+  rows?: Rows;
   /** Words with a line under them, in their own color. */
   lined?: Range[];
   /** What is being said, or what belongs to it while the other language is said. */
@@ -64,36 +109,45 @@ export function Colored({
   onReach?: (range: Range | null) => void;
 }) {
   const theme = useTheme();
-  // It is cut where a color or a line starts or ends.
-  const cuts = [...pieces, ...lined, ...lit, ...(taps ?? [])].flatMap(({ from, to }) => [from, to]);
-  const edges = [...new Set([0, ...cuts, text.length])].sort((a, b) => a - b);
-  const isIn = (at: number) => (one: Range) => one.from <= at && at < one.to;
-  const parts = edges.slice(0, -1).map((from, at) => ({
-    text: text.slice(from, edges[at + 1]),
-    phrase: pieces.find(isIn(from))?.phrase ?? -1,
-    isLined: lined.some(isIn(from)),
-    isLit: lit.some(isIn(from)),
-    tap: taps?.find(isIn(from)),
-  }));
+  const looks = { text, pieces, colors, lined, lit, taps, onTap, onHold };
+  // The handles lie over letters in plain rows, so what is under the words waits meanwhile.
+  if (rows?.parts && !held)
+    return (
+      <View>
+        {rows.parts.map((row, at) => (
+          <View key={at} style={[styles.unders, { height: rows.tall }]}>
+            {row.map(({ from, to, under, left }) => {
+              const isLit = lit.some((one) => one.from < to && one.to > from);
+              const tap = taps?.find((one) => one.from >= from && one.from < to);
+              return (
+                <View key={from} style={{ marginLeft: left }}>
+                  <Words
+                    color={color}
+                    numberOfLines={1}
+                    style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
+                    <Spans {...looks} from={from} to={to} />
+                  </Words>
+                  <Words
+                    color={theme.muted}
+                    numberOfLines={1}
+                    suppressHighlighting
+                    onPress={tap && onTap && (() => onTap(tap))}
+                    style={{ fontSize: smallOf(size), lineHeight: Math.round(smallOf(size) * 1.25) }}>
+                    <Text style={isLit && { backgroundColor: theme.phraseLit }}>{under}</Text>
+                  </Words>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    );
   const words = (
     <Words
       selectable={!taps}
       color={color}
       style={{ fontSize: size, lineHeight: Math.round(size * rowHeight) }}>
-      {parts.map(({ text: part, phrase, isLined, isLit, tap }, at) => (
-        <Text
-          key={at}
-          suppressHighlighting
-          onPress={tap && onTap && (() => onTap(tap))}
-          onLongPress={tap && onHold && (() => onHold(tap))}
-          style={[
-            phrase >= 0 && { color: colors[phrase % colors.length] },
-            isLined && styles.lined,
-            isLit && { backgroundColor: theme.phraseLit },
-          ]}>
-          {part}
-        </Text>
-      ))}
+      <Spans {...looks} from={0} to={text.length} />
     </Words>
   );
   if (!onHold) return words;
@@ -129,14 +183,33 @@ const aroundTexts = { under: 374, beside: 284 };
 export const wideEnough = 760;
 /** The padding and the edges of a box. */
 const edgesOfBox = 2 * gap.md + 4;
+/** The box that is in use. It has the strong edge, and only that one scrolls. */
+export type BoxName = Language | 'literal';
+export type Using = { used: BoxName | null; onUse: (box: BoxName | null) => void };
 type Hear = (language: Language) => void;
 type Holding = {
   held: Held | null;
   onHold: (tap: Tap) => void;
   onReach: (range: Range | null) => void;
-};
+} & Using;
 
 const howToTap = 'Tap a word to hear it, and again for its meanings. Hold one to play or loop a part.';
+
+/** A tap in a box takes it, and another where no word is lets go of it. */
+export function UsedBox({
+  name,
+  used,
+  onUse,
+  style,
+  ...rest
+}: ComponentProps<typeof Box> & Using & { name: BoxName; style?: StyleProp<ViewStyle> }) {
+  const isUsed = used === name;
+  return (
+    <Pressable accessible={false} onPress={() => onUse(isUsed ? null : name)} style={style}>
+      <Box {...rest} isPicked={isUsed} />
+    </Pressable>
+  );
+}
 
 /** One language, with keys to hear it. The word that is said is lit, and so is what it means on the other side. */
 function Side({
@@ -144,22 +217,24 @@ function Side({
   language,
   lined,
   size,
-  height,
   width,
+  height,
   onHear,
   tapped,
   onTap,
   held,
   onHold,
   onReach,
+  used,
+  onUse,
 }: {
   found: Translation;
   language: Language;
   lined?: Range[];
   size: number;
+  width: number;
   /** So high is the text that is in view. A longer one scrolls, and goes along with the voice. */
   height: number;
-  width: number;
   onHear: Hear;
   tapped: Tapped | null;
   onTap: (tap: Tap) => void;
@@ -178,40 +253,50 @@ function Side({
   const light = tapped ? tapLight(tapped, language) : [];
   const taps = useMemo(() => tapsOn(found, language), [found, language]);
 
+  const { under } = useDesk();
+  const mine = held?.side === language ? held : null;
+  const rows = useRows(text, found, language, width, size, under[language] && !mine);
+
   // The row that is lit stays in the middle, with what comes before and after it. A finger that scrolls stops that.
   const scroller = useRef<ScrollViewInstance>(null);
-  const starts = useMemo(() => rowStarts(text, lettersIn(width, size)), [text, width, size]);
-  const isTooTall = starts.length * rowOf(size) > height;
+  const isTooTall = rows.count * rows.tall > height;
   // What was tapped here stays under the finger, for the second tap. The other side comes to it.
   const at = (lit[0] ?? (tapped?.tap.side === other ? light[0] : undefined))?.from ?? -1;
-  const row = starts.findLastIndex((start) => start <= at);
+  const row = rows.at(at);
   const isQuiet = !own && !theirs;
   const [isFollowing, setFollowing] = useState(true);
   if (isQuiet && !isFollowing) setFollowing(true);
   useEffect(() => {
     if (row < 0 || !isFollowing) return;
-    const y = (row + 0.5) * rowOf(size) + gap.md - (height + 2 * gap.md) / 2;
+    const y = (row + 0.5) * rows.tall + gap.md - (height + 2 * gap.md) / 2;
     scroller.current?.scrollTo({ y: Math.max(0, y), animated: true });
-  }, [row, size, height, isFollowing]);
+  }, [row, rows.tall, height, isFollowing]);
   return (
-    <Box
+    <UsedBox
+      name={language}
+      used={used}
+      onUse={onUse}
       title={isFrench ? 'French' : 'English'}
-      isMain={isFrench}
       right={
-        own ? (
-          <Key icon="pause" says="Stop" onPress={stopOne} />
-        ) : (
-          <Key
-            icon="speaker"
-            says={`Hear the ${isFrench ? 'French' : 'English'}`}
-            onPress={() => onHear(language)}
-          />
-        )
+        <>
+          <UnderKey box={language} />
+          {own ? (
+            <Key icon="pause" says="Stop" onPress={stopOne} />
+          ) : (
+            <Key
+              icon="speaker"
+              says={`Hear the ${isFrench ? 'French' : 'English'}`}
+              onPress={() => onHear(language)}
+            />
+          )}
+        </>
       }>
       <ScrollView
         ref={scroller}
         nestedScrollEnabled
-        scrollEnabled={isTooTall}
+        // Only the one in use scrolls, so a finger that means the page moves the page. At its end the page goes on.
+        scrollEnabled={isTooTall && used === language}
+        bounces={false}
         onScrollBeginDrag={() => setFollowing(false)}
         style={isTooTall && { height: height + 2 * gap.md }}
         contentContainerStyle={styles.words}>
@@ -221,16 +306,17 @@ function Side({
           colors={theme.phrases}
           color={theme.text}
           size={size}
+          rows={rows}
           lined={lined}
           lit={[...lit, ...light]}
           taps={taps}
           onTap={onTap}
-          held={held?.side === language ? held : null}
+          held={mine}
           onHold={onHold}
           onReach={onReach}
         />
       </ScrollView>
-    </Box>
+    </UsedBox>
   );
 }
 
@@ -246,6 +332,64 @@ function useSaid(text: string, language: Language): Range | null {
   return { from, to };
 }
 
+const underNames = { fr: 'English', en: 'French', literal: 'English' };
+/** Shows or hides the other language under the words of a box. */
+export function UnderKey({ box }: { box: keyof typeof underNames }) {
+  const { under } = useDesk();
+  const name = underNames[box];
+  return (
+    <Key
+      label={`+ ${name}`}
+      says={`${name} under each word`}
+      isOn={under[box]}
+      onPress={() => turnUnder(box)}
+      style={styles.under}
+    />
+  );
+}
+
+/** The French in its own order, with what each word or phrase literally means under it. */
+export function LiteralWords({
+  found,
+  tapped,
+  onTap,
+  onHold,
+}: {
+  found: Translation;
+  tapped: Tapped | null;
+  onTap: (tap: Tap) => void;
+  onHold: (tap: Tap) => void;
+}) {
+  const theme = useTheme();
+  const { under } = useDesk();
+  const { phrases: colors } = theme;
+  return (
+    <View style={styles.row}>
+      {found.words.map((word) => (
+        <Pressable
+          key={word.from}
+          accessibilityRole="button"
+          accessibilityLabel={under.literal ? `${word.word}, ${word.short}` : word.word}
+          accessibilityHint="Says it and lights it in both languages. Again opens its meanings"
+          onPress={() => onTap({ from: word.from, to: word.to, side: 'fr', word })}
+          onLongPress={() => onHold({ from: word.from, to: word.to, side: 'fr', word })}
+          style={[styles.word, { borderColor: word === tapped?.tap.word ? theme.mainLine : 'transparent' }]}>
+          <Words
+            color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
+            style={word.card && styles.lined}>
+            {word.word}
+          </Words>
+          {under.literal && (
+            <Words kind="small" color={theme.muted}>
+              {word.short}
+            </Words>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function TranslationView({
   found,
   tapped,
@@ -257,17 +401,16 @@ export function TranslationView({
   found: Translation;
   /** The word that is lit on both sides. */
   tapped: Tapped | null;
-  onTap: (tap: Tap) => void;
+  onTap: (tap: Tap, box?: BoxName) => void;
   onHear: Hear;
   /** It scrolls to both texts when one is said. */
   page: RefObject<ScrollViewInstance | null>;
 } & Holding) {
   const theme = useTheme();
-  const { phrases: colors } = theme;
   const { deck } = useDeck();
   const lined = found.words.filter(({ card }) => card);
   const insets = useSafeAreaInsets();
-  const { textSize, bothSteps } = useDesk();
+  const { textSize, bothSteps, under } = useDesk();
   const window = useWindowDimensions();
   const [all, setAll] = useState({ y: 0, width: 0, height: 0 });
   const isBeside = all.width >= wideEnough;
@@ -279,6 +422,11 @@ export function TranslationView({
     largest: textSizes[textSize],
     isBeside,
     steps: bothSteps,
+    tallOf: (at, size) => {
+      const [text, side] = at === 0 ? ([found.french, 'fr'] as const) : ([found.english, 'en'] as const);
+      const { count, tall } = rowsOf(text, found, side, Math.max(width, 100), size, under[side]);
+      return count * tall;
+    },
   });
   // The keys above stay in view when everything fits. A typed sentence has its box above, so there the page goes down.
   const isInView = all.y + all.height < window.height - insets.bottom;
@@ -300,8 +448,8 @@ export function TranslationView({
             language="fr"
             lined={lined}
             size={size}
-            height={heights[0]}
             width={width}
+            height={heights[0]}
             onHear={onHear}
             tapped={tapped}
             onTap={onTap}
@@ -313,8 +461,8 @@ export function TranslationView({
             found={found}
             language="en"
             size={size}
-            height={heights[1]}
             width={width}
+            height={heights[1]}
             onHear={onHear}
             tapped={tapped}
             onTap={onTap}
@@ -322,40 +470,29 @@ export function TranslationView({
           />
         </View>
       </View>
-      <Box title="Word by word">
-        <View style={styles.row}>
-          {found.words.map((word) => (
-            <Pressable
-              key={word.from}
-              accessibilityRole="button"
-              accessibilityLabel={`${word.word}, ${word.short}`}
-              accessibilityHint="Says it and lights it in both languages. Again opens its meanings"
-              onPress={() => onTap({ from: word.from, to: word.to, side: 'fr', word })}
-              onLongPress={() => holding.onHold({ from: word.from, to: word.to, side: 'fr', word })}
-              style={[
-                styles.word,
-                { borderColor: word === tapped?.tap.word ? theme.mainLine : 'transparent' },
-              ]}>
-              <Words
-                color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
-                style={word.card && styles.lined}>
-                {word.word}
-              </Words>
-              <Words kind="small" color={theme.muted}>
-                {word.short}
-              </Words>
-            </Pressable>
-          ))}
-        </View>
+      <UsedBox
+        name="literal"
+        used={holding.used}
+        onUse={holding.onUse}
+        title="Literal"
+        right={<UnderKey box="literal" />}>
+        <LiteralWords
+          found={found}
+          tapped={tapped}
+          onTap={(tap) => onTap(tap, 'literal')}
+          onHold={holding.onHold}
+        />
         <Words kind="small" color={theme.muted} style={styles.hint}>
           {lined.length > 0 && deck ? `${howToTap} Underlined words are in ${deck.file.name}.` : howToTap}
         </Words>
-      </Box>
+      </UsedBox>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  unders: { flexDirection: 'row' },
+  under: { paddingHorizontal: 8 },
   lined: { textDecorationLine: 'underline' },
   both: { gap: gap.lg },
   beside: { flexDirection: 'row', alignItems: 'flex-start' },

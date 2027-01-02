@@ -12,6 +12,7 @@ import {
   type Entry,
 } from './dictionary';
 import { literalOf, meaningsOf, partsOf, whole, type Part } from './gloss';
+import { inForm } from './english-forms';
 import { knownForm, noLiteral, wordsOf } from './expressions';
 import { groupsOf, plainMeanings } from './groups';
 import type { Language } from './language';
@@ -19,7 +20,7 @@ import { phrasesOf, type Mark, type Piece } from './phrases';
 
 export type Meaning = Part & {
   phrase: number;
-  /** What stands under it, word for word. What it is in this sentence only counts when nothing else is known. */
+  /** What it literally means, in its own form. Only a name comes from the translation. */
   short: string;
   /** The English it became in this sentence, when that is known. */
   here: string | null;
@@ -101,6 +102,7 @@ export function fitBoth(
     largest,
     isBeside,
     steps = 0,
+    tallOf = (at, size) => rowStarts(texts[at], lettersIn(width, size)).length * rowOf(size),
   }: {
     width: number;
     height: number;
@@ -108,10 +110,11 @@ export function fitBoth(
     isBeside: boolean;
     /** So much larger or smaller than what fits, by hand. */
     steps?: number;
+    /** How high one of them is with letters of this size. */
+    tallOf?: (at: number, size: number) => number;
   },
 ): { size: number; heights: [number, number] } {
-  const tallAt = (size: number) =>
-    texts.map((text) => rowStarts(text, lettersIn(width, size)).length * rowOf(size));
+  const tallAt = (size: number) => texts.map((_, at) => tallOf(at, size));
   const isFit = ([one, other]: number[]) => (isBeside ? Math.max(one, other) : one + other) <= height;
   const smallest = Math.min(15, largest);
   let size = largest;
@@ -180,13 +183,33 @@ export function translationOf(
       /^\p{Lu}/u.test(part.word) &&
       mine.length === 0 &&
       !(here && entries.some((entry) => isSaid(entry, here)));
-    /** What it means by itself. What the sentence says only picks among its meanings. */
-    const literal = isProper
-      ? (here ?? part.word)
-      : ((here && mine.find((meaning) => wordIn(meaning, here))) ??
-        mine[0] ??
-        entries.map((entry) => shortMeaning(entry, part.word, here)).find(Boolean) ??
-        (alone && alone !== part.word.toLowerCase() ? alone : here));
+    const meant = (all: Entry[]) => {
+      for (const entry of all) {
+        const meaning = shortMeaning(entry, part.word, here);
+        if (!meaning) continue;
+        // "Rouges" are red, and no "reds".
+        const isLike =
+          entry.kind === 'n' && all.some((one) => one.kind === 'a' && one.meanings[0] === meaning);
+        return isLike ? meaning : inForm(meaning, entry, part.word, french, part.from);
+      }
+    };
+    /**
+     * What it means by itself. The sentence only picks among its meanings, and no word of the translation gets in.
+     * Only a name can, such as "China", because it has no other meaning. What nobody knows stays as it is.
+     */
+    const fits = here && mine.find((meaning) => wordIn(meaning, here));
+    // "Le chat entre" isn't "between".
+    const isPicked = (one: Entry) => 'nva'.includes(one.kind) && isSaid(one, here!);
+    const sizeOf = (text: string) => text.replace(/^to /, '').split(' ').length;
+    const other =
+      here && !fits && mine.length > 0
+        ? entries
+            .filter(isPicked)
+            .map((one) => meant([one]))
+            .find((one) => one && sizeOf(one) <= sizeOf(here))
+        : undefined;
+    const name = here && /^\p{Lu}\S*$/u.test(here) ? here : part.word;
+    const literal = isProper ? name : fits || other || (mine[0] ?? meant(entries) ?? alone);
     // An expression is said word for word too, and its popup has what it really means.
     const all = partsOf(part.word);
     const inside =

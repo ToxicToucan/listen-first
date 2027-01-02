@@ -1,7 +1,7 @@
 /** A page of its own with a title, Back and boxes under each other. */
 
 import type { ReactNode, Ref } from 'react';
-import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackKey } from './back';
@@ -28,10 +28,12 @@ type PageProps = {
   isWide?: boolean;
   /** It is as high as the screen, and what is in it scrolls by itself. */
   isFixed?: boolean;
+  /** A tap where nothing is. */
+  onEmpty?: () => void;
   children: ReactNode;
 };
 
-export function Page({ title, right, over, bar, scroller, isWide, isFixed, children }: PageProps) {
+export function Page({ title, right, over, bar, scroller, isWide, isFixed, onEmpty, children }: PageProps) {
   const insets = useSafeAreaInsets();
   const room = {
     paddingTop: Math.max(insets.top, 20),
@@ -69,7 +71,13 @@ export function Page({ title, right, over, bar, scroller, isWide, isFixed, child
           // The keyboard goes down with the finger.
           keyboardDismissMode="interactive"
           contentContainerStyle={[styles.content, isWide && styles.wide, room]}>
-          {all}
+          {onEmpty ? (
+            <Pressable accessible={false} onPress={onEmpty} style={styles.all}>
+              {all}
+            </Pressable>
+          ) : (
+            all
+          )}
         </ScrollView>
       )}
       <UnderClock />
@@ -83,6 +91,7 @@ export function Page({ title, right, over, bar, scroller, isWide, isFixed, child
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: gap.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  all: { gap: gap.lg },
   wide: { maxWidth: 1100 },
   clock: { position: 'absolute', top: 0, left: 0, right: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.md },

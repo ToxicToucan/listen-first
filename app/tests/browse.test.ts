@@ -2,9 +2,12 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { listed } from '@/domain/browse';
-import { deckOf } from '@/domain/deck';
+import { basicsIn, placeIn } from '@/domain/basics';
+import { deckOf, nameOf } from '@/domain/deck';
 import { bareWord, Dictionary } from '@/domain/dictionary';
 import { lessonsIn } from '@/domain/lessons';
+import { allSigns } from '@/domain/sound';
+import { soundOfWord } from '@/domain/word-sounds';
 import { wordAlone } from '@/domain/translation';
 
 const read = (name: string) => readFileSync(join(__dirname, '../assets/french', name), 'utf8');
@@ -50,11 +53,15 @@ test('the page of a word has the card, all meanings and the other forms', () => 
 });
 
 /** Words of the lessons that Wiktionary's list doesn't have by themselves. */
-const notInDictionary = ['auprès', "être d'accord"];
+const notInDictionary = ['auprès', "être d'accord", 'au'];
 
-test('each lesson is whole, short, and about a word that is there', () => {
-  const lessons = lessonsIn(read('lessons.txt'));
-  expect(lessons.size).toBeGreaterThan(999);
+const basics = basicsIn(read('basics.txt'));
+
+test.each([
+  ['of the deck', lessonsIn(read('lessons.txt')), 999],
+  ['of common words', basics.lessons, 200],
+])('each lesson %s is whole, short, and about a word that is there', (_, lessons, least) => {
+  expect(lessons.size).toBeGreaterThan(least);
   for (const [name, { use, watch, memory, says }] of lessons) {
     expect([name, dictionary.has(name) || notInDictionary.includes(name)]).toEqual([name, true]);
     expect([name, use !== '' && memory !== '' && says.length >= 2]).toEqual([name, true]);
@@ -73,4 +80,32 @@ test('each lesson is whole, short, and about a word that is there', () => {
     );
     expect([name, has]).toEqual([name, true]);
   }
+});
+
+test('our own common words are found by their forms, and never stand twice', () => {
+  expect(basics.lessons.size).toBe(basics.words.length);
+  const other = lessonsIn(read('lessons.txt'));
+  expect([...basics.lessons.keys()].filter((word) => other.has(word))).toEqual([]);
+  const found = (...names: string[]) => nameOf(basics.words[placeIn(basics.words, names)] ?? { word: '' });
+  expect(found('une')).toBe('un');
+  expect(found('aimes', 'aimer')).toBe('aimer');
+  expect(found('L’')).toBe('le');
+  expect(placeIn(basics.words, ['zut'])).toBe(-1);
+  for (const { meaning, isOurs } of basics.words) expect([!!meaning, isOurs]).toEqual([true, true]);
+});
+
+test('a word has the signs of how it sounds, by what it is in its sentence, and never a guess', () => {
+  const sounds = read('sounds.txt');
+  const of = (word: string, kind?: string) => soundOfWord(sounds, word, kind)?.normalize('NFC');
+  expect(of('petit')).toBe('pəti');
+  expect(of('Haine')).toBe('ɛn');
+  expect(of('couvent', 'n')).toBe('kuvɑ̃');
+  expect(of('couvent', 'v')).toBe('kuv');
+  expect(of('couvent')).toBe(undefined);
+  expect(of('rêves')).toBe('ʁɛv');
+  expect(of('pas de mot')).toBe(undefined);
+  // Only the signs that the lessons explain.
+  const all = new Set(sounds.replace(/^[^\t]*\t/gm, '').replace(/[a-z]:/g, ''));
+  const known = new Set([...allSigns.join(''), ' ', '\t', '\n']);
+  expect([...all].filter((sign) => !known.has(sign))).toEqual([]);
 });

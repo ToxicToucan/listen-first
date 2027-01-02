@@ -52,8 +52,8 @@ export default function CardPage() {
   const lesson = lessonFor(word?.word ?? '');
   // What is kept has the example of the card with it.
   const found: Translation = {
-    french: card.line || card.word,
-    english: card.english,
+    french: card.line || (lesson?.says[0]?.french ?? card.word),
+    english: card.english || (lesson?.says[0]?.english ?? ''),
     frenchPieces: [],
     englishPieces: [],
     words: [],

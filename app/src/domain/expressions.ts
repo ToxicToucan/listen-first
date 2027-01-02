@@ -29,6 +29,7 @@ const plainOnes = new Set([
   'au lit',
   'ça a été',
   'ta mère',
+  'sa mère',
   'rien à faire',
   'nombre de',
   'pas de ça',

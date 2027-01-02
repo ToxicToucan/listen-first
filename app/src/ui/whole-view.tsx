@@ -2,22 +2,31 @@
 
 import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { shareKnown } from '@/domain/known';
 import { lineOn, litOn } from '@/domain/both';
 import type { Language } from '@/domain/language';
 import { tapLight, tapsOn, type Tapped } from '@/domain/taps';
 import type { Line } from '@/domain/text';
-import { lettersIn, rowOf, rowStarts } from '@/domain/translation';
-import { textSizes, translateShows } from '@/state/desk';
+import { openLiteral, textSizes, translateShows } from '@/state/desk';
 import { askFor, forget } from '@/state/translating';
 import { getReady, lineNow, saidNow, stopSaying } from '@/state/whole';
 
 import { useListPart } from './list-part';
-import { Box, Key, Words } from './parts';
+import { Key, Words } from './parts';
 import { gap, useTheme } from './theme';
-import { Colored, wideEnough, type Held } from './translation-view';
+import { useRows } from './rows';
+import {
+  Colored,
+  LiteralWords,
+  UnderKey,
+  UsedBox,
+  wideEnough,
+  type BoxName,
+  type Held,
+  type Using,
+} from './translation-view';
 import { useDesk, useNarrationPart } from './use-desk';
 import { usePageWords } from './page-words';
 import { useExtras, useTranslation } from './use-store';
@@ -29,16 +38,17 @@ const edge = 3 + gap.sm;
 
 type Tapping = {
   tapped: Tapped | null;
-  onTap: (tapped: Tapped) => void;
+  onTap: (tapped: Tapped, box?: BoxName) => void;
   held: Held | null;
   onHold: (tapped: Tapped) => void;
   onReach: (range: { from: number; to: number } | null) => void;
 };
-type WholeProps = Tapping & {
-  onHear: (language: Language) => void;
-  /** Goes up each time a key or the line in the bar moves the place, so the text comes along again. */
-  jumps: number;
-};
+type WholeProps = Tapping &
+  Using & {
+    onHear: (language: Language) => void;
+    /** Goes up each time a key or the line in the bar moves the place, so the text comes along again. */
+    jumps: number;
+  };
 
 export function WholeView(rest: WholeProps) {
   const { lines, textSize, bothSteps } = useDesk();
@@ -57,18 +67,73 @@ export function WholeView(rest: WholeProps) {
   );
   const size = Math.max(smallest, textSizes[textSize] + bothSteps * 2);
   return (
-    <View
-      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-      style={[styles.both, width >= wideEnough && styles.beside]}>
-      <Side {...rest} language="fr" lines={lines} at={at} size={size} />
-      <Side {...rest} language="en" lines={lines} at={at} size={size} />
+    <View style={styles.both}>
+      <View
+        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+        style={[styles.both, width >= wideEnough && styles.beside]}>
+        <Side {...rest} language="fr" lines={lines} at={at} size={size} />
+        <Side {...rest} language="en" lines={lines} at={at} size={size} />
+      </View>
+      <Literal {...rest} lines={lines} at={at} />
     </View>
+  );
+}
+
+/** The sentence that was tapped, or else the one the voice is at, word for word. */
+function Literal({
+  lines,
+  at,
+  tapped,
+  onTap,
+  onHold,
+  used,
+  onUse,
+}: WholeProps & { lines: Line[]; at: number }) {
+  const theme = useTheme();
+  const { isLiteralOpen } = useDesk();
+  const number = tapped?.line ?? at;
+  const line: Line | undefined = lines[number];
+  const found = useTranslation(line?.text ?? '', line?.language ?? 'fr');
+  const most = useWindowDimensions().height * 0.24;
+  return (
+    <UsedBox
+      name="literal"
+      used={used}
+      onUse={onUse}
+      title="Literal"
+      right={
+        <>
+          {isLiteralOpen && <UnderKey box="literal" />}
+          <Key
+            icon={isLiteralOpen ? 'less' : 'more'}
+            says={isLiteralOpen ? 'Close this box' : 'Open this box'}
+            onPress={() => openLiteral(!isLiteralOpen)}
+          />
+        </>
+      }>
+      {isLiteralOpen && (
+        <ScrollView key={number} style={{ maxHeight: most }} onScrollBeginDrag={() => onUse('literal')}>
+          {found ? (
+            <LiteralWords
+              found={found}
+              tapped={tapped}
+              onTap={(tap) => onTap({ found, tap, line: number }, 'literal')}
+              onHold={(tap) => onHold({ found, tap, line: number })}
+            />
+          ) : (
+            <Words color={theme.muted} style={styles.words}>
+              {found === null ? 'This one couldn’t be translated.' : '…'}
+            </Words>
+          )}
+        </ScrollView>
+      )}
+    </UsedBox>
   );
 }
 
 type SideProps = WholeProps & { language: Language; lines: Line[]; at: number; size: number };
 
-function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProps) {
+function Side({ language, lines, at, size, onHear, jumps, used, onUse, ...tapping }: SideProps) {
   const { tapped, held } = tapping;
   const isFrench = language === 'fr';
   const name = isFrench ? 'French' : 'English';
@@ -81,12 +146,13 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
   const list = useRef<FlatList<Line>>(null);
   const [room, setRoom] = useState({ width: 300, height: 0 });
   const inside = room.width - 2 * gap.md - edge;
-  const starts = useMemo(() => rowStarts(text, lettersIn(inside, size)), [text, inside, size]);
+  const { under } = useDesk();
+  const rows = useRows(text, found, language, inside, size, under[language]);
   /** The row that is lit, so a long sentence moves along too. */
   const row = useNarrationPart(() => {
     const said = saidNow();
     const from = said && line ? litOn(language, said.language, said.word, line, found)[0]?.from : undefined;
-    return from === undefined ? -1 : starts.findLastIndex((start) => start <= from);
+    return from === undefined ? -1 : rows.at(from);
   });
   // A word that became nothing on this side leaves it where it is.
   const [last, setLast] = useState({ at, row: 0 });
@@ -109,7 +175,7 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
   const shown = useMemo(() => (start > 0 ? lines.slice(start) : lines), [lines, start]);
   const goTo = (isAnimated: boolean) => {
     if (at >= lines.length || at < start || room.height === 0) return;
-    const middle = (last.row + 0.5) * rowOf(size);
+    const middle = (last.row + 0.5) * rows.tall;
     list.current?.scrollToIndex({
       index: at - start,
       animated: isAnimated,
@@ -124,7 +190,7 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
   useEffect(() => {
     if (isFollowing) go.current(latest.current === number);
     latest.current = number;
-  }, [at, last.row, isFollowing, size, room.height, start, number]);
+  }, [at, last.row, isFollowing, rows.tall, room.height, start, number]);
 
   // What belongs to a word that was tapped on the other side comes into view.
   const seen = useRef(new Set<string>());
@@ -144,13 +210,17 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
 
   return (
     <View style={styles.fill}>
-      <Box
+      <UsedBox
+        name={language}
+        used={used}
+        onUse={onUse}
+        style={styles.fill}
         title={name}
-        isMain={isFrench}
         isFull
         right={
           <>
-            {isFrench && hasMarks && <ShareKey />}
+            {isFrench && hasMarks && <ShareKey isSmall={room.width < 420} />}
+            <UnderKey box={language} />
             <Key
               icon={isSaid ? 'pause' : 'speaker'}
               says={isSaid ? 'Stop' : `Hear the ${name} from here`}
@@ -164,7 +234,7 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
           data={shown}
           maintainVisibleContentPosition={keepsPlace}
           onStartReached={() => !isFollowing && addAbove()}
-          extraData={[tapped, held]}
+          extraData={[tapped, held, inside, under]}
           onViewableItemsChanged={onSeen}
           viewabilityConfig={wellSeen}
           keyExtractor={({ id }) => id}
@@ -174,6 +244,8 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
           // Translations that arrive above it push it away.
           onContentSizeChange={() => isFollowing && go.current(false)}
           onScrollBeginDrag={({ nativeEvent }) => {
+            // Nothing else here scrolls, so a finger that moves a box takes it.
+            onUse(language);
             setFollowing(false);
             if (nativeEvent.contentOffset.y < room.height * 2) addAbove();
           }}
@@ -192,6 +264,8 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
                 isHere={index === at}
                 isLast={lines[index + 1]?.para !== item.para}
                 size={size}
+                width={inside}
+                hasUnder={under[language]}
                 {...tapping}
                 tapped={tapped?.line === index ? tapped : null}
                 held={held?.line === index && held.side === language ? held : null}
@@ -199,19 +273,19 @@ function Side({ language, lines, at, size, onHear, jumps, ...tapping }: SideProp
             );
           }}
         />
-      </Box>
+      </UsedBox>
     </View>
   );
 }
 
 /** How much of the page is known. A tap shows its words. */
-function ShareKey() {
+function ShareKey({ isSmall }: { isSmall: boolean }) {
   const { found } = usePageWords();
   if (!found || found.all === 0) return null;
   const share = shareKnown(found);
   return (
     <Key
-      label={`${share}% known`}
+      label={isSmall ? `${share}%` : `${share}% known`}
       says={`You know ${share}% of this page. Shows its words`}
       onPress={() => router.push('/known')}
     />
@@ -226,9 +300,14 @@ type RowProps = Tapping & {
   /** The last of its paragraph. */
   isLast: boolean;
   size: number;
+  /** The room for its letters. */
+  width: number;
+  /** The other language stands under the words. */
+  hasUnder: boolean;
 };
 
-const Row = memo(function Row({ language, line, number, isHere, isLast, size, ...tapping }: RowProps) {
+const Row = memo(function Row(props: RowProps) {
+  const { language, line, number, isHere, isLast, size, width, hasUnder, ...tapping } = props;
   const { tapped, onTap, held, onHold, onReach } = tapping;
   const theme = useTheme();
   const found = useTranslation(line.text, line.language);
@@ -248,6 +327,7 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, ..
   const own = lineOn(language, line, found);
   const isFrench = language === 'fr';
   const taps = useMemo(() => (found ? tapsOn(found, language) : []), [found, language]);
+  const rows = useRows(own?.text ?? '', found, language, width, size, hasUnder && !held);
   const color = line.isSkipped ? theme.muted : theme.text;
   return (
     <View
@@ -259,6 +339,7 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, ..
           colors={theme.phrases}
           color={color}
           size={size}
+          rows={rows}
           lined={isFrench ? found?.words.filter(({ card }) => card) : undefined}
           lit={[
             ...(lit === '' ? [] : lit.split(',').map(rangeIn)),
