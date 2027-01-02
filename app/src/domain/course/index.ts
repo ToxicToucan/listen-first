@@ -22,6 +22,13 @@ import { supposing } from './supposing';
 import { joining } from './joining';
 import { doneBy } from './doneby';
 import { reporting } from './reporting';
+import { voices } from './voices';
+import { subtle } from './subtle';
+import { society } from './society';
+import { ownVoice } from './own-voice';
+import { linked } from './linked';
+import { finer } from './finer';
+import { denser } from './denser';
 import type { Lesson, Unit } from './build';
 
 /** The units by level, as schools count them: A1 is the first steps, and B2 is at home in it. */
@@ -40,6 +47,11 @@ export const levels: { name: string; about: string; units: Unit[] }[] = [
     name: 'B1',
     about: 'Wishes, regrets, opinions, and stories with a before and an after',
     units: [before, living, feeling, supposing, joining, doneBy, reporting],
+  },
+  {
+    name: 'B2',
+    about: 'Finer shades: novels, debates, letters, jokes, and your own voice',
+    units: [finer, subtle, linked, society, denser, voices, ownVoice],
   },
 ];
 export const course: Unit[] = levels.flatMap(({ units }) => units);
