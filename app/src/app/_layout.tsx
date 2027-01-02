@@ -14,6 +14,7 @@ import { watchMotion } from '@/state/buzz';
 import { useDesk } from '@/ui/use-desk';
 import { Shut } from '@/ui/shut';
 import { StripTabs } from '@/ui/strip';
+import { VoiceSheet } from '@/ui/voice-sheet';
 import { useTheme } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -84,6 +85,7 @@ export default function Layout() {
         }}
       />
       <StripTabs />
+      <VoiceSheet />
     </>
   );
 }

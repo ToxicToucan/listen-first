@@ -20,8 +20,8 @@
 ## Being made
 
 - [x] B2 lessons
-- [ ] Real French speech with its text
-- [ ] Recording yourself after the voice
+- [x] Real French speech with its text
+- [x] Recording yourself after the voice
 - [ ] Checks of file 110 on the iPhone
 
 ## Ideas
@@ -49,8 +49,8 @@ Deleting the app deletes everything, and a new copy with another signature start
 |---|---|---|---|---|
 | A7 | B1 and B2 lessons | L | Built, not on the iPhone yet | |
 | A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | Approved 2 January 2027 | Next |
-| A9 | Real French speech with its text | M | Being made | |
-| A10 | Recording yourself and comparing | S | Being made | |
+| A9 | Real French speech with its text | M | Built, not on the iPhone yet | |
+| A10 | Recording yourself and comparing | S | Built, not on the iPhone yet | |
 | A11 | Stories by level, with few new words | M | Approved 2 January 2027 | Next |
 | A12 | A reading list of free books and articles, sorted by known words | M | New | Soon |
 | A13 | How much of a text is known, before it starts, and its most useful new words | S | Approved 2 January 2027 | Next |

@@ -82,6 +82,7 @@ import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 import { look } from './backup';
 import { takeDeck } from './deck';
 import { adding, isSound } from './adding';
+import { readLastPlace } from './last-place';
 import { keep as keepSafe, keepSetting, onTrouble, tryAgain } from './keep';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
@@ -286,6 +287,7 @@ async function begin() {
     theme: saved.theme ?? 'auto',
     pc: link && { link, answer: null, state: 'looking' },
   });
+  readLastPlace(read(saved.lastPlace));
   if (saved.restored) {
     tell(saved.restored);
     void library.dropSetting('restored').catch(() => undefined);

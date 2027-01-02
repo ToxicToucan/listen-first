@@ -1,8 +1,8 @@
 /** What is being read: the text or the pages, with everything to press in one place. */
 
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +31,7 @@ import { fonts, gap, useTheme } from '@/ui/theme';
 import { BackKey, useStrip } from '@/ui/back';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras, useMarks } from '@/ui/use-store';
+import { rememberPlace } from '@/state/last-place';
 import { placed, toggleMark } from '@/state/marks';
 
 /** What A+ makes of a page with each tap. Two fingers go freely. */
@@ -57,6 +58,10 @@ export default function Read() {
   const isPages = doc?.kind === 'pages';
   // A PDF has only its own pages.
   const canAdd = !!doc && !(isPages && doc.source);
+  const isComic = !!pages[0]?.reading.comic;
+  const id = doc?.id;
+  const what = isPages ? (isComic ? 'comic' : 'file') : doc?.source ? 'recording' : 'text';
+  useFocusEffect(useCallback(() => void (id && rememberPlace({ kind: 'text', id, what })), [id, what]));
   const isPicking = isPages && picking !== null && !!pages[picking];
 
   const resize = (by: number) => {

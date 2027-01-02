@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { adding } from '@/state/adding';
 import { extras } from '@/state/extras';
 import type { Store } from '@/state/store';
+import { lastPlace } from '@/state/last-place';
 import { marks } from '@/state/marks';
 import { browsing } from '@/state/browsing';
 import { myVoice } from '@/state/my-voice';
@@ -18,7 +19,7 @@ import { translating, translationIn } from '@/state/translating';
 import type { Mark } from '@/domain/known';
 import type { Language } from '@/domain/language';
 
-function useStore<T extends object>({ subscribe, get }: Store<T>): T {
+export function useStore<T extends object>({ subscribe, get }: Store<T>): T {
   return useSyncExternalStore(subscribe, get, get);
 }
 export const useExtras = () => useStore(extras);
@@ -30,6 +31,7 @@ export const useTranslation = (text: string, language: Language) => {
 };
 export const useMyVoice = () => useStore(myVoice);
 export const useAdding = () => useStore(adding);
+export const useLastPlace = () => useStore(lastPlace).place;
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useBackups = () => useStore(backups);

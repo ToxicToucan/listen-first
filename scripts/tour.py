@@ -548,7 +548,7 @@ def _():
     scroll_to("Extras:")
     tap("Extras:")
     time.sleep(3)  # A key that still slides in is missed.
-    tap("French on")
+    tap("French on", 60)
     if not find("My words"):
         tap("French on")
     expect("My words")
@@ -788,8 +788,13 @@ def _():
     time.sleep(1)
     # Any French word that is in view: what was scrolled away is in the list too.
     top, end = (expect(f"Hear the {language} from here")["y"] for language in ("French", "English"))
-    words = [f for label, f in elements() if re.fullmatch(r"[\w']{3,}", label) and top + 60 < f["y"] < end - 50]
-    frame = words[len(words) // 2]
+    frame = None
+    for _ in range(10):  # A slow Mac is still scrolling to the new size.
+        words = [f for label, f in elements() if re.fullmatch(r"[\w']{3,}", label) and top + 60 < f["y"] < end - 50]
+        if words and words[len(words) // 2] == frame:
+            break
+        frame = words[len(words) // 2] if words else None
+        time.sleep(1.5)
     ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
     time.sleep(1)
     shot("whole-lit")
@@ -994,7 +999,8 @@ def _():
         tap_word(word)
         expect(says)
         shot(f"two-decks-{word[:3]}")
-        tap("Close")
+        ui("tap", 120, 40)  # Beside the sheet. What is called Close there is wider than the screen.
+        time.sleep(1)
 
 
 def find_lesson(number, unit):
@@ -1147,6 +1153,45 @@ def _():
     expect("is back in Recent")
     home()
     expect("Beta text. ")
+
+
+@check("Goes back to the last website and text, and changes the voice from the strip")
+def _():
+    if not find("Home"):
+        return print("no strip on this phone", flush=True)
+    paste("Gamma text. It is long enough to be read for a while, and then it waits.")
+    quiet()
+    home()
+    expect("Go back to Gamma text")
+    shot("strip-text")
+    tap("My words")
+    tap("Go back to Gamma text")
+    expect("Mark this line")
+    tap("Voices")
+    expect("All voices")
+    shot("voice-sheet")
+    ui("tap", 120, 60)
+    time.sleep(1)
+    assert not find("All voices"), "the sheet stays open"
+    home()
+    tap("Open a website")
+    time.sleep(2)
+    write("en.wikipedia.org/wiki/Lighthouse\n")
+    time.sleep(12)
+    for _ in range(3):
+        ui("swipe", 150, 450, 150, 150, "--duration", "0.3")
+        time.sleep(1)
+    time.sleep(2)
+    shot("web-left")
+    home()
+    print("strip:", [label for label, _ in elements() if label.startswith("Go back")], flush=True)
+    simctl("terminate", bundle)
+    simctl("launch", bundle)
+    tap("Go back to the website", 60)
+    time.sleep(12)
+    shot("web-again")
+    expect("Listen to this page")
+    home()
 
 
 @check("Saves everything and brings it back on an empty phone")

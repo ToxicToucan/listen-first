@@ -1,6 +1,5 @@
 /** The bar that plays. It is always in the same place, and everything for listening is on it. */
 
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,10 +7,12 @@ import { narrator, type Desk } from '@/state/desk';
 import { packFolder } from '@/voice/on-phone/packs';
 import { speakerOf } from '@/voice/on-phone/speakers';
 
+import { useStrip } from './back';
 import { Listening, sleepWords } from './listening';
 import { Key, Words } from './parts';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
+import { turnVoices } from './voice-sheet';
 import { useDesk, useNarration, useNarrationPart } from './use-desk';
 
 /** The voice that is used, in a word or two. */
@@ -46,6 +47,7 @@ export function Dock({ insets }: { insets: Edges }) {
   const { length } = lines;
   const isRecorded = useNarrationPart(({ line }) => !!lines[line]?.heard);
   const isFrench = useNarrationPart(({ line }) => lines[line]?.language === 'fr');
+  const hasTab = useStrip() !== null;
   const [isOpen, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
   // Read through the narration, or the first answer would be kept.
@@ -103,7 +105,8 @@ export function Dock({ insets }: { insets: Edges }) {
         onPress={() => setOpen(!isOpen)}
         style={[barKeys.speed, isWide && styles.wider]}
       />
-      <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={barKeys.key} />
+      {/* On iPhone Duo it is in the strip with the clock. */}
+      {!hasTab && <Key icon="speaker" says="Voices" onPress={turnVoices} style={barKeys.key} />}
     </Bar>
   );
 }

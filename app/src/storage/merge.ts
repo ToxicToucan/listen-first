@@ -5,7 +5,7 @@ import type { Adds } from '@/domain/backup';
 import type { Db } from './steps';
 
 /** The code of the PC lets anyone in who has it, so it stays on the phone. The others say things about this phone only. */
-const staysHere = ['pc', 'backedUp', 'restored', 'autoBackup'];
+const staysHere = ['pc', 'backedUp', 'restored', 'autoBackup', 'lastPlace'];
 /** Lists in the settings that grow together. */
 const lists = ['ownVoices', 'favorites', 'pins'];
 /** What belongs to a text, and comes back with it. Every other table is looked at by itself below. */
