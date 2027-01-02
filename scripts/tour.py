@@ -894,6 +894,16 @@ def _():
     tap("Back")
 
 
+@check("Shows the signs of the IPA")
+def _():
+    tap("Lessons")
+    scroll_to("Lesson 11,")
+    tap("Lesson 11,")
+    shot("signs")
+    tap("Back")
+    tap("Back")
+
+
 @check("Asks for the French first, also while it is locked")
 def _():
     paste(lesson)
