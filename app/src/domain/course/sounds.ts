@@ -255,5 +255,115 @@ export const sounds: Unit = {
         ),
       ],
     },
+    {
+      id: 'ipa-signs',
+      title: 'Read the IPA: consonants',
+      about: 'What the symbols in a dictionary say',
+      parts: [
+        text(`A dictionary can show how a word sounds. It writes that between slashes, with symbols of its own.
+          They are called the IPA, the International Phonetic Alphabet.`),
+        words(`
+          bonjour = hello = seven letters, five sounds = /bɔ̃ʒuʁ/
+          trop = too much = no p, because nobody says it = /tʁo/
+          beaucoup = a lot = eight letters, four sounds = /boku/`),
+        why(`Spelling keeps old letters, and the same sound can be written in many ways. The symbols only write what
+          you hear. One symbol is always one sound, and one sound always has the same symbol.`),
+        text(`Most symbols for consonants are the letter you expect.`),
+        words(`
+          le café = the coffee = the c is a /k/ = /lə kafe/
+          quatre = four = qu is a /k/ too = /katʁ/
+          une rose = a rose = this s is a /z/ = /yn ʁoz/
+          la gare = the station = always the hard g of “go” = /la ɡaʁ/`),
+        text(`These five look new, but you have already met the sounds of the first four.`),
+        words(`
+          le chat = the cat = /ʃ/ is “sh” = /lə ʃa/
+          le jour = the day = /ʒ/ is the s of “measure” = /lə ʒuʁ/
+          Paris = Paris = /ʁ/ is the French r = /paʁi/
+          la montagne = the mountain = /ɲ/ is the “ny” of “canyon” = /la mɔ̃taɲ/
+          le parking = the parking lot = /ŋ/ is “ng”, in words from English = /lə paʁkiŋ/`),
+        text(`Other dictionaries may put a dot between the beats, or write the French r as a plain r. The sound they
+          mean is the same.`),
+        remember(
+          `Spelling is the word dressed for a party. The symbols are *le mot*, the word, with its coat off.`,
+        ),
+      ],
+    },
+    {
+      id: 'ipa-vowels',
+      title: 'Read the IPA: vowels',
+      about: 'See é and è, or u and ou, apart',
+      parts: [
+        text(`The vowels come in three rows. In the first, your tongue is in front and your lips are spread. Your
+          mouth opens a little more each time.`),
+        words(`
+          la vie = life = /i/ is “ee” = /la vi/
+          l’été = summer = /e/ is é, “ay” cut short = /lete/
+          la mère = the mother = /ɛ/ is è, the “e” of “bed” = /la mɛʁ/
+          le chat = the cat = /a/ is wide open = /lə ʃa/`),
+        text(`In the second row, your tongue is at the back and your lips are round. Now your mouth closes a little
+          more each time.`),
+        words(`
+          la porte = the door = /ɔ/ is an open o, near the one in “for” = /la pɔʁt/
+          l’eau = water = /o/ is “oh” that stays still = /lo/
+          la roue = the wheel = /u/ is ou, “oo” = /la ʁu/`),
+        text(`The third row mixes them: the tongue of the first row with the lips of the second. English has
+          none of these, so they get symbols that look strange.`),
+        words(`
+          la rue = the street = tongue of /i/, round lips = /la ʁy/
+          deux = two = tongue of /e/, round lips = /dø/
+          la sœur = the sister = tongue of /ɛ/, round lips = /la sœʁ/`),
+        why(`This is why there are so many. French uses the lips and the tongue apart from each other. English
+          mostly rounds its lips only when the tongue is at the back.`),
+        text(`One is left, the soft one in short words. Its symbol is an e turned upside down.`),
+        words(`
+          le = the = /ə/ is a soft “uh” = /lə/
+          petit = small = often so quick that it is gone = /pəti/`),
+        text(`You may also find /ɑ/, a darker a, in a few words such as *pâte*, dough. Most people in France now
+          say it like any other a.`),
+        watch(`Two symbols look like the wrong letter. The one that looks like u is the sound of *ou*: /u/. The one
+          that looks like y is the sound of *u*: /y/.`),
+        words(`
+          tout = everything, all = oo = /tu/
+          tu = you, to a friend = the new sound = /ty/`),
+        remember(`*Tu* means you, and its symbol is the letter that “you” starts with: /ty/.`),
+      ],
+    },
+    {
+      id: 'ipa-words',
+      title: 'Read the IPA: whole words',
+      about: 'Say a word from its symbols alone',
+      parts: [
+        text(`A wave on top of a symbol means: through the nose. There is no n after it, because you don’t say
+          one.`),
+        words(`
+          le pont = the bridge = on = /lə pɔ̃/
+          le vent = the wind = en, and an = /lə vɑ̃/
+          le vin = the wine = in, and ain = /lə vɛ̃/
+          brun = brown = un. Many people say it like in = /bʁœ̃/`),
+        text(`Three symbols are vowels in a hurry. They slide into the sound beside them.`),
+        words(`
+          le pied = the foot = /j/ is the y of “yes” = /lə pje/
+          la fille = the girl = the same y, at the end = /la fij/
+          moi = me = /w/ is the w of “we” = /mwa/
+          la nuit = the night = /ɥ/ is a quick /y/ = /la nɥi/`),
+        watch(`The symbol that looks like j is never the sound of *je*. It is the y of “yes”: /j/. The j of *je* is
+          the one that looks like a 3: /ʒ/.`),
+        text(`Now read the symbols first, say the word, and only then tap it.`),
+        words(`
+          le garçon = the boy = = /lə ɡaʁsɔ̃/
+          le soleil = the sun = = /lə sɔlɛj/
+          un bon vin blanc = a good white wine = all four waves = /œ̃ bɔ̃ vɛ̃ blɑ̃/`),
+        why(`Most of the time the spelling tells you the sound, so you won’t need the symbols for every word. They
+          are for the words that break the rules.`),
+        words(`
+          la femme = the woman = the e is an a = /la fam/
+          monsieur = sir, Mr. = the n and the r are quiet = /məsjø/
+          le fils = the son = the l is quiet, the s isn’t = /lə fis/`),
+        watch(`A dictionary shows a word by itself. It doesn’t tell you about the z in *les amis*, because that
+          only comes when two words hold hands.`),
+        remember(`The wave is air going up your nose. *Un bon vin blanc*, a good white wine: four words, four
+          waves.`),
+      ],
+    },
   ],
 };

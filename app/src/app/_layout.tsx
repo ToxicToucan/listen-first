@@ -20,6 +20,7 @@ export default function Layout() {
   const [hasFonts, fontError] = useFonts({
     DepartureMono: require('../../assets/fonts/DepartureMono-Regular.otf'),
     PlexMono: IBMPlexMono_400Regular,
+    Sounds: require('../../assets/fonts/NotoSansMono-Sounds.ttf'),
   });
   const isShown = isReady && (hasFonts || !!fontError);
 

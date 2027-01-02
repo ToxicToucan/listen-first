@@ -11,6 +11,7 @@ import { Bar, barKeys } from './dock';
 import { SpeedChoice } from './listening';
 import { Icon, Key, Words } from './parts';
 import { Aside, Say } from './say';
+import { Signs } from './signs';
 import { gap, useTheme } from './theme';
 import { useNarrationPart } from './use-desk';
 
@@ -62,12 +63,13 @@ export function LessonPart({ part, index, spoken, onSay, onMove }: PartProps) {
   if (part.kind === 'words') {
     return (
       <View>
-        {part.rows.map(({ fr, en, sound }, row) => (
+        {part.rows.map(({ fr, en, sound, signs }, row) => (
           <WordLine
             key={row}
             french={fr}
             english={en}
             sound={sound}
+            signs={signs}
             lit={light?.row === row ? light.side : null}
             onPress={() => say('french', row)}
           />
@@ -94,7 +96,8 @@ function Mixed({
   const cuts = light ? [light.from, light.to] : [];
   return (
     <Words>
-      {segmentsOf(text).map(({ text: own, language, start }) => {
+      {segmentsOf(text).map(({ text: own, language, start, isSigns }) => {
+        if (isSigns) return <Signs key={start}>{own}</Signs>;
         const isFrench = language === 'fr';
         const inside = cuts.filter((cut) => cut > start && cut < start + own.length);
         const edges = [start, ...inside, start + own.length];
@@ -168,10 +171,11 @@ type WordLineProps = {
   french: string;
   english: string;
   sound?: string;
+  signs?: string;
   lit: Side | null;
   onPress: () => void;
 };
-function WordLine({ french, english, sound, lit, onPress }: WordLineProps) {
+function WordLine({ french, english, sound, signs, lit, onPress }: WordLineProps) {
   const theme = useTheme();
   const look = (side: Side) => lit === side && { backgroundColor: theme.word, color: theme.onWord };
   return (
@@ -188,12 +192,15 @@ function WordLine({ french, english, sound, lit, onPress }: WordLineProps) {
         <Words color={theme.heading} style={[styles.fit, look('french')]}>
           {french}
         </Words>
+        {signs && <Signs>{`/${signs}/`}</Signs>}
       </View>
       <View style={styles.more}>
         <Words style={[styles.fit, look('english')]}>{english}</Words>
         {sound && (
           <Words kind="small" color={theme.muted}>
-            {sound}
+            {segmentsOf(sound).map(({ text, start, isSigns }) =>
+              isSigns ? <Signs key={start}>{text}</Signs> : text,
+            )}
           </Words>
         )}
       </View>

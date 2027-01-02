@@ -15,18 +15,26 @@ export type Spoken = {
   /** The letter where the line starts in what is shown. */
   start: number;
 };
-export type Segment = { text: string; language: Language; start: number };
+/** `isSigns` is for /signs/, which are seen and not said. */
+export type Segment = { text: string; language: Language; start: number; isSigns: boolean };
 
-/** A text without its stars, cut where the language changes. */
+/** A text without its stars, cut where the language changes and around signs. */
 export function segmentsOf(text: string): Segment[] {
   let start = 0;
   return text
     .split('*')
-    .map((one, at): Segment => {
-      const segment: Segment = { text: one, language: at % 2 ? 'fr' : 'en', start };
-      start += one.length;
-      return segment;
-    })
+    .flatMap((part, at) =>
+      part.split(/(\/[^/\s]+\/)/).map((one, number): Segment => {
+        const segment: Segment = {
+          text: one,
+          language: at % 2 ? 'fr' : 'en',
+          start,
+          isSigns: number % 2 > 0,
+        };
+        start += one.length;
+        return segment;
+      }),
+    )
     .filter((one) => one.text !== '');
 }
 
@@ -79,7 +87,7 @@ export function spokenOf({ parts }: Lesson): Spoken[] {
       });
     } else {
       if (part.kind !== 'text') add(`${noteNames[part.kind]}.`, 'en', rests.between);
-      const segments = segmentsOf(part.text);
+      const segments = segmentsOf(part.text).filter(({ isSigns }) => !isSigns);
       segments.forEach(({ text, language, start }, number) =>
         add(text, language, number === segments.length - 1 ? rests.after : rests.inside, {
           side: 'text',
