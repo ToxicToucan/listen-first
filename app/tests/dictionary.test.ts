@@ -2,7 +2,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { Dictionary, kindOf } from '@/domain/dictionary';
+import { Dictionary } from '@/domain/dictionary';
 import type { Mark } from '@/domain/phrases';
 import { wordsOf } from '@/domain/expressions';
 import { soundOf, tapLight, tapsOn } from '@/domain/taps';
@@ -14,7 +14,7 @@ test('a word has its base form, its kind and its meanings', () => {
   const [repeat] = dictionary.of('Répète');
   expect(repeat).toMatchObject({ base: 'répéter', kind: 'v' });
   expect(repeat.meanings[0]).toMatch(/^to repeat/);
-  expect(kindOf(dictionary.of('histoire')[0])).toBe('noun, feminine');
+  expect(dictionary.of('histoire')[0]).toMatchObject({ kind: 'n', gender: 'f' });
   expect(dictionary.of('signe').map(({ base }) => base)).toEqual(['signe', 'signer']);
   expect(dictionary.of('bandes dessinées')[0].base).toBe('bande dessinée');
   expect(dictionary.of('Siobhan')).toEqual([]);

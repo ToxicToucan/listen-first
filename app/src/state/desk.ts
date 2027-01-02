@@ -1099,7 +1099,7 @@ export async function takeFile(file: string, name: string, type = '', how: How =
         ? 'There are no words in that deck that can be read.'
         : place === 0
           ? `Words of ${title} are underlined when you translate.`
-          : `${title} now fills in what your first deck doesn’t have.`,
+          : `${title} fills in what your first deck doesn’t have. Its words get dots under them.`,
     );
   }
   if (isSound(name, type)) return takeSounds([{ file, name, type }]);

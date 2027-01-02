@@ -24,9 +24,10 @@ export async function takeDeck(file: string, name: string): Promise<number | nul
   await openDeck();
   const read = await readDeck(file, name).catch(() => null);
   if (!read?.words.length) return null;
-  const deck = new Deck(read);
   const { all } = decks.get();
-  const isThere = all.some((one) => one.file.name === read.name);
+  const old = all.find((one) => one.file.name === read.name);
+  const deck = new Deck({ ...read, isPlain: old?.file.isPlain });
+  const isThere = !!old;
   change(isThere ? all.map((one) => (one.file.name === read.name ? deck : one)) : [...all, deck]);
   return decks.get().all.indexOf(deck);
 }
@@ -41,6 +42,9 @@ export function dropDeck(deck: Deck): () => void {
     change([...all.slice(0, at), deck, ...all.slice(at)]);
   };
 }
+/** Shows a line under its words in a translation, or none. */
+export const setLine = (deck: Deck, hasLine: boolean) =>
+  change(decks.get().all.map((one) => (one === deck ? new Deck({ ...deck.file, isPlain: !hasLine }) : one)));
 export const putFirst = (deck: Deck) => change([deck, ...decks.get().all.filter((one) => one !== deck)]);
 
 /** The deck that a card is from. Our own cards have none. */

@@ -9,7 +9,7 @@ export type Entry = {
   meanings: string[];
 };
 
-const kinds: Record<string, string> = {
+export const kindNames: Record<string, string> = {
   n: 'noun',
   v: 'verb',
   a: 'adjective',
@@ -23,11 +23,7 @@ const kinds: Record<string, string> = {
   x: 'expression',
   o: 'contraction',
 };
-const genders: Record<string, string> = { m: 'masculine', f: 'feminine', b: 'masculine or feminine' };
-
-/** "noun, feminine" */
-export const kindOf = ({ kind, gender }: Entry): string =>
-  [kinds[kind] ?? '', genders[gender] ?? ''].filter(Boolean).join(', ');
+export const genderNames: Record<string, string> = { m: 'masculine', f: 'feminine' };
 
 export const bareWord = (word: string): string => word.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
 

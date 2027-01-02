@@ -17,6 +17,7 @@ import { ShareKey } from './share-key';
 import { gap, useTheme } from './theme';
 import { useRows } from './rows';
 import {
+  linedIn,
   Colored,
   LiteralWords,
   UnderKey,
@@ -365,7 +366,7 @@ const Row = memo(function Row(props: RowProps) {
           color={color}
           size={size}
           rows={rows}
-          lined={isFrench ? found?.words.filter(({ isLined }) => isLined) : undefined}
+          lined={isFrench ? linedIn(found) : undefined}
           lit={[
             ...(lit === '' ? [] : lit.split(',').map(rangeIn)),
             ...(tapped ? tapLight(tapped, language) : []),

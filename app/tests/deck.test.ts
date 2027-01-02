@@ -197,15 +197,26 @@ test('a second deck fills the gaps, and only says what the first one does not', 
     dictionary,
     [first, second],
   );
-  const cards = words.map(({ word, card, more, isLined }) => [word, card?.word, more.length, isLined]);
+  const cards = words.map(({ word, card, more, line }) => [word, card?.word, more.length, line]);
   expect(cards.filter(([, card]) => card)).toEqual([
-    ['Mon', 'mon', 0, false],
-    ['enfant', 'un/une enfant', 0, false],
-    ['porte', 'porter', 1, true],
-    ['porte', 'une porte', 0, false],
+    ['Mon', 'mon', 0, 1],
+    ['enfant', 'un/une enfant', 0, 1],
+    ['porte', 'porter', 1, 0],
+    ['porte', 'une porte', 0, 1],
     // The second deck has "east", which isn't meant here.
-    ['est', 'être', 0, true],
+    ['est', 'être', 0, 0],
   ]);
+  // Without a line for the first deck, a word in both has the line of the second.
+  const plain = new Deck({ ...first.file, isPlain: true });
+  const { words: others } = translationOf(
+    'Mon enfant porte la porte, qui est là.',
+    'fr',
+    { text: '', marks: [] },
+    new Map(),
+    dictionary,
+    [plain, second],
+  );
+  expect(others.filter(({ card }) => card).map(({ line }) => line)).toEqual([1, 1, 1, 1, null]);
   expect(addedBy('to wear, carry, bring', '(v.) to carry, to wear')).toEqual(['bring']);
   expect(addedBy('my', 'my')).toEqual([]);
 });

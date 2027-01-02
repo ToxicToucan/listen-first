@@ -32,8 +32,8 @@ export type Meaning = Part & {
   card: DeckWord | null;
   /** Its cards in the decks after that one. */
   more: DeckWord[];
-  /** It is in the first deck. With a large one as well, nearly every word would have a line. */
-  isLined: boolean;
+  /** The place of the first deck that has it and shows a line under its words. Each place has its own line. */
+  line: number | null;
   /** The words of an expression, each by itself. */
   inside: Meaning[];
 };
@@ -249,13 +249,11 @@ function cardsOf(word: string, entries: Entry[], around: 'n' | 'v' | null, decks
   const names = verb ? [verb] : [wholeWord(word) ?? word, ...bases];
   const at = decks.findIndex((deck) => deck.find(names, kind));
   const card = decks[at]?.find(names, kind) ?? null;
-  const more = card
-    ? decks
-        .slice(at + 1)
-        .map((deck) => deck.find(namesOf(card, names), kind))
-        .filter((one) => one !== null)
+  const others = card
+    ? decks.map((deck, place) => (place > at ? deck.find(namesOf(card, names), kind) : null))
     : [];
-  return { card, more, isLined: at === 0 };
+  const line = decks.findIndex(({ file }, place) => !file.isPlain && (place === at || !!others[place]));
+  return { card, more: others.filter((one) => one !== null), line: line < 0 ? null : line };
 }
 /** What another card about the same word can be called. */
 const namesOf = (card: DeckWord, names: string[]) => [
@@ -318,7 +316,7 @@ export function wordAlone(card: DeckWord, dictionary: Dictionary, others: Deck[]
         entries: [],
         card,
         more,
-        isLined: false,
+        line: null,
         inside: words,
       };
 }

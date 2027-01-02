@@ -30,6 +30,8 @@ export type DeckFile = {
   /** The deck itself, kept on the phone, and where its files are in it. */
   source?: string;
   media?: Record<string, Entry>;
+  /** Its words have no line under them in a translation. */
+  isPlain?: boolean;
 };
 /** One note as Anki keeps it. */
 export type Note = { names: string[]; values: string[] };

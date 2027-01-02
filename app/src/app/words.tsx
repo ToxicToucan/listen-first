@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { dueNow, type StudyWord } from '@/domain/study';
 import { linesIn } from '@/domain/text';
-import { dropDeck, openDeck, putFirst } from '@/state/deck';
+import { dropDeck, openDeck, putFirst, setLine } from '@/state/deck';
 import { narrator, tell } from '@/state/desk';
 import { openBooks } from '@/state/browsing';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
@@ -14,6 +14,7 @@ import { Page } from '@/ui/page';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { pickFile } from '@/ui/pick';
+import { deckLine } from '@/ui/translation-view';
 import { useBrowsing, useDeck, useExtras, useStudy } from '@/ui/use-store';
 
 const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'heard'));
@@ -150,13 +151,31 @@ export default function StudyWords() {
                 <Words kind="small" color={theme.muted}>
                   {at === 0
                     ? decks.length > 1
-                      ? 'Comes first when both decks have a word. Underlined when you translate.'
-                      : 'They are also underlined when you translate.'
+                      ? 'Comes first when both decks have a word.'
+                      : 'Their cards show when you tap a word of a translation.'
                     : `Adds what ${decks[0].file.name} doesn’t have.`}
                 </Words>
               </View>
               <Icon name="open" color={theme.muted} />
             </Row>
+            <View style={[styles.line, { borderColor: theme.line }]}>
+              <Words style={styles.grow}>
+                {'Its words '}
+                <Words style={deckLine(at)}>look like this</Words>
+              </Words>
+              <Key
+                label="Off"
+                says={`No line under words of ${name}`}
+                isOn={!!deck.file.isPlain}
+                onPress={() => setLine(deck, false)}
+              />
+              <Key
+                label="On"
+                says={`A line under words of ${name}`}
+                isOn={!deck.file.isPlain}
+                onPress={() => setLine(deck, true)}
+              />
+            </View>
           </Box>
         );
       })}
@@ -236,6 +255,7 @@ function Card({ word, left }: { word: StudyWord; left: number }) {
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   deck: { padding: gap.md },
+  line: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, padding: gap.md, borderTopWidth: 1 },
   keys: { flexDirection: 'row', gap: gap.sm },
   wrap: { flexWrap: 'wrap' },
   wide: { flexGrow: 1 },

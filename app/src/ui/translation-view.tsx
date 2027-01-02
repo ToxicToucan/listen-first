@@ -34,11 +34,23 @@ import { useDeck } from './use-store';
 
 type Range = { from: number; to: number };
 
+/** A word with the line of the deck it is in. */
+export type Lined = Range & { line: number };
+export const linedIn = (found: Translation | null | undefined): Lined[] =>
+  found?.words.flatMap(({ from, to, line }) => (line === null ? [] : { from, to, line })) ?? [];
+/** The first deck has a line, the second one dots, and any other dashes. */
+export const deckLine = (line: number | null | undefined) =>
+  typeof line === 'number' && lines[Math.min(line, lines.length - 1)];
+const lines = (['solid', 'dotted', 'dashed'] as const).map((textDecorationStyle) => ({
+  textDecorationLine: 'underline' as const,
+  textDecorationStyle,
+}));
+
 type Looks = {
   text: string;
   pieces: Piece[];
   colors: string[];
-  lined: Range[];
+  lined: Lined[];
   lit: Range[];
   taps?: Tap[];
   onTap?: (tap: Tap) => void;
@@ -63,7 +75,7 @@ function Spans({ text, pieces, colors, lined, lit, taps, onTap, onHold, from, to
         onLongPress={tap && onHold && (() => onHold(tap))}
         style={[
           phrase >= 0 && { color: colors[phrase % colors.length] },
-          lined.some(isIn(start)) && styles.lined,
+          deckLine(lined.find(isIn(start))?.line),
           lit.some(isIn(start)) && { backgroundColor: theme.phraseLit },
         ]}>
         {text.slice(start, edges[at + 1])}
@@ -97,7 +109,7 @@ export function Colored({
   /** With parts in them, the other language stands under the words. */
   rows?: Rows;
   /** Words with a line under them, in their own color. */
-  lined?: Range[];
+  lined?: Lined[];
   /** What is being said, or what belongs to it while the other language is said. */
   lit?: Range[];
   /** With these, each word can be tapped. */
@@ -237,7 +249,7 @@ function Side({
 }: {
   found: Translation;
   language: Language;
-  lined?: Range[];
+  lined?: Lined[];
   size: number;
   width: number;
   /** So high is the text that is in view. A longer one scrolls, and goes along with the voice. */
@@ -387,7 +399,7 @@ export function LiteralWords({
           ]}>
           <Words
             color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
-            style={word.isLined && styles.lined}>
+            style={deckLine(word.line)}>
             {word.word}
           </Words>
           {under.literal && (
@@ -418,8 +430,11 @@ export function TranslationView({
   page: RefObject<ScrollViewInstance | null>;
 } & Holding) {
   const theme = useTheme();
-  const [deck] = useDeck().all;
-  const lined = found.words.filter(({ isLined }) => isLined);
+  const { all: decks } = useDeck();
+  const lined = linedIn(found);
+  const names = decks.flatMap(({ file }, at) =>
+    lined.some(({ line }) => line === at) ? { name: file.name, line: at } : [],
+  );
   const insets = useSafeAreaInsets();
   const { textSize, bothSteps, under } = useDesk();
   const window = useWindowDimensions();
@@ -494,7 +509,15 @@ export function TranslationView({
           onHold={holding.onHold}
         />
         <Words kind="small" color={theme.muted} style={styles.hint}>
-          {lined.length > 0 && deck ? `${howToTap} Underlined words are in ${deck.file.name}.` : howToTap}
+          {howToTap}
+          {names.length > 0 && ' Words with a line are in '}
+          {names.map(({ name, line }, at) => (
+            <Text key={name}>
+              {at > 0 && ' and '}
+              <Text style={deckLine(line)}>{name}</Text>
+            </Text>
+          ))}
+          {names.length > 0 && '.'}
         </Words>
       </UsedBox>
     </>
@@ -504,7 +527,6 @@ export function TranslationView({
 const styles = StyleSheet.create({
   unders: { flexDirection: 'row' },
   under: { paddingHorizontal: 8 },
-  lined: { textDecorationLine: 'underline' },
   both: { gap: gap.lg },
   beside: { flexDirection: 'row', alignItems: 'flex-start' },
   grow: { flex: 1 },

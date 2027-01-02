@@ -6,7 +6,8 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isOnCard, nameOf, plainName, type DeckWord } from '@/domain/deck';
-import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
+import { labelsOf } from '@/domain/grammar';
+import { bareWord } from '@/domain/dictionary';
 import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
 import { addedBy, merged } from '@/domain/merged';
@@ -21,6 +22,7 @@ import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
 import { KeepSentence } from './keep-sentence';
+import { KindLabels } from './kind-labels';
 import { MarkKeys } from './mark-keys';
 import { Icon, Key, Words } from './parts';
 import { Signs } from './signs';
@@ -149,7 +151,8 @@ function Entries({
 }) {
   const theme = useTheme();
   const { words: kept } = useStudy();
-  const most = useWindowDimensions().height * 0.42;
+  const [isExplained, setExplained] = useState(false);
+  const most = useWindowDimensions().height * (isExplained ? 0.25 : 0.42);
   const [inside, setInside] = useState(0);
   const isThere = isKept(kept, word.word);
   const { known: hasMarks } = useExtras();
@@ -188,8 +191,16 @@ function Entries({
   const cardWord = card && plainName(card);
   /** "Être", where the sentence has "est". */
   const isOther = !part && !!cardWord && bareWord(cardWord) !== bareWord(word.word);
-  const aboutIt = (entry: Entry) =>
-    [bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ');
+  /** With more than one, each meaning says its own. */
+  const { isMixed } = labelsOf(entries);
+  const labels = {
+    talks,
+    onHear: (french: string) => {
+      setHeard(french);
+      stopCard();
+      onHear(french);
+    },
+  };
   const isPlain =
     found.englishPieces.length > 0 && !found.englishPieces.some(({ phrase }) => phrase === word.phrase);
   // Our own list is only for words that the dictionary doesn't have.
@@ -247,6 +258,7 @@ function Entries({
         </View>
       )}
       {part !== 'dictionary' && <Sounds signs={signs} />}
+      {part !== 'dictionary' && <KindLabels entries={entries} onTurn={setExplained} {...labels} />}
       {part !== 'dictionary' && hasMarks && <MarkKeys word={toKeep} />}
       {here ? (
         <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>
@@ -263,10 +275,10 @@ function Entries({
           <View>
             <View style={styles.example}>
               <View style={styles.grow}>
-                <Words kind="small" color={theme.onBarMuted}>
-                  <Text style={{ color: cardColor }}>{deckName}</Text>
-                  {both.same && ` · ${kindOf(both.same)}`}
+                <Words kind="small" color={cardColor}>
+                  {deckName}
                 </Words>
+                {isMixed && both.same && <KindLabels entries={[both.same]} {...labels} />}
                 {isOther && (
                   <Words kind="title" color={cardColor}>
                     {cardWord}
@@ -329,11 +341,18 @@ function Entries({
             );
           })}
         {part !== 'card' &&
-          rest.map((entry) => (
+          rest.map((entry, number) => (
             <View key={`${entry.base} ${entry.kind} ${entry.meanings[0]}`}>
-              <Words kind="small" color={theme.onBarMuted}>
-                {aboutIt(entry)}
-              </Words>
+              {number === 0 && card && !part && (
+                <Words kind="small" color={theme.onBarMuted}>
+                  Also in the dictionary
+                </Words>
+              )}
+              <KindLabels
+                entries={isMixed ? [entry] : []}
+                before={bareWord(word.word) !== entry.base && entry.base}
+                {...labels}
+              />
               {entry.meanings.map((meaning, at) => (
                 <Words key={meaning} color={theme.onBar}>
                   {entry.meanings.length > 1 ? `${at + 1}. ${meaning}` : meaning}
