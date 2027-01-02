@@ -24,9 +24,9 @@
 - [ ] Recording yourself after the voice
 - [ ] Checks of file 110 on the iPhone
 
-## Ideas, proposed and not approved
+## Ideas
 
-**Nothing here may be built before the owner picks it by number.** Then its line says so. Numbers are never used again for something else.
+**Nothing here may be built before the owner picks it by number.** On 2 January the owner picked two builds: A1 to A4, A60, A28, A29, A37 and A38 first, then A8, A11, A13, A14, A18 and A27. All else is still only proposed. Then its line says so. Numbers are never used again for something else.
 
 Size: S is a small part of a build, M a feature of its own, L a large project. "Offered" was mentioned earlier without an answer. "Listed" was on the list of features the owner allowed as extras. "Aside" waits until the owner brings it up.
 
@@ -37,9 +37,9 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
 | A1 | Backup and restore in one file: texts, marks, notes, words, lesson progress, sayings | M | Being made | |
-| A2 | A backup that saves itself to a folder, as P1 in Press Pause | S | New | Next |
-| A3 | A page of deleted texts, which stay until it is emptied. Now they go after a day | S | New | Next |
-| A4 | A message and another try when something can't be saved or the library doesn't open | S | New | Next |
+| A2 | A backup that saves itself to a folder, as P1 in Press Pause | S | Approved 2 January 2027 | Next |
+| A3 | A page of deleted texts, which stay until it is emptied. Now they go after a day | S | Approved 2 January 2027 | Next |
+| A4 | A message and another try when something can't be saved or the library doesn't open | S | Approved 2 January 2027 | Next |
 | A5 | A page with what takes up space, and a way to clear each | S | Listed | Soon |
 | A6 | Downloaded voices in a place that iOS doesn't empty | S | New | Soon |
 
@@ -48,17 +48,17 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
 | A7 | B1 and B2 lessons | L | Being made | |
-| A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | New | Next |
+| A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | Approved 2 January 2027 | Next |
 | A9 | Real French speech with its text | M | Being made | |
 | A10 | Recording yourself and comparing | S | Being made | |
-| A11 | Stories by level, with few new words | M | Offered | Next |
+| A11 | Stories by level, with few new words | M | Approved 2 January 2027 | Next |
 | A12 | A reading list of free books and articles, sorted by known words | M | New | Soon |
-| A13 | How much of a text is known, before it starts, and its most useful new words | S | New | Next |
-| A14 | Verb tables by tense, with meaning and sound | M | New | Next |
+| A13 | How much of a text is known, before it starts, and its most useful new words | S | Approved 2 January 2027 | Next |
+| A14 | Verb tables by tense, with meaning and sound | M | Approved 2 January 2027 | Next |
 | A15 | From a sentence to the lesson that explains it | M | New | Soon |
 | A16 | Words that sound nearly the same, by ear | S | New | Soon |
 | A17 | Everyday speech beside written French, in Translate | M | New | Soon |
-| A18 | Save a whole sentence, for Say it first too | S | New | Next |
+| A18 | Save a whole sentence, for Say it first too | S | Approved 2 January 2027 | Next |
 | A19 | Small writing prompts | S | Offered | Later |
 | A20 | From own English to French in the same colors | M | New | Later |
 | A21 | A French speaker reads the lessons | S | New, may cost money | Soon |
@@ -72,14 +72,14 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 | A24 | Past translations, with a star for some | S | New | Soon |
 | A25 | A photo translated in place | M | New | Soon |
 | A26 | Put a wrong match right, and remember it | M | New | Later |
-| A27 | Share a French text straight to Translate | S | New | Next |
+| A27 | Share a French text straight to Translate | S | Approved 2 January 2027 | Next |
 
 ### Listening
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A28 | One large key on Home that goes on with the last text | S | New | Next |
-| A29 | Voice and speed for each text | S | Listed | Next |
+| A28 | One large key on Home that goes on with the last text | S | Approved 2 January 2027 | Next |
+| A29 | Voice and speed for each text | S | Approved 2 January 2027 | Next |
 | A30 | Time left in the chapter, beside the whole text | S | Listed | Soon |
 | A31 | Go on by itself after a call, from the start of the sentence | S | Listed | Soon |
 | A32 | Choose what the buttons of headphones do | S | Listed | Soon |
@@ -92,8 +92,8 @@ There is no backup yet. Until there is, a new copy of the app with another signa
 
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
-| A37 | Search all texts | M | Listed | Next |
-| A38 | Pins in Recent | S | Listed | Next |
+| A37 | Search all texts | M | Approved 2 January 2027 | Next |
+| A38 | Pins in Recent | S | Approved 2 January 2027 | Next |
 | A39 | Sort Recent, and show only books, articles, comics or French | S | New | Soon |
 | A40 | Notice when the same text is added again | S | Listed | Soon |
 | A41 | Short pastes that leave by themselves, off at first | S | Listed | Later |
