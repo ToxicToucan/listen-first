@@ -173,7 +173,7 @@ export function translationOf(
       : sortedFor(
           dictionary.of(isInside ? knownForm(part.word, dictionary) : part.word),
           here,
-          kindAround(french, part),
+          kindAround(french, part, (word) => dictionary.of(word).map(({ kind }) => kind)),
         );
     const mine = literalOf(part.word, french, part) ?? [];
     const alone = single.get(part.word.toLowerCase());

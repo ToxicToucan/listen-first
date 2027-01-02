@@ -137,20 +137,33 @@ const namers = after(
 );
 const doers = after("je j' tu il elle on nous vous ils elles se s' me m' te t' ne n' y lui qui");
 
+const helpers = /^(?:est|sont|suis|es|sommes|êtes|était|étaient|a|ont|ai|as|avons|avez|avait|avaient)$/;
+
 /** If the words around one make it a noun or a verb: "la monte" or "Orla monte les marches". */
-export function kindAround(text: string, { from, to }: { from: number; to: number }): 'n' | 'v' | null {
+export function kindAround(
+  text: string,
+  { from, to }: { from: number; to: number },
+  kindsOf: (word: string) => Entry['kind'][],
+): 'n' | 'v' | null {
   const before = text.slice(0, from);
   const word = /([\p{L}]+['’]?)\s*$/u.exec(before)?.[1] ?? '';
   const last = bareWord(word);
   if (namers.has(last)) return 'n';
   if (doers.has(last)) return 'v';
   // "Elle est arrivée", and no "arrival".
-  if (/^(?:est|sont|suis|es|sommes|êtes|était|étaient|a|ont|ai|as|avons|avez|avait|avaient)$/.test(last))
-    return /(?:é|u|i)e?s?$/.test(text.slice(from, to)) ? 'v' : null;
+  if (helpers.test(last)) return /(?:é|u|i)e?s?$/.test(text.slice(from, to)) ? 'v' : null;
   const next = bareWord(/^\s*(\p{L}+['’]?)/u.exec(text.slice(to))?.[1] ?? '');
   // A name, or the start of something, and then what is done to a thing.
   const isStart = !word || last === 'et' || last === 'ou' || /^\p{Lu}/u.test(word);
-  return isStart && namers.has(next) ? 'v' : null;
+  if (isStart && namers.has(next)) return 'v';
+  // "Le vent souffle": after a noun comes what it does, unless it could be how it is, as in "la mer calme".
+  const own = kindsOf(text.slice(from, to));
+  const others = kindsOf(word);
+  const isNoun = others.length > 0 ? others[0] === 'n' : /^\p{Lu}/u.test(word);
+  const canDo = own.includes('v') && own.includes('n') && own.every((kind) => kind === 'v' || kind === 'n');
+  // "Il s’est rendu compte" has its verb already.
+  const hasVerb = helpers.test(bareWord(/(\p{L}+)['’\s]+\p{L}+\s*$/u.exec(before)?.[1] ?? ''));
+  return isNoun && !hasVerb && !others.includes('a') && canDo ? 'v' : null;
 }
 
 /** Puts what fits this sentence first, among the kinds of word and among the meanings. */

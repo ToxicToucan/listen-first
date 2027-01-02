@@ -90,6 +90,8 @@ def translate():
     """On iPhone Duo there is a tab for it under the clock, and no key."""
     expect("Speed ")
     tap("Translate this sentence" if find("Translate this sentence") else "Translate")
+    # The view is remembered, also from a check that failed.
+    tap("One sentence")
 
 
 def stop():

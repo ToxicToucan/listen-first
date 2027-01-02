@@ -183,6 +183,11 @@ test('under a word stands what it means word for word, and never how it is used'
   // Words that say by themselves what they mean together aren't an expression.
   expect(literal('Elle est en colère.', 'colère')).toBe('anger');
   expect(literal('Une tasse de thé.', 'tasse')).toBe('cup');
+  // What stands after a noun is what it does, where the word could be both.
+  expect(literal('Le vent souffle fort.', 'souffle')).toBe('blows');
+  expect(literal('La reine porte une couronne.', 'porte')).toBe('carries');
+  expect(literal('Il s’est rendu compte de son erreur.', 'compte')).toBe('account');
+  expect(literal('La mer calme brille.', 'calme')).toBe('calm');
   expect(literal('C’est ta mère.', 'mère')).toBe('mother');
   expect(literal('J’en ai deux.', 'en')).toBe('of it');
   expect(literal('Viens s’il te plaît.', 's’il te plaît')).toBe('if he you pleases');

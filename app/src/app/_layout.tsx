@@ -55,6 +55,8 @@ export default function Layout() {
       <Stack
         screenOptions={{
           headerShown: false,
+          // From iOS 26 a swipe to the right goes back from anywhere, and took the line in the bar out of the hand.
+          fullScreenGestureEnabled: false,
           contentStyle: { backgroundColor: theme.background },
           statusBarStyle: theme.statusBar,
         }}
