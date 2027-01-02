@@ -8,7 +8,7 @@ on:
     inputs:
       task:
         type: choice
-        options: [simulator, build-ipa, sound, hearing]
+        options: [simulator, build-ipa, sound, hearing, opinion]
         default: simulator
       runner:
         description: Which Mac. GitHub can be out of the newer ones for hours.
@@ -193,6 +193,24 @@ jobs:
       - name: What was said
         if: always()
         run: cat samples/truth.json
+
+  # Asks Apple's model on a Mac, with the code of the app.
+  opinion:
+    name: Try the second opinion
+    if: inputs.task == 'opinion'
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sw_vers; xcodebuild -version; sysctl -n machdep.cpu.brand_string kern.hv_vmm_present
+          command -v fm && fm --help | head -30 || true
+          xcrun swiftc -O scripts/opinion-probe.swift -o "$RUNNER_TEMP/probe" && "$RUNNER_TEMP/probe"
 
   # A draft is only seen by who can write to the repository. Nothing here publishes one.
   draft:
