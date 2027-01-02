@@ -1,0 +1,153 @@
+/** The French course: nothing is used before it was taught, and every French word is a real one of the right group. */
+
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import { allLessons, course, lessonAfter } from '@/domain/course';
+import { joined, type Part } from '@/domain/course/build';
+import { segmentsOf, spokenOf } from '@/domain/course/spoken';
+import { Dictionary } from '@/domain/dictionary';
+
+const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
+const names = /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit)$/;
+/** Single letters, which are said as the sound they stand for, and what “à le” became. */
+const sounds = /^(?:[éèêçu]|in|ain|aux?)$/;
+/** "J’ai" is j’ and ai, and "est-ce" is est and ce. */
+const wordsIn = (french: string) =>
+  french
+    .toLowerCase()
+    .replace(/états-unis/g, 'étatsunis')
+    .replace(/’/g, '’ ')
+    .replace(/-(?=vous|ce|ci|là)/g, ' ')
+    .match(/[\p{L}]+(?:-\p{L}+)*’?/gu)!
+    .map((word) => word.replace('étatsunis', 'états-unis'));
+const frenchIn = (part: Part): string[] =>
+  part.kind === 'said'
+    ? [joined(part.pieces.map(({ fr }) => fr))]
+    : part.kind === 'words'
+      ? part.rows.map(({ fr }) => fr)
+      : [...part.text.matchAll(/\*([^*]+)\*/g)].map(([, one]) => one).filter((one) => !one.startsWith('-'));
+/** What a cut word was. */
+const whole: Record<string, string> = {
+  'l’': 'le',
+  'd’': 'de',
+  'j’': 'je',
+  'n’': 'ne',
+  'qu’': 'que',
+  'c’': 'ce',
+  's’': 'se',
+  'm’': 'me',
+  't’': 'te',
+};
+const plain = (word: string) => whole[word] ?? word;
+
+test('every lesson has an id of its own, and they follow each other', () => {
+  expect(new Set(allLessons.map(({ id }) => id)).size).toBe(allLessons.length);
+  expect(lessonAfter(allLessons[0])).toBe(allLessons[1]);
+  expect(lessonAfter(allLessons.at(-1)!)).toBeNull();
+  for (const unit of course) expect(unit.lessons.length).toBeGreaterThan(2);
+});
+
+test('a sentence only has words that were taught before it, or in its lesson', () => {
+  const known = new Set<string>();
+  const early: string[] = [];
+  for (const { id, parts } of allLessons) {
+    for (const part of parts)
+      if (part.kind !== 'said')
+        frenchIn(part)
+          .flatMap(wordsIn)
+          .forEach((word) => known.add(plain(word)));
+    for (const part of parts)
+      if (part.kind === 'said')
+        for (const word of frenchIn(part).flatMap(wordsIn))
+          if (!known.has(plain(word)) && !names.test(word)) early.push(`${id}: ${word}`);
+  }
+  expect(early).toEqual([]);
+});
+
+test('every French word is in the dictionary', () => {
+  const odd = new Set<string>();
+  for (const { id, parts } of allLessons)
+    for (const word of parts.flatMap(frenchIn).flatMap(wordsIn))
+      if (!names.test(word) && !dictionary.has(plain(word)) && !sounds.test(word) && !dictionary.has(word))
+        odd.add(`${id}: ${word}`);
+  expect([...odd]).toEqual([]);
+});
+
+test('the small word before a thing has the right group', () => {
+  const wrong = new Set<string>();
+  const group: Record<string, string> = {
+    un: 'm',
+    le: 'm',
+    ce: 'm',
+    cet: 'm',
+    une: 'f',
+    la: 'f',
+    cette: 'f',
+    ma: 'f',
+    ta: 'f',
+    sa: 'f',
+  };
+  for (const { id, parts } of allLessons)
+    for (const french of parts.flatMap(frenchIn)) {
+      const all = wordsIn(french);
+      all.forEach((word, at) => {
+        const genders = dictionary
+          .of(all[at + 1] ?? '')
+          .filter(({ kind }) => kind === 'n')
+          .map(({ gender }) => gender);
+        if (
+          group[word] &&
+          genders.length > 0 &&
+          !genders.some((one) => one === group[word] || one === 'b' || !one)
+        )
+          wrong.add(`${id}: ${word} ${all[at + 1]} (${french})`);
+      });
+    }
+  expect([...wrong]).toEqual([]);
+});
+
+test('every lesson explains something, and has a line to remember it', () => {
+  for (const { id, parts, about } of allLessons) {
+    const kinds = parts.map(({ kind }) => kind);
+    expect([
+      id,
+      kinds.includes('remember'),
+      kinds.includes('why') || kinds.includes('text'),
+      about !== '',
+    ]).toEqual([id, true, true, true]);
+    for (const part of parts)
+      if ('text' in part) expect([id, (part.text.match(/\*/g) ?? []).length % 2]).toEqual([id, 0]);
+  }
+});
+
+test('a lesson is heard in the order of the page, French in French', () => {
+  for (const lesson of allLessons) {
+    const all = spokenOf(lesson);
+    expect(all.map(({ part }) => part)).toEqual([...all.map(({ part }) => part)].sort((a, b) => a - b));
+    // Every part is heard, and what is lit is what is said.
+    expect(new Set(all.map(({ part }) => part)).size).toBe(lesson.parts.length);
+    for (const { line, part, row, side, start } of all) {
+      const shown = lesson.parts[part];
+      const text =
+        shown.kind === 'said'
+          ? joined(shown.pieces.map((one) => (side === 'french' ? one.fr : one.en)))
+          : shown.kind === 'words'
+            ? shown.rows[row][side === 'french' ? 'fr' : 'en']
+            : shown.text.replaceAll('*', '');
+      if (shown.kind === 'said' && side === 'english') expect(shown.english).toContain(line.text);
+      else if (side) expect(text.slice(start, start + line.text.length)).toBe(line.text);
+      if (side === 'french') expect(line.language).toBe('fr');
+    }
+  }
+});
+
+test('a text is cut where the language changes', () => {
+  expect(segmentsOf('So *bon* is good.').map(({ text, language, start }) => [text, language, start])).toEqual(
+    [
+      ['So ', 'en', 0],
+      ['bon', 'fr', 3],
+      [' is good.', 'en', 6],
+    ],
+  );
+});

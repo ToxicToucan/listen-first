@@ -7,6 +7,7 @@ import type { Store } from '@/state/store';
 import { marks } from '@/state/marks';
 import { browsing } from '@/state/browsing';
 import { decks } from '@/state/deck';
+import { progress } from '@/state/course';
 import { study } from '@/state/study';
 import { translating, translationIn } from '@/state/translating';
 import type { Language } from '@/domain/language';
@@ -23,5 +24,6 @@ export const useTranslation = (text: string, language: Language) => {
 };
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
+export const useProgress = () => useStore(progress);
 export const useStudy = () => useStore(study);
 export const useBrowsing = () => useStore(browsing);
