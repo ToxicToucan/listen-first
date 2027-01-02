@@ -6,35 +6,16 @@ import type { Doc, Mark, Place, Section } from '@/domain/doc';
 import { missingPage, type Page, type Reading } from '@/domain/pages';
 import type { StudyWord } from '@/domain/study';
 
-/** Never change one that was in a build. Add the next one. */
-const steps = [
-  `CREATE TABLE docs (
-     id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, at INTEGER NOT NULL,
-     total INTEGER NOT NULL DEFAULT 0, source TEXT, line TEXT, word INTEGER NOT NULL DEFAULT 0, done REAL NOT NULL DEFAULT 0, minutes INTEGER NOT NULL DEFAULT 1,
-     deleted_at INTEGER);
-   CREATE TABLE sections (doc TEXT NOT NULL, number INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (doc, number));
-   CREATE TABLE pages (doc TEXT NOT NULL, number INTEGER NOT NULL, data TEXT NOT NULL, reading TEXT, PRIMARY KEY (doc, number));
-   CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);`,
-  // Where a place is by its letter and a few of its words.
-  `ALTER TABLE docs ADD COLUMN letter INTEGER;
-   ALTER TABLE docs ADD COLUMN near TEXT;`,
-  // Words that are kept for learning.
-  `CREATE TABLE study (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);`,
-  // Lines that were marked.
-  `CREATE TABLE marks (id TEXT PRIMARY KEY, doc TEXT NOT NULL, data TEXT NOT NULL);
-   CREATE INDEX marks_of ON marks (doc);`,
-];
+import { bringUp } from './steps';
 
 let opening: Promise<SQLiteDatabase> | null = null;
-const database = () => (opening ??= open());
+/** For a backup, which needs all of it at once. */
+export const database = () => (opening ??= open());
 
 async function open() {
   const db = await openDatabaseAsync('library.db');
   await db.execAsync('PRAGMA journal_mode = WAL');
-  const { user_version: done } = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))!;
-  for (let step = done; step < steps.length; step++) {
-    await db.execAsync(`BEGIN; ${steps[step]}; PRAGMA user_version = ${step + 1}; COMMIT;`);
-  }
+  await bringUp(db);
   return db;
 }
 

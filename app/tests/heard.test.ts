@@ -49,6 +49,34 @@ test('what isn’t said is skipped, and what is only in the recording is heard b
   expect(shareSaid(lines)).toBeGreaterThan(0.5);
 });
 
+test('a sentence that was hardly understood is said too, and a heading in a break isn’t', () => {
+  const long = 'Personne ne sait pourquoi le vieux phare reste allumé pendant toute la nuit.';
+  const heard = [
+    ...said('le vent se lève sur le port'),
+    ...said('phare nuit', 6),
+    ...said('elle compte les tours à voix haute', 9),
+  ];
+  const lines = withHeard(
+    linesIn(`Le vent se lève sur le port.\n\n${long}\n\nElle compte les tours à voix haute.`),
+    recordingOf(heard),
+  );
+  expect(lines.map(({ isSkipped }) => !!isSkipped)).toEqual([false, false, false]);
+  const withHead = withHeard(
+    linesIn('Le vent se lève sur le port.\n\n# Deux\n\nElle compte les tours à voix haute.'),
+    recordingOf([...said('le vent se lève sur le port'), ...said('elle compte les tours à voix haute', 6)]),
+  );
+  expect(withHead.map(({ isSkipped }) => !!isSkipped)).toEqual([false, true, false]);
+});
+
+test('a word that wasn’t heard stays with its sentence, and not in the break before it', () => {
+  const heard = [
+    ...said('le vent se lève sur le port orla monte les marches de la tour'),
+    ...said('compte les tours à voix haute', 12),
+  ];
+  const [, , last] = withHeard(linesIn(text), recordingOf(heard));
+  expect(last.heard!.starts[0]).toBeGreaterThan(11.3);
+});
+
 test('another text is not taken for this one', () => {
   const heard = said('la réunion de demain est annulée parce que le directeur est malade depuis lundi matin');
   expect(shareSaid(withHeard(linesIn(text), recordingOf(heard)))).toBe(0);

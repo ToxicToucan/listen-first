@@ -1120,6 +1120,99 @@ def _():
     shot("comic-text")
 
 
+@check("Saves everything and brings it back on an empty phone")
+def _():
+    here = Path(simctl("get_app_container", bundle, "data").strip())
+    library = here / "Documents/SQLite/library.db"
+
+    def counts():
+        db = sqlite3.connect(library)
+        try:
+            # What was deleted isn't in a backup.
+            texts = "SELECT id FROM docs WHERE deleted_at IS NULL"
+            found = {"docs": db.execute(f"SELECT count(*) FROM ({texts})").fetchone()[0]}
+            for table in ("sections", "pages", "marks"):
+                found[table] = db.execute(f"SELECT count(*) FROM {table} WHERE doc IN ({texts})").fetchone()[0]
+            found["study"] = db.execute("SELECT count(*) FROM study").fetchone()[0]
+            settings = dict(db.execute("SELECT name, value FROM settings"))
+            return found, {name: settings.get(name) for name in ("extras", "course", "ownVoices")}
+        finally:
+            db.close()
+
+    share(samples / "plain.pdf", "Plain page.pdf")  # A file of its own has to come along.
+    expect("Pause", 60)
+    quiet()
+    home()
+    paste("This text is in the backup, and it comes back.")
+    quiet()
+    tap("Mark this line")
+    time.sleep(1)
+    home()
+    before = counts()
+    print("before:", before, flush=True)
+    tap("Settings")
+    scroll_to("Save everything", times=12)
+    tap("Save everything")
+    shot("backup")
+    tap("Save a backup")
+    made = []
+    for _ in range(30):
+        time.sleep(1)
+        made = list((here / "Library/Caches/backup").glob("*.altervox"))
+        if made and zipfile.is_zipfile(made[0]):
+            break
+    time.sleep(3)
+    shot("backup-share")
+    print("in the share sheet:", [label for label, _ in elements()][:40], flush=True)
+    kept = Path("/tmp/kept.altervox")
+    shutil.copy(made[0], kept)
+    with zipfile.ZipFile(kept) as file:
+        assert file.testzip() is None, "the file is broken"
+        print("in the backup:", len(file.namelist()), "files,", kept.stat().st_size, "bytes", flush=True)
+        assert any(name.endswith(".pdf") for name in file.namelist()), "the PDF isn't in it"
+
+    # As after deleting the app: no library, no pages, no voices of someone's own.
+    simctl("terminate", bundle)
+    for name in ("SQLite", "pages", "own-voices"):
+        shutil.rmtree(here / "Documents" / name, ignore_errors=True)
+    simctl("launch", bundle)
+    expect("Write something to hear", 60)
+    time.sleep(3)
+    shot("backup-empty")
+    empty = counts()
+    print("empty:", empty, flush=True)
+    assert empty[0]["docs"] == 0, "the phone wasn't empty"
+
+    # Files hands it over the same way, and iOS opens the app for it.
+    print(simctl("openurl", kept.as_uri()), flush=True)
+    time.sleep(4)
+    shot("backup-opened")
+    if not find("This backup"):
+        print("iOS didn't open it, so it comes through the share sheet", flush=True)
+        share(kept, "Alter Vox.altervox")
+    expect("This backup", 60)
+    expect("New on this iPhone")
+    shot("backup-found")
+    tap("Bring back")
+    for _ in range(40):
+        time.sleep(1)
+        if counts()[0] == before[0]:
+            break
+    expect("Write something to hear", 60)
+    shot("backup-back")
+    after = counts()
+    print("after:", after, flush=True)
+    assert after == before, "something didn't come back"
+    left = [str(one) for one in (here / "Library/Caches").glob("backup*/*")]
+    assert not left, f"this was left behind: {left}"
+    tap("Plain page")
+    time.sleep(4)
+    shot("backup-pdf")
+    assert not find("This backup"), "it opened the backup again"
+    quiet()
+    home()
+
+
 @check("Changes the colors")
 def _():
     tap("Settings")

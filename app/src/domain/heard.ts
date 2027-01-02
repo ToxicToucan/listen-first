@@ -197,7 +197,12 @@ export function withHeard(lines: Line[], { file, seconds, words: heard }: Record
     const there = last - first;
     // At the edges anything can stand, such as a greeting, so more of it has to fit.
     const isInside = number > 0 && end + 1 < lines.length;
-    const fits = wanted > 0 && there >= wanted * 0.5 && there <= wanted * 2;
+    // A recognizer can also leave out most of a sentence. Then the time it took tells that it was said. A heading is
+    // too short for that: a usual break is as long.
+    const usual = lines.slice(number, end + 1).reduce((sum, { text }) => sum + text.length, 0) / letters;
+    const took = isInside ? heard[b[last].at][1] - heard[b[first - 1].at][2] : 0;
+    const isHeardInPart = usual > 3 && there >= 2 && took >= usual * 0.6 && took <= usual * 2;
+    const fits = wanted > 0 && ((there >= wanted * 0.5 && there <= wanted * 2) || isHeardInPart);
     for (let one = number; one <= end; one++) {
       isSaid[one] = fits && all[one] > 0 && (isInside || known[one] / all[one] >= enough / 2);
       if (!isSaid[one]) times[one].fill(null);
@@ -267,13 +272,19 @@ function fill(lines: Line[], said: number[], times: Times[][], seconds: number):
     const usual = size / letters;
     const from = before ? before.to : Math.max(0, (after?.from ?? usual) - usual);
     const to = Math.max(from, after ? after.from : Math.min(seconds, from + usual));
-    // In a long break the words stand at its start.
-    const room = Math.min(to - from, usual * 2);
+    // What is longer than these words need is a break. It stands between two lines, or else after the words.
+    const room = Math.min(to - from, usual * 1.5);
+    const isBreak = (at: number) => at > 0 && at < all.length && all[at].number !== all[at - 1].number;
+    const breaks = sizes.flatMap((_, at) => (isBreak(first + at) ? [first + at] : []));
+    if (isBreak(end + 1)) breaks.push(end + 1);
+    const pause = breaks.length > 0 ? (to - from - room) / breaks.length : 0;
     let gone = 0;
+    let waited = 0;
     for (let at = first; at <= end; at++) {
-      const start = from + (room * gone) / size;
+      if (breaks.includes(at)) waited += pause;
+      const start = from + waited + (room * gone) / size;
       gone += sizes[at - first];
-      times[all[at].number][all[at].at] = { from: start, to: from + (room * gone) / size };
+      times[all[at].number][all[at].at] = { from: start, to: from + waited + (room * gone) / size };
     }
     first = end;
   }

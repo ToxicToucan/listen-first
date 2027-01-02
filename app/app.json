@@ -42,6 +42,34 @@
               "public.audio",
               "public.movie"
             ]
+          },
+          {
+            "CFBundleTypeName": "Backup of Alter Vox",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": ["com.toxictoucan.altervox.backup"]
+          },
+          {
+            "CFBundleTypeName": "Deck from Anki",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.toxictoucan.altervox.deck"]
+          }
+        ],
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.toxictoucan.altervox.backup",
+            "UTTypeDescription": "Backup of Alter Vox",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": { "public.filename-extension": ["altervox"] }
+          }
+        ],
+        "UTImportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.toxictoucan.altervox.deck",
+            "UTTypeDescription": "Deck from Anki",
+            "UTTypeConformsTo": ["public.data"],
+            "UTTypeTagSpecification": { "public.filename-extension": ["apkg"] }
           }
         ]
       }
