@@ -23,7 +23,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
   - *Say it like this*: names and words said your way.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 
-Early work. Nothing is in a store.
+Early work. Nothing is in a store. [The roadmap](docs/ROADMAP.md) has what might come next.
 
 ## What is where
 
