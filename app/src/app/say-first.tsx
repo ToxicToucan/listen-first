@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Wait, What } from '@/domain/say-first';
 import { narrator } from '@/state/desk';
 import {
+  askedDeck,
   chooseSayFirst,
   filled,
   goBySayFirst,
@@ -40,8 +41,9 @@ const empty: Record<From, string> = {
 
 export default function SayFirstPage() {
   const theme = useTheme();
-  const { from, what, wait, isTwice, phrases, at } = useSayFirst();
-  const { deck } = useDeck();
+  const { from, deck: picked, what, wait, isTwice, phrases, at } = useSayFirst();
+  const { all: decks } = useDeck();
+  const deck = askedDeck(picked, decks)?.file.name;
   const { doc } = useDesk();
   const known = useTranslating();
   const { state } = known;
@@ -59,10 +61,10 @@ export default function SayFirstPage() {
   const isShown = isHeard || shown === at;
   const isTurn = isPlaying && isQuiet && !isHeard;
 
-  const froms: [From, string, boolean][] = [
-    ['kept', 'My words', true],
-    ['deck', deck?.file.name ?? '', !!deck],
-    ['text', 'This page', !!doc],
+  const froms: { from: From; name: string; deck?: string }[] = [
+    { from: 'kept', name: 'My words' },
+    ...decks.map(({ file: { name } }) => ({ from: 'deck' as const, name, deck: name })),
+    ...(doc ? [{ from: 'text' as const, name: 'This page' }] : []),
   ];
   const cantTranslate = from === 'text' && state !== 'ready' && state !== 'unknown';
   return (
@@ -109,17 +111,17 @@ export default function SayFirstPage() {
       <Box title="What it asks">
         <View style={styles.words}>
           <Choices name="From" color={theme.muted}>
-            {froms
-              .filter(([, , isThere]) => isThere)
-              .map(([one, name]) => (
-                <Key
-                  key={one}
-                  label={name}
-                  isOn={one === from}
-                  onPress={() => chooseSayFirst({ from: one })}
-                  style={styles.key}
-                />
-              ))}
+            {froms.map((one) => (
+              <Key
+                key={one.name}
+                label={one.name}
+                isOn={one.from === from && (from !== 'deck' || one.deck === deck)}
+                onPress={() =>
+                  chooseSayFirst(one.deck ? { from: one.from, deck: one.deck } : { from: one.from })
+                }
+                style={styles.key}
+              />
+            ))}
           </Choices>
           {from !== 'text' && (
             <Choices name="One by one, or in use" color={theme.muted}>

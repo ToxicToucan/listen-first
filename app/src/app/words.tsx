@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { dueNow, type StudyWord } from '@/domain/study';
 import { linesIn } from '@/domain/text';
-import { dropDeck, openDeck } from '@/state/deck';
+import { dropDeck, openDeck, putFirst } from '@/state/deck';
 import { narrator, tell } from '@/state/desk';
 import { openBooks } from '@/state/browsing';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
@@ -28,7 +28,7 @@ export default function StudyWords() {
   // The day doesn't change while this page is open, so an answered word doesn't come back at once.
   const [now] = useState(Date.now);
   const due = dueNow(words, now);
-  const { deck } = useDeck();
+  const { all: decks } = useDeck();
   const { books } = useBrowsing();
   const common = books?.basics.length ?? 0;
   useEffect(() => {
@@ -96,30 +96,46 @@ export default function StudyWords() {
           </Row>
         </Box>
       )}
+      {decks.map((deck, at) => {
+        const { name, words } = deck.file;
+        return (
+          <Box
+            key={name}
+            title={name}
+            right={
+              <>
+                {at > 0 && (
+                  <Key label="First" says={`Put ${name} before the others`} onPress={() => putFirst(deck)} />
+                )}
+                <Key
+                  icon="bin"
+                  says={`Take out ${name}`}
+                  onPress={() => tell(`${name} is out`, dropDeck(deck))}
+                />
+              </>
+            }>
+            <Row
+              onPress={() => router.push({ pathname: '/deck', params: { list: at } })}
+              says={`Look through ${name}`}>
+              <View style={styles.grow}>
+                <Words>{`Look through all ${words.length.toLocaleString('en')} words`}</Words>
+                <Words kind="small" color={theme.muted}>
+                  {at === 0
+                    ? decks.length > 1
+                      ? 'Comes first when both decks have a word. Underlined when you translate.'
+                      : 'They are also underlined when you translate.'
+                    : `Adds what ${decks[0].file.name} doesn’t have.`}
+                </Words>
+              </View>
+              <Icon name="open" color={theme.muted} />
+            </Row>
+          </Box>
+        );
+      })}
       <Box
-        title={deck ? deck.file.name : 'A deck from Anki'}
-        right={
-          deck ? (
-            <Key
-              icon="bin"
-              says={`Take out ${deck.file.name}`}
-              onPress={() => tell(`${deck.file.name} is out`, dropDeck())}
-            />
-          ) : (
-            <Key label="Add" says="Add a deck from Anki" onPress={() => void pickFile()} />
-          )
-        }>
-        {deck ? (
-          <Row onPress={() => router.push('/deck')} says={`Look through ${deck.file.name}`}>
-            <View style={styles.grow}>
-              <Words>{`Look through all ${deck.file.words.length.toLocaleString('en')} words`}</Words>
-              <Words kind="small" color={theme.muted}>
-                They are also underlined when you translate.
-              </Words>
-            </View>
-            <Icon name="open" color={theme.muted} />
-          </Row>
-        ) : (
+        title={decks.length > 0 ? 'Another deck' : 'A deck from Anki'}
+        right={<Key label="Add" says="Add a deck from Anki" onPress={() => void pickFile()} />}>
+        {decks.length === 0 && (
           <Words color={theme.muted} style={styles.deck}>
             Export a deck from Anki as an .apkg file, and add it here. Its words get a line when you
             translate. It stays on this iPhone.

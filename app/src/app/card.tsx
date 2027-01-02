@@ -16,7 +16,7 @@ import { Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
 import { Aside, Say } from '@/ui/say';
 import { gap, useTheme } from '@/ui/theme';
-import { useBrowsing } from '@/ui/use-store';
+import { useBrowsing, useDeck } from '@/ui/use-store';
 import { hasMore, WordCard } from '@/ui/word-sheet';
 
 const hear = (text: string) => narrator.preview(linesIn(text, 'fr', 'word'));
@@ -45,7 +45,18 @@ export default function CardPage() {
   };
   const handlers = useSwipeAside((step) => go(at + step));
 
-  const word = useMemo(() => card && books && wordAlone(card, books.dictionary), [card, books]);
+  const { all: decks } = useDeck();
+  const word = useMemo(
+    () =>
+      card &&
+      books &&
+      wordAlone(
+        card,
+        books.dictionary,
+        decks.filter((deck) => !deck.has(card)),
+      ),
+    [card, books, decks],
+  );
   const forms = useMemo(
     () => (word && books ? books.dictionary.formsOf(word.entries[0]?.base ?? word.word) : []),
     [word, books],

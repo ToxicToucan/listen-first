@@ -28,6 +28,8 @@ import { askFor, lookAtTranslator, translating, translationIn } from './translat
 export type From = 'kept' | 'deck' | 'text';
 type Chosen = Asking & {
   from: From;
+  /** Which deck, by its name. */
+  deck?: string;
   what: What;
   /** The last new word of the deck that was asked. Next time it goes on there. */
   last?: string;
@@ -59,13 +61,17 @@ export function filled(phrase: Phrase | undefined, known = translating.get()): P
 }
 
 /** Words that someone learns are asked more often. Without marks those are the kept ones. */
-function listNow({ from, what, last }: Chosen): Phrase[] {
+/** The deck that was picked, or else the first. */
+export const askedDeck = (name: string | undefined, all = decks.get().all) =>
+  all.find(({ file }) => file.name === name) ?? all[0];
+
+function listNow({ from, deck, what, last }: Chosen): Phrase[] {
   const marks = marksNow();
   const dictionary = browsing.get().books?.dictionary ?? null;
   if (from === 'kept') return fromKept(study.get().words, what, dictionary);
   if (from === 'deck')
     return fromDeck(
-      decks.get().deck?.file.words ?? [],
+      askedDeck(deck)?.file.words ?? [],
       what,
       (word) => {
         const mark = deckMark(word);
@@ -87,7 +93,8 @@ export async function openSayFirst(): Promise<void> {
   await Promise.all([readStudy(), openDeck(), openBooks(), lookAtTranslator()]);
   // What was picked can be gone since then.
   const { from } = sayFirst.get();
-  const isGone = (from === 'deck' && !decks.get().deck) || (from === 'text' && getDesk().lines.length === 0);
+  const isGone =
+    (from === 'deck' && decks.get().all.length === 0) || (from === 'text' && getDesk().lines.length === 0);
   if (isGone) sayFirst.set({ from: 'kept' });
   deal();
 }

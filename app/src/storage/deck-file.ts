@@ -107,25 +107,31 @@ async function fieldNames(db: SQLiteDatabase): Promise<Map<string, string[]>> {
 }
 
 const home = () => new Directory(Paths.document, 'french-deck');
-const cards = () => new File(home(), 'cards.json');
+const cards = () => new File(home(), 'decks.json');
+/** Until there could be more than one. */
+const oneCard = () => new File(home(), 'cards.json');
 
-export async function keptDeck(): Promise<DeckFile | null> {
-  const deck = cards().exists ? (JSON.parse(await cards().text()) as DeckFile) : null;
+export async function keptDecks(): Promise<DeckFile[]> {
+  const decks: DeckFile[] = cards().exists
+    ? JSON.parse(await cards().text())
+    : oneCard().exists
+      ? [JSON.parse(await oneCard().text())]
+      : [];
+  const sources = new Set(decks.map(({ source }) => source));
   // One that was taken out could come back until now.
   if (home().exists) {
     for (const file of home().list()) {
-      if (file instanceof File && file.name.endsWith('.apkg') && file.name !== deck?.source) file.delete();
+      if (file instanceof File && file.name.endsWith('.apkg') && !sources.has(file.name)) file.delete();
     }
   }
-  return deck;
+  return decks;
 }
-export function keepDeck(deck: DeckFile | null): void {
-  const file = cards();
-  if (file.exists) file.delete();
-  if (!deck) return;
+export function keepDecks(decks: DeckFile[]): void {
   home().create({ intermediates: true, idempotent: true });
-  file.create();
-  file.write(JSON.stringify(deck));
+  const file = cards();
+  file.create({ overwrite: true });
+  file.write(JSON.stringify(decks));
+  if (oneCard().exists) oneCard().delete();
 }
 
 /** A sound or a picture of the deck as a file of its own, or null when it isn't there. */

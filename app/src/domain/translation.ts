@@ -1,5 +1,6 @@
 /** A sentence in both languages, with the parts that belong together and what each word means by itself. */
 
+import { usual, wholeWord } from './known';
 import { nameOf, type Deck, type DeckWord } from './deck';
 import {
   bareWord,
@@ -29,6 +30,10 @@ export type Meaning = Part & {
   entries: Entry[];
   /** Its card in the player's own deck. */
   card: DeckWord | null;
+  /** Its cards in the decks after that one. */
+  more: DeckWord[];
+  /** It is in the first deck. With a large one as well, nearly every word would have a line. */
+  isLined: boolean;
   /** The words of an expression, each by itself. */
   inside: Meaning[];
 };
@@ -136,7 +141,7 @@ export function translationOf(
   found: { text: string; marks: Mark[] },
   single: Map<string, string>,
   dictionary = new Dictionary(),
-  deck: Deck | null = null,
+  decks: Deck[] = [],
 ): Translation {
   const places = placesToMark(text, language);
   const phrases = phrasesOf(places.length, found.text, found.marks);
@@ -168,13 +173,10 @@ export function translationOf(
     const own = meaningsOf(part.word) ?? [];
     // A name stays as it is written.
     const isName = !!here && /^\p{Lu}/u.test(part.word) && bareWord(here) === bareWord(part.word);
+    const around = kindAround(french, part, (word) => dictionary.of(word).map(({ kind }) => kind));
     const entries = isName
       ? []
-      : sortedFor(
-          dictionary.of(isInside ? knownForm(part.word, dictionary) : part.word),
-          here,
-          kindAround(french, part, (word) => dictionary.of(word).map(({ kind }) => kind)),
-        );
+      : sortedFor(dictionary.of(isInside ? knownForm(part.word, dictionary) : part.word), here, around);
     const mine = literalOf(part.word, french, part) ?? [];
     const alone = single.get(part.word.toLowerCase());
     // "La Chine" is a country, and no form of "chiner".
@@ -230,12 +232,36 @@ export function translationOf(
         literal ??
         part.word);
     // "Répète" is on the card of "répéter".
-    const card = deck?.find([part.word, ...entries.map(({ base }) => base)]) ?? null;
-    return { ...part, phrase, short, here, own, entries, card, inside };
+    const cards = cardsOf(part.word, entries, around, decks);
+    return { ...part, phrase, short, here, own, entries, ...cards, inside };
   };
   const words = parts.map((part) => meaningOf(part));
   return { french, english, frenchPieces, englishPieces, words };
 }
+
+/** The card of the first deck that has one, and what the decks after it have about the same word. */
+function cardsOf(word: string, entries: Entry[], around: 'n' | 'v' | null, decks: Deck[]) {
+  // "Est" is "être", unless the words around it say that it is the east.
+  const verb = around === 'n' && word.length > 2 ? undefined : usual[bareWord(word)];
+  const kind = verb ? 'v' : entries[0]?.kind;
+  const isSure = around !== null || !!verb;
+  const bases = (isSure ? entries.filter((one) => one.kind === kind) : entries).map(({ base }) => base);
+  const names = verb ? [verb] : [wholeWord(word) ?? word, ...bases];
+  const at = decks.findIndex((deck) => deck.find(names, kind));
+  const card = decks[at]?.find(names, kind) ?? null;
+  const more = card
+    ? decks
+        .slice(at + 1)
+        .map((deck) => deck.find(namesOf(card, names), kind))
+        .filter((one) => one !== null)
+    : [];
+  return { card, more, isLined: at === 0 };
+}
+/** What another card about the same word can be called. */
+const namesOf = (card: DeckWord, names: string[]) => [
+  ...names.filter((name) => card.forms.some((form) => bareWord(form) === bareWord(name))),
+  nameOf(card),
+];
 
 /** Small words have to be exactly the same: "his" or "her". */
 const wordIn = (one: string, here: string) => ` ${wordsOnly(here)} `.includes(` ${wordsOnly(one)} `);
@@ -272,12 +298,15 @@ export function briefOf({ word, short, own, entries }: Meaning): { base: string 
 }
 
 /** A word of a deck by itself, with all that the dictionary knows. */
-export function wordAlone(card: DeckWord, dictionary: Dictionary): Meaning {
+/** `others` are the decks that could say more about it. */
+export function wordAlone(card: DeckWord, dictionary: Dictionary, others: Deck[] = []): Meaning {
   const name = nameOf(card);
+  const kind = card.kinds?.find((one) => one !== 'other');
+  const more = others.map((deck) => deck.find([name], kind)).filter((one) => one !== null);
   const { words } = translationOf(name, 'fr', { text: '', marks: [] }, new Map(), dictionary);
   const [first] = words;
   return words.length === 1
-    ? { ...first, card }
+    ? { ...first, card, more }
     : {
         word: name,
         from: 0,
@@ -288,6 +317,8 @@ export function wordAlone(card: DeckWord, dictionary: Dictionary): Meaning {
         own: [],
         entries: [],
         card,
+        more,
+        isLined: false,
         inside: words,
       };
 }

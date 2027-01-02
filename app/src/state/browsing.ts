@@ -8,7 +8,7 @@ import { basicsIn, placeIn } from '@/domain/basics';
 import type { Meaning } from '@/domain/translation';
 import { assetText } from '@/files/asset-text';
 
-import { decks } from './deck';
+import { deckWith } from './deck';
 import { store } from './store';
 import { openDictionary } from './translating';
 
@@ -39,9 +39,8 @@ export const lessonFor = (word: string): Lesson | null =>
 
 /** The page of a word: in the deck when it has a card there, or else in our own common words. */
 export function pageFor({ card, word, entries }: Meaning): { shown: DeckWord[]; at: number } | null {
-  const deck = decks.get().deck?.file.words ?? [];
-  const at = card ? deck.indexOf(card) : -1;
-  if (at >= 0) return { shown: deck, at };
+  const shown = (card && deckWith(card)?.file.words) ?? [];
+  if (card && shown.length > 0) return { shown, at: shown.indexOf(card) };
   const basics = browsing.get().books?.basics ?? [];
   const own = placeIn(basics, [word, ...entries.map(({ base }) => base)]);
   return own >= 0 ? { shown: basics, at: own } : null;

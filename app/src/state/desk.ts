@@ -945,11 +945,16 @@ export async function takeFile(file: string, name: string, type = '', how: How =
   if (ending === voiceEnding) return takeVoice(file, name);
   if (ending === deckEnding) {
     const title = nameOnly(name);
-    const isThere = await takeDeck(file, title);
+    // One of 150 MB takes a while.
+    set({ busy: `Adding ${title}…` });
+    const place = await takeDeck(file, title);
+    set({ busy: null });
     return tell(
-      isThere
-        ? `Words of ${title} are underlined when you translate.`
-        : 'There are no words in that deck that can be read.',
+      place === null
+        ? 'There are no words in that deck that can be read.'
+        : place === 0
+          ? `Words of ${title} are underlined when you translate.`
+          : `${title} now fills in what your first deck doesn’t have.`,
     );
   }
   const mine = ++turn;

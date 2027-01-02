@@ -22,24 +22,41 @@ const bare = (text: string) =>
     .trim();
 const piecesOf = (text: string) =>
   text
+    // "(duty)" alone is a meaning, and "(n.f.)" before one isn't.
+    .replace(/^\(([^).]*)\)$/, '$1')
+    .replace(/\[[^\]]*\]/g, ' ')
     .replace(inBrackets, ' ')
     .split(/[,;/]/)
     .map((one) => one.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 const notesOf = (text: string) => [...text.matchAll(inBrackets)].map(([, note]) => note.trim());
 
-/** A meaning that says the same is left out, and one that says more gives that to the line of the deck. */
-export function merged(meaning: string, entries: Entry[]): Merged {
-  const lines = meaning
+/** What another deck says beyond what stands above it. */
+export function addedBy(meaning: string, above: string): string[] {
+  // "Towards" is "toward".
+  const same = (piece: string) => bare(piece).replace(/s$/, '');
+  const all = new Set(linesIn(above).flatMap(piecesOf).map(same));
+  return linesIn(meaning).flatMap((line) => {
+    const pieces = piecesOf(line);
+    const added = pieces.filter((piece) => !all.has(same(piece)));
+    return added.length === 0 ? [] : added.length === pieces.length ? [line] : [added.join(', ')];
+  });
+}
+
+const linesIn = (meaning: string) =>
+  meaning
     .split(/\n|;(?![^(]*\))/)
     .map((one) => one.replace(/^\s*\d+[.)]\s*/, '').trim())
-    .filter(Boolean)
-    .map((text) => ({
-      text,
-      pieces: new Set(piecesOf(text).map(bare)),
-      words: [] as string[],
-      notes: [] as string[],
-    }));
+    .filter(Boolean);
+
+/** A meaning that says the same is left out, and one that says more gives that to the line of the deck. */
+export function merged(meaning: string, entries: Entry[]): Merged {
+  const lines = linesIn(meaning).map((text) => ({
+    text,
+    pieces: new Set(piecesOf(text).map(bare)),
+    words: [] as string[],
+    notes: [] as string[],
+  }));
   const said = lines.map(({ text }) => text.toLowerCase()).join('\n');
   const isSaid = (text: string) => said.includes(text.toLowerCase());
   let same: Entry | null = null;

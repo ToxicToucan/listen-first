@@ -5,16 +5,16 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isOnCard, nameOf, plainName } from '@/domain/deck';
+import { isOnCard, nameOf, plainName, type DeckWord } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
 import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
-import { merged } from '@/domain/merged';
+import { addedBy, merged } from '@/domain/merged';
 import { plainSpelling } from '@/domain/sound';
 import { soundOfWord } from '@/domain/word-sounds';
 import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
 import { browsing, lessonFor, pageFor } from '@/state/browsing';
-import { mediaOf, playCard, stopCard, useRecorded } from '@/state/deck';
+import { deckWith, mediaOf, playCard, stopCard, useRecorded } from '@/state/deck';
 import { buzz } from '@/state/buzz';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
@@ -24,7 +24,7 @@ import { Icon, Key, Words } from './parts';
 import { Signs } from './signs';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
-import { useBrowsing, useDeck, useExtras, useStudy } from './use-store';
+import { useBrowsing, useExtras, useStudy } from './use-store';
 import { useNarrationPart } from './use-desk';
 
 type WordSheetProps = {
@@ -151,28 +151,30 @@ function Entries({
   const [inside, setInside] = useState(0);
   const isThere = isKept(kept, word.word);
   const { known: hasMarks } = useExtras();
-  const { entries, own, here, short, card } = word;
-  const { deck } = useDeck();
+  const { entries, own, here, short, card, more } = word;
   const both = card && merged(card.meaning, entries);
+  // What any of the decks says isn't said again by the dictionary.
+  const rest = more.reduce((left, { meaning }) => merged(meaning, left).rest, both?.rest ?? entries);
   const [picture, setPicture] = useState<string | null>(null);
   useEffect(() => {
     let isHere = true;
-    void mediaOf(card?.picture).then((file) => isHere && setPicture(file));
+    void mediaOf(card, 'picture').then((file) => isHere && setPicture(file));
     return () => {
       isHere = false;
       stopCard();
     };
   }, [card]);
   // The speaker that talks is lit. Only a second tap talks by itself while this opens, and that says the word.
-  const [heard, setHeard] = useState<'word' | 'sound' | 'lineSound'>('word');
+  const [heard, setHeard] = useState<string>('word');
   const isVoice = useNarrationPart(({ sample }) => sample === 'word.0');
   const isRecorded = useRecorded();
   const talks = isVoice || isRecorded ? heard : null;
   /** What the deck has recorded comes before a voice. */
-  const hearCard = async (text: string, what: 'sound' | 'lineSound') => {
-    setHeard(what);
+  const hearCard = async (text: string, what: 'sound' | 'lineSound', from = card) => {
+    // An example is known by its own words, because there can be several.
+    setHeard(what === 'sound' ? what : (from?.line ?? what));
     narrator.hush();
-    if (!card || !(await playCard(card, what))) onHear(text);
+    if (!from || !(await playCard(from, what))) onHear(text);
   };
   /** The word as it is in the sentence, always by the voice. On its own page a card is all there is. */
   const hearWord = () => {
@@ -198,14 +200,19 @@ function Entries({
     english: found.english,
   };
   const { books } = useBrowsing();
-  const signs = soundOfWord(books?.sounds ?? '', word.word, entries[0]?.kind);
-  const cardSigns = isOther && card ? soundOfWord(books?.sounds ?? '', nameOf(card)) : null;
+  // A deck only says how a word sounds where our own list doesn't.
+  const signsOf = (text: string, kind?: string) =>
+    soundOfWord(books?.sounds ?? '', text, kind) ??
+    [card, ...more].find((one) => one?.signs && bareWord(nameOf(one)) === bareWord(text))?.signs ??
+    null;
+  const signs = signsOf(word.word, entries[0]?.kind);
+  const cardSigns = isOther && card ? signsOf(nameOf(card)) : null;
   // On its own page it is already.
   const page = part ? null : pageFor(word);
   const hasLesson = !!page && !!lessonFor(nameOf(page.shown[page.at]));
   const isOurs = card?.isOurs;
   const cardColor = isOurs ? theme.onBar : theme.onBarDeck;
-  const deckName = isOurs ? 'Alter Vox' : (deck?.file.name ?? 'Your deck');
+  const deckName = isOurs ? 'Alter Vox' : ((card && deckWith(card)?.file.name) ?? 'Your deck');
   return (
     <View style={styles.all}>
       {part !== 'dictionary' && (
@@ -265,7 +272,7 @@ function Entries({
               {!part && cardWord && (isOther || card.sound) && (
                 <Key
                   icon="speaker"
-                  says={`Hear ${cardWord} from ${deck?.file.name ?? 'your deck'}`}
+                  says={`Hear ${cardWord} from ${deckName}`}
                   isOn={talks === 'sound'}
                   onPress={() => void hearCard(cardWord, 'sound')}
                 />
@@ -294,24 +301,30 @@ function Entries({
                 />
               )}
             </View>
-            {!!card.line && (
-              <View style={styles.example}>
-                <View style={styles.grow}>
-                  <Words color={cardColor}>{card.line}</Words>
-                  {!!card.english && <Words color={cardColor}>{card.english}</Words>}
-                </View>
-                <Key
-                  icon="speaker"
-                  says="Hear the example"
-                  isOn={talks === 'lineSound'}
-                  onPress={() => void hearCard(card.line, 'lineSound')}
-                />
-              </View>
-            )}
+            {!!card.line && <Example card={card} color={cardColor} talks={talks} onHear={hearCard} />}
           </View>
         )}
+        {part !== 'dictionary' &&
+          more.map((other) => {
+            const adds = addedBy(other.meaning, card?.meaning ?? '');
+            const name = deckWith(other)?.file.name ?? 'Your deck';
+            if (adds.length === 0 && !other.line) return null;
+            return (
+              <View key={name}>
+                <Words kind="small" color={cardColor}>
+                  {name}
+                </Words>
+                {adds.map((line) => (
+                  <Words key={line} color={cardColor}>
+                    {line}
+                  </Words>
+                ))}
+                {!!other.line && <Example card={other} color={cardColor} talks={talks} onHear={hearCard} />}
+              </View>
+            );
+          })}
         {part !== 'card' &&
-          (both?.rest ?? entries).map((entry) => (
+          rest.map((entry) => (
             <View key={`${entry.base} ${entry.kind} ${entry.meanings[0]}`}>
               <Words kind="small" color={theme.onBarMuted}>
                 {aboutIt(entry)}
@@ -349,6 +362,34 @@ function Entries({
           />
         )}
       </View>
+    </View>
+  );
+}
+
+/** A sentence of a card, with what it means and a speaker. */
+function Example({
+  card,
+  color,
+  talks,
+  onHear,
+}: {
+  card: DeckWord;
+  color: string;
+  talks: string | null;
+  onHear: (text: string, what: 'lineSound', from: DeckWord) => Promise<void>;
+}) {
+  return (
+    <View style={styles.example}>
+      <View style={styles.grow}>
+        <Words color={color}>{card.line}</Words>
+        {!!card.english && <Words color={color}>{card.english}</Words>}
+      </View>
+      <Key
+        icon="speaker"
+        says="Hear the example"
+        isOn={talks === card.line}
+        onPress={() => void onHear(card.line, 'lineSound', card)}
+      />
     </View>
   );
 }

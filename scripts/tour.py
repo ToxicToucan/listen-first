@@ -836,6 +836,30 @@ def make_deck(file):
     print("deck:", "new kind" if packer else "old kind", flush=True)
 
 
+def make_old_deck(file):
+    """Two cards of our own in the oldest kind, which keeps the names of its fields as JSON."""
+    data = file.with_suffix(".db")
+    data.unlink(missing_ok=True)
+    db = sqlite3.connect(data)
+    db.executescript(
+        "CREATE TABLE col (id integer PRIMARY KEY, models text NOT NULL, decks text NOT NULL);"
+        "CREATE TABLE notes (id integer PRIMARY KEY, mid integer NOT NULL, flds text NOT NULL);"
+    )
+    names = ["French", "English", "Example", "Example English", "Part of Speech"]
+    models = json.dumps({"7": {"flds": [{"name": name} for name in names]}})
+    decks = json.dumps({"1": {"name": "Default"}, "2": {"name": "Second deck"}})
+    db.execute("INSERT INTO col VALUES (1, ?, ?)", (models, decks))
+    cards = [
+        ["remonter", "to go up again", "elle remonte", "she goes up again", "v"],
+        ["une horloge", "clock", "une vieille horloge", "an old clock", "n"],
+    ]
+    db.executemany("INSERT INTO notes VALUES (?, 7, ?)", [(at, "\x1f".join(one)) for at, one in enumerate(cards, 1)])
+    db.commit()
+    db.close()
+    with zipfile.ZipFile(file, "w") as deck:
+        deck.write(data, "collection.anki2")
+
+
 @check("Keeps a deck from Anki")
 def _():
     # French is on since "Switches the extras on".
@@ -883,6 +907,24 @@ def _():
     time.sleep(1)
     shot("deck-both-words-heard")
     quiet()
+    home()
+    second = Path("/tmp/second.apkg")
+    make_old_deck(second)
+    share(second, "Second.apkg")
+    tap("My words", 60)
+    expect("Look through Second deck", 30)
+    shot("two-decks")
+    home()
+    paste("Orla remonte son horloge chaque soir.")
+    quiet()
+    translate()
+    expect("Hear the English")
+    for word, says in (("remonte, ", "elle remonte"), ("horloge, ", "une vieille horloge")):
+        tap(word)
+        tap(word)
+        expect(says)
+        shot(f"two-decks-{word[:3]}")
+        tap("Close")
 
 
 @check("Reads a lesson of the course")

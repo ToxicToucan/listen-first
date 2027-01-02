@@ -25,13 +25,14 @@ const open = (shown: DeckWord[], at: number) => {
 
 export default function DeckWords() {
   const theme = useTheme();
-  const { deck } = useDeck();
   const { order, books } = useBrowsing();
   const { known: hasMarks } = useExtras();
   const { words: kept } = useStudy();
   const [mark, setMark] = useState<Mark | null>(null);
   // The same page shows our own common words.
-  const isOurs = useLocalSearchParams<{ list?: string }>().list === 'common';
+  const { list = '0' } = useLocalSearchParams<{ list?: string }>();
+  const isOurs = list === 'common';
+  const deck = useDeck().all[Number(list)];
   const words = (isOurs ? books?.basics : deck?.file.words) ?? none;
   const [asked, setAsked] = useState('');
   const wanted = useDeferredValue(asked);

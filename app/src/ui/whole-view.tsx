@@ -341,7 +341,7 @@ const Row = memo(function Row(props: RowProps) {
           color={color}
           size={size}
           rows={rows}
-          lined={isFrench ? found?.words.filter(({ card }) => card) : undefined}
+          lined={isFrench ? found?.words.filter(({ isLined }) => isLined) : undefined}
           lit={[
             ...(lit === '' ? [] : lit.split(',').map(rangeIn)),
             ...(tapped ? tapLight(tapped, language) : []),

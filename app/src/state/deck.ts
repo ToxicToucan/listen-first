@@ -1,46 +1,60 @@
-/** The player's own deck from Anki. Its words are marked wherever French is shown with English. */
+/** The player's own decks from Anki. Where two have the same word, the first one comes first. */
 
-import { Deck, type DeckFile, type DeckWord } from '@/domain/deck';
-import { deckMedia, keepDeck, keptDeck, readDeck } from '@/storage/deck-file';
+import { Deck, type DeckWord } from '@/domain/deck';
+import { deckMedia, keepDecks, keptDecks, readDeck } from '@/storage/deck-file';
 import { stopSample, turnSample, useSample } from '@/voice/sample';
 
 import { store } from './store';
 
-export const decks = store<{ deck: Deck | null }>({ deck: null });
-const put = (file: DeckFile | null) => decks.set({ deck: file && new Deck(file) });
+export const decks = store<{ all: Deck[] }>({ all: [] });
+const change = (all: Deck[]) => {
+  keepDecks(all.map(({ file }) => file));
+  decks.set({ all });
+};
 
 let reading: Promise<void> | null = null;
-export const openDeck = (): Promise<void> => (reading ??= keptDeck().then(put, () => put(null)));
+export const openDeck = (): Promise<void> =>
+  (reading ??= keptDecks().then(
+    (files) => decks.set({ all: files.map((file) => new Deck(file)) }),
+    () => undefined,
+  ));
 
-/** True when there were words in it. The deck that was there before is replaced. */
-export async function takeDeck(file: string, name: string): Promise<boolean> {
+/** Its place among the decks, or null when there are no words in it. The same deck again takes the place of the old one, and another goes after it. */
+export async function takeDeck(file: string, name: string): Promise<number | null> {
   await openDeck();
-  const deck = await readDeck(file, name).catch(() => null);
-  if (!deck?.words.length) return false;
-  keepDeck(deck);
-  put(deck);
-  return true;
+  const read = await readDeck(file, name).catch(() => null);
+  if (!read?.words.length) return null;
+  const deck = new Deck(read);
+  const { all } = decks.get();
+  const isThere = all.some((one) => one.file.name === read.name);
+  change(isThere ? all.map((one) => (one.file.name === read.name ? deck : one)) : [...all, deck]);
+  return decks.get().all.indexOf(deck);
 }
 
 /** Gives back what puts it there again. */
-export function dropDeck(): () => void {
-  const old = decks.get().deck?.file ?? null;
-  const change = (file: DeckFile | null) => {
-    keepDeck(file);
-    put(file);
+export function dropDeck(deck: Deck): () => void {
+  const old = decks.get().all;
+  const at = old.indexOf(deck);
+  change(old.filter((one) => one !== deck));
+  return () => {
+    const { all } = decks.get();
+    change([...all.slice(0, at), deck, ...all.slice(at)]);
   };
-  change(null);
-  return () => change(old);
 }
+export const putFirst = (deck: Deck) => change([deck, ...decks.get().all.filter((one) => one !== deck)]);
 
-/** A file of the deck that is in use. */
-export const mediaOf = async (name: string | undefined): Promise<string | null> => {
-  const file = decks.get().deck?.file;
-  return file && name ? deckMedia(file, name).catch(() => null) : null;
+/** The deck that a card is from. Our own cards have none. */
+export const deckWith = (card: DeckWord): Deck | undefined => decks.get().all.find((one) => one.has(card));
+
+/** A sound or a picture of a card, as a file. */
+export const mediaOf = async (card: DeckWord | null, what: 'sound' | 'lineSound' | 'picture') => {
+  const name = card?.[what];
+  const deck = card && deckWith(card);
+  return deck && name ? deckMedia(deck.file, name).catch(() => null) : null;
 };
 /** Plays what was recorded for a card. False when there is nothing, and then a voice can say it. */
 export async function playCard(card: DeckWord, what: 'sound' | 'lineSound'): Promise<boolean> {
-  const file = await mediaOf(card[what]);
+  const file = await mediaOf(card, what);
   if (file) turnSample(file);
   return !!file;
 }

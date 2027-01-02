@@ -98,15 +98,15 @@ async function translate(text: string, language: Language): Promise<Translation>
   // Without the single words the rest is still worth showing.
   const meanings = unknown.length > 0 ? await translator.single(unknown).catch(() => []) : [];
   unknown.forEach((word, at) => meanings[at] && single.set(word, meanings[at].toLowerCase()));
-  return translationOf(text, language, found, single, dictionary, decks.get().deck);
+  return translationOf(text, language, found, single, dictionary, decks.get().all);
 }
 
 // With another deck, other words have a card.
-let marked = decks.get().deck;
+let marked = decks.get().all;
 decks.subscribe(() => {
-  const { deck } = decks.get();
-  if (deck === marked) return;
-  marked = deck;
+  const { all } = decks.get();
+  if (all === marked) return;
+  marked = all;
   translating.set({ done: new Map() });
 });
 

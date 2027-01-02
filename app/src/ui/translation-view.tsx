@@ -387,7 +387,7 @@ export function LiteralWords({
           ]}>
           <Words
             color={word.phrase >= 0 ? colors[word.phrase % colors.length] : theme.text}
-            style={word.card && styles.lined}>
+            style={word.isLined && styles.lined}>
             {word.word}
           </Words>
           {under.literal && (
@@ -418,8 +418,8 @@ export function TranslationView({
   page: RefObject<ScrollViewInstance | null>;
 } & Holding) {
   const theme = useTheme();
-  const { deck } = useDeck();
-  const lined = found.words.filter(({ card }) => card);
+  const [deck] = useDeck().all;
+  const lined = found.words.filter(({ isLined }) => isLined);
   const insets = useSafeAreaInsets();
   const { textSize, bothSteps, under } = useDesk();
   const window = useWindowDimensions();

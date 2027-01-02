@@ -16,10 +16,10 @@ const short: Record<string, string> = {
   lorsqu: 'lorsque',
   puisqu: 'puisque',
 };
-const wholeWord = (word: string): string | undefined =>
+export const wholeWord = (word: string): string | undefined =>
   short[/^(\p{L}+)['’]$/u.exec(word.toLowerCase())?.[1] ?? ''];
 /** Where the dictionary starts with something rare: "est" is "is", and only then "east". */
-const usual: Record<string, string> = {
+export const usual: Record<string, string> = {
   est: 'être',
   es: 'être',
   suis: 'être',
