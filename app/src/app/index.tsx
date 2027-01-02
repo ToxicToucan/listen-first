@@ -121,14 +121,22 @@ function French() {
   const { french } = useExtras();
   const hasTab = useStrip() !== null;
   if (!french) return null;
+  const lessons = (
+    <Key label="Lessons" icon="list" onPress={() => router.push('/course')} style={styles.way} />
+  );
   return (
-    <View style={styles.keys}>
-      {/* On iPhone Duo it has a tab under the clock. */}
-      {!hasTab && (
-        <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
-      )}
-      <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
-    </View>
+    <>
+      <View style={styles.keys}>
+        {/* On iPhone Duo it has a tab under the clock. */}
+        {!hasTab && (
+          <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
+        )}
+        <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
+        {hasTab && lessons}
+      </View>
+      {/* Three don't fit beside each other on a narrow phone. */}
+      {!hasTab && <View style={styles.keys}>{lessons}</View>}
+    </>
   );
 }
 

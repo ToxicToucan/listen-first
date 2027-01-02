@@ -16,6 +16,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices, and send it files and texts. The iPhone's own voices are always there. You can also add a voice of your own from a small file made for Pokka.
 - **Extras.** All off until you switch them on.
   - *French*: a sentence in English with matching colors and word by word, a small dictionary for each word you tap, your own deck from Anki marked in it, a list of words to practice that goes to Anki, and French said two or three times, with a gap to say it yourself, or hidden until it is heard.
+  - *Lessons*, a part of French: a course of 46 short lessons, from the first sounds to a whole story. Each says why something is so, shows the French piece by piece with its literal English, and can be read, tapped or heard from start to end. Nothing is tested or counted.
   - *Say it like this*: names and words said your way.
   - *Send to other apps*: Google Translate, ChatGPT or the share menu, only when you tap.
 

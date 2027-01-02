@@ -15,15 +15,16 @@ const all: {
   id: ExtraId;
   name: string;
   says: string;
-  open?: { label: string; to: '/translate' | '/words' | '/sayings' }[];
+  open?: { label: string; to: '/translate' | '/words' | '/course' | '/sayings' }[];
 }[] = [
   {
     id: 'french',
     name: 'French',
-    says: 'Puts French and English side by side in matching colors, with a dictionary and a list of words to learn. Works without internet after one download from Apple. The dictionary is from Wiktionary (CC BY-SA 4.0).',
+    says: 'Puts French and English side by side in matching colors, with a dictionary, a list of words to learn, and lessons from the first sound up. Works without internet after one download from Apple. The dictionary is from Wiktionary (CC BY-SA 4.0).',
     open: [
       { label: 'Translate', to: '/translate' },
       { label: 'My words', to: '/words' },
+      { label: 'Lessons', to: '/course' },
     ],
   },
   {
@@ -74,9 +75,9 @@ export default function ExtrasPage() {
           <View style={styles.words}>
             <Words>{says}</Words>
             {extras[id] && open && (
-              <View style={styles.keys}>
+              <View style={[styles.keys, styles.wrap]}>
                 {open.map(({ label, to }) => (
-                  <Key key={to} label={label} onPress={() => router.push(to)} style={styles.grow} />
+                  <Key key={to} label={label} onPress={() => router.push(to)} style={styles.link} />
                 ))}
               </View>
             )}
@@ -110,6 +111,7 @@ export default function ExtrasPage() {
 const styles = StyleSheet.create({
   keys: { flexDirection: 'row', gap: gap.sm },
   words: { padding: gap.md, gap: gap.md },
-  grow: { flex: 1 },
+  wrap: { flexWrap: 'wrap' },
+  link: { flexGrow: 1 },
   part: { flexGrow: 1, paddingHorizontal: 4 },
 });
