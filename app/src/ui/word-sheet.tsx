@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isOnCard } from '@/domain/deck';
+import { isOnCard, plainName } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
 import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
@@ -154,10 +154,19 @@ function Entries({
     };
   }, [card]);
   /** What the deck has recorded comes before a voice. */
-  const hear = async (text: string, what: 'sound' | 'lineSound') => {
+  const hearCard = async (text: string, what: 'sound' | 'lineSound') => {
     narrator.hush();
-    if (!card || (what === 'sound' && !isOnCard(card, text)) || !(await playCard(card, what))) onHear(text);
+    if (!card || !(await playCard(card, what))) onHear(text);
   };
+  /** The word as it is in the sentence, always by the voice. On its own page a card is all there is. */
+  const hearWord = () => {
+    if (part === 'card' && card && isOnCard(card, word.word)) return void hearCard(word.word, 'sound');
+    stopCard();
+    onHear(word.word);
+  };
+  const cardWord = card && plainName(card);
+  /** "Être", where the sentence has "est". */
+  const isOther = !part && !!cardWord && bareWord(cardWord) !== bareWord(word.word);
   const aboutIt = (entry: Entry) =>
     [bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ');
   const isPlain =
@@ -178,7 +187,7 @@ function Entries({
           <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
             {word.word}
           </Words>
-          <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
+          <Key icon="speaker" says={`Hear ${word.word}`} onPress={hearWord} />
           {!hasMarks && (
             <Key
               label={isThere ? 'Kept' : 'Keep'}
@@ -204,10 +213,26 @@ function Entries({
         onContentSizeChange={(_, tall) => setInside(tall)}>
         {part !== 'dictionary' && card && both && (
           <View>
-            <Words kind="small" color={theme.onBarMuted}>
-              <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
-              {both.same && ` · ${aboutIt(both.same)}`}
-            </Words>
+            <View style={styles.example}>
+              <View style={styles.grow}>
+                <Words kind="small" color={theme.onBarMuted}>
+                  <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
+                  {both.same && ` · ${kindOf(both.same)}`}
+                </Words>
+                {isOther && (
+                  <Words kind="title" color={theme.onBarDeck}>
+                    {cardWord}
+                  </Words>
+                )}
+              </View>
+              {!part && cardWord && (isOther || card.sound) && (
+                <Key
+                  icon="speaker"
+                  says={`Hear ${cardWord} from ${deck?.file.name ?? 'your deck'}`}
+                  onPress={() => void hearCard(cardWord, 'sound')}
+                />
+              )}
+            </View>
             <View style={styles.example}>
               <View style={styles.grow}>
                 {both.lines.map(({ text, added }, at) => (
@@ -240,7 +265,7 @@ function Entries({
                 <Key
                   icon="speaker"
                   says="Hear the example"
-                  onPress={() => void hear(card.line, 'lineSound')}
+                  onPress={() => void hearCard(card.line, 'lineSound')}
                 />
               </View>
             )}

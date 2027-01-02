@@ -154,6 +154,13 @@ const namesOf = (word: string): string[] =>
 /** The word itself: "chat" for "le chat". */
 export const nameOf = ({ word }: DeckWord): string => namesOf(word)[1] ?? word;
 
+/** As it is on the card, with "une" but without notes such as "(v)": "une histoire". */
+export const plainName = ({ word }: DeckWord): string =>
+  word
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** True when the card is about this very word, so its sound says it. "Répète" is another sound than "répéter". */
 export const isOnCard = ({ word }: DeckWord, text: string): boolean => namesOf(word)[0] === bareWord(text);
 

@@ -1,7 +1,7 @@
 /** A deck from Anki: which field is what, and which words have a card. */
 import { zipSync } from 'fflate';
 
-import { Deck, deckName, deckOf, isOnCard, mediaNames, plainField, rolesOf } from '@/domain/deck';
+import { Deck, deckName, deckOf, isOnCard, mediaNames, plainField, plainName, rolesOf } from '@/domain/deck';
 import { Dictionary } from '@/domain/dictionary';
 import { merged } from '@/domain/merged';
 import { entriesIn, entryIn } from '@/domain/zip';
@@ -123,6 +123,7 @@ test('a deck with two definitions, forms, sounds and a picture is read whole', (
   expect(deck.find(['lampadaire'])?.word).toBe('lampe');
   expect(isOnCard(file.words[0], 'Lampe')).toBe(true);
   expect(isOnCard(file.words[0], 'lampes')).toBe(false);
+  expect(plainName({ ...file.words[0], word: 'une  lampe (n.f.)' })).toBe('une lampe');
   expect(deckName(['Default', 'French\x1fPart 1', 'French\x1fPart 2'])).toBe('French');
   expect(deckName(['One', 'Two'])).toBe(null);
 });

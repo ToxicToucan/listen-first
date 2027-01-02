@@ -806,6 +806,21 @@ def _():
     tap("Back")
     tap("Back")
     tap("Back")
+    # The sentence has another form than the card, and each has its own speaker.
+    paste("Orla remonte son horloge chaque soir.")
+    quiet()
+    translate()
+    expect("Hear the English")
+    tap("remonte, ")
+    tap("remonte, ")
+    expect("Hear remonter from Sample deck")
+    shot("deck-both-words")
+    tap("Hear remonter from Sample deck")
+    time.sleep(1)
+    tap("Hear remonte")
+    time.sleep(1)
+    shot("deck-both-words-heard")
+    quiet()
 
 
 @check("Reads a lesson of the course")

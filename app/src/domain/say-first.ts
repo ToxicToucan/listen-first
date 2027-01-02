@@ -1,6 +1,6 @@
 /** What is asked in English and answered in French: in which order, how long the pause is, and what the voice says. */
 
-import type { DeckWord } from './deck';
+import { plainName, type DeckWord } from './deck';
 import type { Dictionary } from './dictionary';
 import { baseIn, type Mark } from './known';
 import type { Language } from './language';
@@ -100,10 +100,7 @@ export function fromDeck(
   for (const word of words) {
     const mark = markOf(word);
     if (mark === 'known') continue;
-    const name = word.word
-      .replace(/\([^)]*\)/g, '')
-      .split(/[,;/]/)[0]
-      .trim();
+    const name = plainName(word).split(/[,;/]/)[0].trim();
     const [english, french] =
       what === 'words' ? [askedOf(word.meaning), name] : [word.english.split('\n')[0], word.line];
     if (isSayable(english, french)) all[mark].push({ english, french, isLearning: mark === 'learning' });
