@@ -11,7 +11,7 @@ An iPhone app that reads to you. Paste some text, a link or a document, or share
 - **Colors.** The nineteen themes of Press Pause, or Beige by day and Midnight in dark mode.
 - **Voices.** Twenty-nine from Kokoro, Phonon and Pokka run on the iPhone itself, without internet, in groups: British, American and French, men and women. Each sentence in French gets the French voice. Each can be heard before its download. A PC at home can lend it larger voices. The iPhone's own voices are always there.
 
-Early work. Nothing is in a store.
+Early work. Nothing is in a store. [The roadmap](docs/ROADMAP.md) has what might come next.
 
 ## What is where
 

@@ -1,6 +1,6 @@
 # Alter Vox
 
-A listen-first reading app for the iPhone. `README.md` says what it does and where things are. The owner uses an iPhone Duo and a Windows PC.
+A listen-first reading app for the iPhone. `README.md` says what it does and where things are. `docs/ROADMAP.md` has what is built and ideas that wait: never build an idea before the owner picks it. The owner uses an iPhone Duo and a Windows PC.
 
 - What counts most: from a paste or a share to the first word in under a second, and a light that follows the voice exactly.
 - `cd app && npm run check` before a push. For the screens, `npm run web` with a real paste. A browser never counts as an iPhone test.
