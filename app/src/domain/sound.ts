@@ -63,12 +63,14 @@ function spellWord(word: string): string {
   }
   beats.at(-1)!.push(...between);
   return beats
-    .map((beat) => {
+    .map((beat, at) => {
       const last = beat.at(-1)!;
       // "tahny" would sound like "tawny".
       if (last === 'ɲ') return `${beat.map(spell).join('')}uh`;
       // "bon" would look like the French word, and one s at the end like a z.
-      const isDoubled = beat.length > 1 && (last === 's' || (beat.at(-2) === 'ɔ' && /^[a-zɡ]$/.test(last)));
+      const isDoubled =
+        beat.length > 1 &&
+        (last === 's' || (at === beats.length - 1 && beat.at(-2) === 'ɔ' && /^[a-zɡ]$/.test(last)));
       return beat.map(spell).join('') + (isDoubled ? spell(last) : '');
     })
     .join('-');

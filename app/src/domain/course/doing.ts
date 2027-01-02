@@ -12,6 +12,7 @@ export const doing: Unit = {
       about: 'The verb avoir, and what French “has” where English “is”',
       parts: [
         words(`
+          avoir = to have
           j’ai = I have
           tu as = you have = the s is quiet
           il a = he has
@@ -32,7 +33,8 @@ export const doing: Unit = {
           j’ai chaud = I’m hot
           j’ai peur = I’m afraid
           tu as raison = you’re right`),
-        text(`Your age is something you have too, and the word for years has to be there.`),
+        text(`Your age is something you have too, and the word for years has to be there. The numbers get
+          lessons of their own in the unit on numbers, time and places.`),
         apart('Elle | a | vingt | ans.', 'She | has | twenty | years.', 'She’s twenty.'),
         words(`
           vingt = twenty = the g and the t are quiet
@@ -253,6 +255,7 @@ export const doing: Unit = {
       parts: [
         text(`English has two verbs, do and make. French has one, *faire*.`),
         words(`
+          faire = to do, to make
           je fais = I do, I make
           tu fais = you do
           il fait = he does

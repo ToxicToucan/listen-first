@@ -80,6 +80,7 @@ export const firstWords: Unit = {
         text(`The verb “to be” is *être*. Like in English, it changes its whole shape with the person: I am, you
           are, he is. That is as odd in English as it is in French, so you already know the idea.`),
         words(`
+          être = to be
           je suis = I am
           tu es = you are = the s is quiet
           il est = he is, it is = the s and the t are quiet
@@ -102,7 +103,8 @@ export const firstWords: Unit = {
           among many.`),
         watch(`There is no word of its own for “it” here. Every thing in French is a he or a she, so *il est* is
           “he is” or “it is”.`),
-        remember(`*Je suis*: I am, and the quiet s at the end just is there too.`),
+        remember(`*Je pense, donc je suis*: I think, therefore I am. The famous sentence of Descartes ends in your first
+          verb.`),
       ],
     },
     {

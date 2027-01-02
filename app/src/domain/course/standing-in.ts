@@ -1,4 +1,4 @@
-/** Unit 6: the little words that stand in for people and things, and words that join sentences. */
+/** Unit 7: the little words that stand in for people and things, and words that join sentences. */
 
 import { apart, remember, say, text, watch, why, words, type Unit } from './build';
 
@@ -23,7 +23,7 @@ export const standingIn: Unit = {
           je l’aime = I love him, her, it`),
         say('La | clé ? | Je | la | prends.', 'The | key? | I | it | take.', 'The key? I’ll take it.'),
         why(`The little word is light and already known, so French leans it on the verb and keeps the end of the
-          sentence for what is new. In speech the two become one: *je le vois* is “zhuhl-vwa”.`),
+          sentence for what is new. In speech the two become one: *je le vois* is “zhuhl vwah”.`),
         text(`With “not”, the little word stays glued to its verb, and the two slices go around both.`),
         apart('Je | ne | le | vois | pas.', 'I | not | it | see | not.', 'I don’t see it.'),
         text(`With two verbs, it goes before the one it belongs to.`),

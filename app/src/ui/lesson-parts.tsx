@@ -44,6 +44,7 @@ type PartProps = {
 };
 
 export function LessonPart({ part, index, spoken, onSay, onMove }: PartProps) {
+  const theme = useTheme();
   const light = useLight(spoken, index);
   const say = (side: Side, row = 0, start?: number) => onSay(spokenAt(spoken, index, side, row, start));
   if (part.kind === 'said') {
@@ -59,6 +60,34 @@ export function LessonPart({ part, index, spoken, onSay, onMove }: PartProps) {
         }
         onHear={() => say('french')}
       />
+    );
+  }
+  if (part.kind === 'story') {
+    return (
+      <View style={[styles.story, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+        <Words style={styles.storyText}>
+          {part.lines.map((french, row) => {
+            const lit = light?.row === row ? light : null;
+            return (
+              <Words
+                key={row}
+                color={theme.heading}
+                style={styles.storyText}
+                accessibilityRole="button"
+                suppressHighlighting
+                onPress={() => say('french', row)}>
+                {lit ? french.slice(0, lit.from) : french}
+                {lit && (
+                  <Words color={theme.onWord} style={[styles.storyText, { backgroundColor: theme.word }]}>
+                    {french.slice(lit.from, lit.to)}
+                  </Words>
+                )}
+                {lit && french.slice(lit.to)}{' '}
+              </Words>
+            );
+          })}
+        </Words>
+      </View>
     );
   }
   if (part.kind === 'words') {
@@ -271,6 +300,8 @@ export function LessonBar({
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  story: { borderWidth: 1, padding: gap.md },
+  storyText: { fontSize: 18, lineHeight: 28 },
   french: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   apart: { flexDirection: 'row', alignItems: 'center', gap: gap.sm },
   pieces: { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap.sm, rowGap: gap.sm },

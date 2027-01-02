@@ -175,7 +175,8 @@ export const things: Unit = {
           noirs = black = of more than one
           des chats = cats`),
         watch(
-          `The place can change the meaning. *Un grand homme* is a great man. A tall one is *un homme grand*.`,
+          `The place can change the meaning. *Un grand homme* is a great man. A tall one is *un homme grand*. There
+          are more like it, and a later lesson has them.`,
         ),
         remember(`First the thing, then the paint: *un chat*, and then *noir*.`),
       ],

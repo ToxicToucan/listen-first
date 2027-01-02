@@ -10,7 +10,11 @@ import { Dictionary } from '@/domain/dictionary';
 import { allSigns, plainSpelling } from '@/domain/sound';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
-const names = /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit)$/;
+const names = /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit|mamie)$/;
+/** Right, but the dictionary has no entry of its own for them. */
+const unlisted = /^(?:vieil|aujourd’hui|quelqu’un)$/;
+/** It only has these as a form of the man. */
+const onlyForms = /^(?:cousine|voisine|plus)$/;
 /** Single letters, which are said as the sound they stand for, and what “à le” became. */
 const sounds = /^(?:[éèêçu]|in|ain|aux?)$/;
 /** "J’ai" is j’ and ai, and "est-ce" is est and ce. */
@@ -18,16 +22,19 @@ const wordsIn = (french: string) =>
   french
     .toLowerCase()
     .replace(/états-unis/g, 'étatsunis')
-    .replace(/’/g, '’ ')
-    .replace(/-(?=vous|ce|ci|là)/g, ' ')
-    .match(/[\p{L}]+(?:-\p{L}+)*’?/gu)!
+    .replace(/(?<!aujourd|quelqu)’/g, '’ ')
+    .replace(/-t-(?=il)/g, ' ')
+    .replace(/-(?=(?:vous|ce|ci|là|moi|toi|le|lui|y|il)(?!\p{L}))/gu, ' ')
+    .match(/aujourd’hui|quelqu’un|[\p{L}]+(?:-\p{L}+)*’?/gu)!
     .map((word) => word.replace('étatsunis', 'états-unis'));
 const frenchIn = (part: Part): string[] =>
   part.kind === 'said'
     ? [joined(part.pieces.map(({ fr }) => fr))]
-    : part.kind === 'words'
-      ? part.rows.map(({ fr }) => fr)
-      : [...part.text.matchAll(/\*([^*]+)\*/g)].map(([, one]) => one).filter((one) => !one.startsWith('-'));
+    : part.kind === 'story'
+      ? part.lines
+      : part.kind === 'words'
+        ? part.rows.map(({ fr }) => fr)
+        : [...part.text.matchAll(/\*([^*]+)\*/g)].map(([, one]) => one).filter((one) => !one.startsWith('-'));
 /** What a cut word was. */
 const whole: Record<string, string> = {
   'l’': 'le',
@@ -41,6 +48,13 @@ const whole: Record<string, string> = {
   't’': 'te',
 };
 const plain = (word: string) => whole[word] ?? word;
+/** Shapes that follow a rule of the first lessons: one more, a she, and the persons of a verb on -er. */
+const bases = (word: string) => [
+  word,
+  word.replace(/[sx]$/, ''),
+  word.replace(/es?$/, ''),
+  word.replace(/(?:es?|ez)$/, 'er'),
+];
 
 test('every lesson has an id of its own, and they follow each other', () => {
   expect(new Set(allLessons.map(({ id }) => id)).size).toBe(allLessons.length);
@@ -54,14 +68,15 @@ test('a sentence only has words that were taught before it, or in its lesson', (
   const early: string[] = [];
   for (const { id, parts } of allLessons) {
     for (const part of parts)
-      if (part.kind !== 'said')
+      if (part.kind !== 'said' && part.kind !== 'story')
         frenchIn(part)
           .flatMap(wordsIn)
           .forEach((word) => known.add(plain(word)));
     for (const part of parts)
       if (part.kind === 'said')
         for (const word of frenchIn(part).flatMap(wordsIn))
-          if (!known.has(plain(word)) && !names.test(word)) early.push(`${id}: ${word}`);
+          if (!bases(plain(word)).some((one) => known.has(one)) && !names.test(word))
+            early.push(`${id}: ${word}`);
   }
   expect(early).toEqual([]);
 });
@@ -70,7 +85,13 @@ test('every French word is in the dictionary', () => {
   const odd = new Set<string>();
   for (const { id, parts } of allLessons)
     for (const word of parts.flatMap(frenchIn).flatMap(wordsIn))
-      if (!names.test(word) && !dictionary.has(plain(word)) && !sounds.test(word) && !dictionary.has(word))
+      if (
+        !names.test(word) &&
+        !unlisted.test(word) &&
+        !dictionary.has(plain(word)) &&
+        !sounds.test(word) &&
+        !dictionary.has(word)
+      )
         odd.add(`${id}: ${word}`);
   expect([...odd]).toEqual([]);
 });
@@ -99,6 +120,7 @@ test('the small word before a thing has the right group', () => {
           .map(({ gender }) => gender);
         if (
           group[word] &&
+          !onlyForms.test(all[at + 1] ?? '') &&
           genders.length > 0 &&
           !genders.some((one) => one === group[word] || one === 'b' || !one)
         )
@@ -135,7 +157,9 @@ test('a lesson is heard in the order of the page, French in French', () => {
           ? joined(shown.pieces.map((one) => (side === 'french' ? one.fr : one.en)))
           : shown.kind === 'words'
             ? shown.rows[row][side === 'french' ? 'fr' : 'en']
-            : shown.text.replaceAll('*', '');
+            : shown.kind === 'story'
+              ? shown.lines[row]
+              : shown.text.replaceAll('*', '');
       if (shown.kind === 'said' && side === 'english') expect(shown.english).toContain(line.text);
       else if (side) expect(text.slice(start, start + line.text.length)).toBe(line.text);
       if (side === 'french') expect(line.language).toBe('fr');

@@ -14,7 +14,9 @@ export type WordRow = { fr: string; en: string; note?: string; signs: string | n
  * between /slashes/ is signs for sounds: no voice says those, so the text has to make sense without them.
  */
 export type Note = 'text' | 'why' | 'watch' | 'remember';
-export type Part = Said | { kind: 'words'; rows: WordRow[] } | { kind: Note; text: string };
+/** A whole story in French, sentence by sentence. Each comes again below it, with its English. */
+export type Story = { kind: 'story'; lines: string[] };
+export type Part = Said | Story | { kind: 'words'; rows: WordRow[] } | { kind: Note; text: string };
 export type Lesson = {
   /** The place that is kept hangs on it, so it never changes. */
   id: string;
@@ -45,6 +47,12 @@ export const say = (french: string, literal: string, english: string): Said =>
 /** The same, shown piece under piece. For the sentence that a lesson is about. */
 export const apart = (french: string, literal: string, english: string): Said =>
   take(french, literal, english, true);
+
+/** The sentences of a story: all of it in French first, and then each with its English. */
+export const story = (...all: Said[]): Part[] => [
+  { kind: 'story', lines: all.map(({ pieces }) => joined(pieces.map(({ fr }) => fr))) },
+  ...all,
+];
 
 /** One word on each line: `French = English`, or `French = English = a note`. Its sound is from `pronounced.ts`. */
 export const words = (list: string): Part => ({

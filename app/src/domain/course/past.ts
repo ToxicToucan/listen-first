@@ -1,6 +1,6 @@
-/** Unit 7: what happened, how it was, and what will be. */
+/** Unit 8: what happened, how it was, and what will be. */
 
-import { apart, remember, say, text, watch, why, words, type Unit } from './build';
+import { apart, remember, say, story, text, watch, why, words, type Unit } from './build';
 
 export const past: Unit = {
   title: 'Yesterday and one day',
@@ -77,7 +77,7 @@ export const past: Unit = {
         say('On | a | fait | un | gâteau.', 'One | has | made | a | cake.', 'We made a cake.'),
         why(`Look at *pris*. The s is quiet, but in “surprise” and “enterprise” you still hear it. Those English
           words came from *prendre*: a surprise is something that takes you over.`),
-        watch(`*Eu* looks like two letters and is one sound, the *u* of *tu*. *J’ai eu* is “zhay-u”.`),
+        watch(`*Eu* looks like two letters and is one sound, the *u* of *tu*. *J’ai eu* is “zhay ü”.`),
         words(`j’ai eu = I had`),
         say('J’ | ai | eu | peur.', 'I | have | had | fear.', 'I got scared.'),
         remember(`*Vu*, *lu*, *eu*, *pu*: seen, read, had, could. One little song on one vowel.`),
@@ -237,8 +237,8 @@ export const past: Unit = {
       title: 'A whole story',
       about: 'Everything so far, in one small text',
       parts: [
-        text(`You have all you need for this. Play it once without looking. Then read it along, with the gray lines
-          where you need them.`),
+        text(`You have all you need for this. First comes the whole story in French. Listen once without
+          stopping. After it comes every sentence with its English. From here on, each unit ends with a story.`),
         words(`
           une histoire = a story
           le matin = the morning
@@ -252,62 +252,69 @@ export const past: Unit = {
           elle a dit = she said
           elle a vu = she saw
           sa maison = her house, his house`),
-        say('C’ | était | un | matin | froid.', 'This | was | a | morning | cold.', 'It was a cold morning.'),
-        say(
-          'Nina | est | allée | au | marché.',
-          'Nina | is | gone | to the | market.',
-          'Nina went to the market.',
+        ...story(
+          say(
+            'C’ | était | un | matin | froid.',
+            'This | was | a | morning | cold.',
+            'It was a cold morning.',
+          ),
+          say(
+            'Nina | est | allée | au | marché.',
+            'Nina | is | gone | to the | market.',
+            'Nina went to the market.',
+          ),
+          say(
+            'Elle | voulait | acheter | des | pommes.',
+            'She | wanted | to buy | some | apples.',
+            'She wanted to buy apples.',
+          ),
+          say(
+            'Sous | une | table, | elle | a | vu | un | petit | chat | noir.',
+            'Under | a | table, | she | has | seen | a | small | cat | black.',
+            'Under a table she saw a little black cat.',
+          ),
+          say(
+            'Il | avait | froid, | et | il | avait | faim.',
+            'He | had | cold, | and | he | had | hunger.',
+            'He was cold, and he was hungry.',
+          ),
+          say(
+            '« C’ | est | votre | chat, | monsieur ? »',
+            '“This | is | your | cat, | sir?”',
+            '“Is this your cat, sir?”',
+          ),
+          say(
+            '« Non, | il | n’ | est | pas | à | moi. »',
+            '“No, | he | not | is | not | to | me.”',
+            '“No, he isn’t mine.”',
+          ),
+          say('« Je | peux | le | prendre ? »', '“I | can | him | to take?”', '“Can I take him?”'),
+          say(
+            'Le | vieux | monsieur | était | content.',
+            'The | old | gentleman | was | pleased.',
+            'The old man was pleased.',
+          ),
+          say(
+            '« Oui. | Il | s’ | appelle | Minuit. »',
+            '“Yes. | He | himself | calls | Midnight.”',
+            '“Yes. His name is Midnight.”',
+          ),
+          say(
+            'Nina | n’ | a | pas | acheté | de | pommes.',
+            'Nina | not | has | not | bought | of | apples.',
+            'Nina didn’t buy any apples.',
+          ),
+          say(
+            'Mais | ce | soir, | Minuit | dort | chez | elle.',
+            'But | this | evening, | Midnight | sleeps | at the place of | her.',
+            'But tonight, Midnight is sleeping at her place.',
+          ),
         ),
-        say(
-          'Elle | voulait | acheter | des | pommes.',
-          'She | wanted | to buy | some | apples.',
-          'She wanted to buy apples.',
-        ),
-        words(`elle voulait = she wanted`),
-        say(
-          'Sous | une | table, | elle | a | vu | un | petit | chat | noir.',
-          'Under | a | table, | she | has | seen | a | small | cat | black.',
-          'Under a table she saw a little black cat.',
-        ),
-        say(
-          'Il | avait | froid, | et | il | avait | faim.',
-          'He | had | cold, | and | he | had | hunger.',
-          'He was cold, and he was hungry.',
-        ),
-        words(`il avait = he had`),
-        say(
-          '« C’ | est | votre | chat, | monsieur ? »',
-          '“This | is | your | cat, | sir?”',
-          '“Is this your cat, sir?”',
-        ),
-        say(
-          '« Non, | il | n’ | est | pas | à | moi. »',
-          '“No, | he | not | is | not | to | me.”',
-          '“No, he isn’t mine.”',
-        ),
-        say('« Je | peux | le | prendre ? »', '“I | can | him | to take?”', '“Can I take him?”'),
-        say(
-          'Le | vieux | monsieur | était | content.',
-          'The | old | gentleman | was | pleased.',
-          'The old man was pleased.',
-        ),
-        say(
-          '« Oui. | Il | s’ | appelle | Minuit. »',
-          '“Yes. | He | himself | calls | Midnight.”',
-          '“Yes. His name is Midnight.”',
-        ),
-        words(`minuit = midnight`),
-        say(
-          'Nina | n’ | a | pas | acheté | de | pommes.',
-          'Nina | not | has | not | bought | of | apples.',
-          'Nina didn’t buy any apples.',
-        ),
-        say(
-          'Mais | ce | soir, | Minuit | dort | chez | elle.',
-          'But | this | evening, | Midnight | sleeps | at the place of | her.',
-          'But tonight, Midnight is sleeping at her place.',
-        ),
-        words(`il dort = he sleeps`),
+        words(`
+          elle voulait = she wanted
+          il avait = he had
+          minuit = midnight
+          il dort = he sleeps`),
         why(`Look at what each past does here. *Était*, *voulait* and *avait* paint how things were. *Est allée* and
           *a vu* move the story on.`),
         remember(`A story is *une histoire*, and so is history. In French, both are told.`),

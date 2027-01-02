@@ -80,6 +80,8 @@ export function spokenOf({ parts }: Lesson): Spoken[] {
       }
       add(part.english, 'en', rests.between, { side: 'english' });
       add(french, 'fr', rests.after, { side: 'french' });
+    } else if (part.kind === 'story') {
+      part.lines.forEach((french, row) => add(french, 'fr', rests.between, { row, side: 'french' }));
     } else if (part.kind === 'words') {
       part.rows.forEach(({ fr, en }, row) => {
         add(fr, 'fr', rests.between, { row, side: 'french' });

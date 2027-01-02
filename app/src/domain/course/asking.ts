@@ -15,7 +15,7 @@ export const asking: Unit = {
           the end.`),
         say('Tu | parles | anglais ?', 'You | speak | English?', 'Do you speak English?'),
         text(`The second way puts *est-ce que* in front and changes nothing else. It looks long, but it is one
-          short sound, “ess-kuh”. Think of it as a spoken question mark.`),
+          short sound, “ehss-kuh”. Think of it as a spoken question mark.`),
         apart(
           'Est-ce que | tu | parles | anglais ?',
           'Is it that | you | speak | English?',
@@ -23,7 +23,7 @@ export const asking: Unit = {
         ),
         apart('Est | -ce | que', 'Is | it | that', 'The parts of est-ce que'),
         text(`The third way turns the verb and the person around, like English does with “are you”. It is polite
-          and a little formal, and you read it more than you hear it.`),
+          and a little formal, and you read it more than you hear it. A lesson near the end comes back to it.`),
         apart('Parlez | -vous | anglais ?', 'Speak | you | English?', 'Do you speak English?'),
         why(`English once asked like this with every verb: “Speak you English?” Then “do” took over. French never
           got a “do”, so it kept turning the words, and made *est-ce que* for when that is clumsy.`),
@@ -258,6 +258,7 @@ export const asking: Unit = {
       parts: [
         text(`These three work like “going to”: they change, and the verb behind them stays as it is.`),
         words(`
+          vouloir = to want
           je veux = I want
           tu veux = you want
           il veut = he wants
@@ -265,6 +266,7 @@ export const asking: Unit = {
           vous voulez = you want
           ils veulent = they want = the l speaks`),
         words(`
+          pouvoir = to be able to, can
           je peux = I can
           tu peux = you can
           on peut = we can
@@ -272,6 +274,7 @@ export const asking: Unit = {
           vous pouvez = you can
           ils peuvent = they can = the v speaks`),
         words(`
+          devoir = to have to, must
           je dois = I must, I have to
           tu dois = you must
           il doit = he must
