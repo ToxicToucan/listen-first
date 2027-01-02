@@ -256,6 +256,11 @@ else:
 def _():
     expect("Paste", 120)
     shot("home")
+    ui("button", "HOME")
+    time.sleep(3)
+    shot("icon")
+    run("xcrun", "simctl", "launch", udid, bundle)
+    expect("Paste", 60)
 
 
 @check("Pastes and reads with the iPhone's voice")
@@ -532,6 +537,9 @@ def _():
     shot("translate")
     # A word opens its meanings, and a swipe down puts them away.
     word = next(label for label, _ in elements() if re.fullmatch(r"[\w'’]+, .+", label) and not label.startswith("Word"))
+    tap(word)  # The first tap lights it in both languages, the second opens its meanings.
+    shot("lit")
+    assert not find("Keep "), "the first tap opened the meanings"
     tap(word)
     sheet = expect("Keep ")
     shot("meanings")
@@ -560,6 +568,24 @@ def _():
         tap("Pause")
 
 
+@check("Opens an expression to translate, with each of its words")
+def _():
+    paste("Un coup d'essai. Orla compte les tours, parce que le vent se lève.")
+    listen(1, "before-expression")
+    tap("Translate this sentence")
+    expect("Hear the English")
+    tap("coup d'essai, stroke of trial")
+    shot("expression-lit")
+    tap("coup d'essai, stroke of trial")
+    expect("essai, trial, try")
+    shot("expression")
+    tap("essai, trial, try")
+    expect("Back to coup d'essai")
+    shot("expression-word")
+    tap("Back to coup d'essai")
+    expect("essai, trial, try")
+
+
 @check("Translates the whole text")
 def _():
     paste(lesson)
@@ -580,6 +606,9 @@ def _():
     top, end = (expect(f"Hear the {language} from here")["y"] for language in ("French", "English"))
     words = [f for label, f in elements() if re.fullmatch(r"[\w']{3,}", label) and top + 60 < f["y"] < end - 50]
     frame = words[len(words) // 2]
+    ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
+    time.sleep(1)
+    shot("whole-lit")
     ui("tap", int(frame["x"] + frame["width"] / 2), int(frame["y"] + frame["height"] / 2))
     expect("Read on from here")
     shot("whole-meanings")

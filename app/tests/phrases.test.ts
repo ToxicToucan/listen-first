@@ -159,8 +159,8 @@ test('both sides of a translation get the same colors, whichever was written', (
     { text: french, marks: marks(french, [["J'habite", 0, 1]]) },
     single,
   );
-  expect(shown(back.english, back.englishPieces)).toEqual(['0 I live']);
-  expect(back.words.map(({ phrase }) => phrase)).toEqual([0, 0, -1, -1]);
+  expect(shown(back.english, back.englishPieces)).toEqual(['0 I live', '1 in', '2 Lyon']);
+  expect(back.words.map(({ phrase }) => phrase)).toEqual([0, 0, 1, 2]);
 });
 
 test('English is made to fit its bubble', () => {

@@ -1,18 +1,19 @@
 /** A small dictionary that comes up for one word: what it is, all it can mean, and what it means in this sentence. */
 
-import { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isOnCard } from '@/domain/deck';
 import { bareWord, kindOf, type Entry } from '@/domain/dictionary';
+import type { Language } from '@/domain/language';
 import { merged } from '@/domain/merged';
-import { meaningsIn, type Meaning, type Translation } from '@/domain/translation';
+import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
 import { mediaOf, playCard, stopCard } from '@/state/deck';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
-import { Key, Words } from './parts';
+import { Icon, Key, Words } from './parts';
 import { Beside, Sheet } from './sheet';
 import { gap, useTheme } from './theme';
 import { useDeck, useStudy } from './use-store';
@@ -22,27 +23,80 @@ type WordSheetProps = {
   /** The word that was tapped, or null while it is closed. */
   word: Meaning | null;
   onClose: () => void;
+  /** Which word of an expression was tapped. */
+  inside?: Meaning;
   onHear: (text: string) => void;
-  /** Reads on from this word. */
-  onRead?: () => void;
+  /** Reads on from the word that was tapped, in its language, or from another word of its expression. */
+  onRead?: (from?: number) => void;
+  side?: Language;
 };
 
-export function WordSheet({ found, word, onClose, onHear, onRead }: WordSheetProps) {
+export function WordSheet({ found, word, inside, onClose, onHear, onRead, side }: WordSheetProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  /** The word of an expression whose own meanings are open. */
+  const [one, setOne] = useState<Meaning | null>(null);
   // What it said stays readable while it slides away.
   const [last, setLast] = useState(word);
-  if (word && word !== last) setLast(word);
+  if (word && word !== last) {
+    setLast(word);
+    setOne(null);
+  }
+  const close = () => {
+    setOne(null);
+    onClose();
+  };
   return (
     <>
-      {word && <Beside onClose={onClose} />}
-      <Sheet isOpen={!!word} onClose={onClose} isAtBottom>
+      {word && <Beside onClose={close} />}
+      <Sheet isOpen={!!word} onClose={close} isAtBottom>
         <View
           style={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
             paddingBottom: Math.max(gap.md, insets.bottom),
           }}>
-          {last && <Entries key={last.from} found={found} word={last} onHear={onHear} onRead={onRead} />}
+          {last && one && (
+            <View style={styles.back}>
+              <Key icon="back" label={last.word} says={`Back to ${last.word}`} onPress={() => setOne(null)} />
+            </View>
+          )}
+          {last && (
+            <Entries
+              key={(one ?? last).from + (one ? '.' : '')}
+              found={found}
+              word={one ?? last}
+              onHear={onHear}
+              onRead={onRead && (() => onRead(one && side === 'fr' ? one.from : undefined))}
+              side={side}>
+              {!one &&
+                last.inside.map((each) => {
+                  const { base, text } = briefOf(each);
+                  const isTapped = each === inside;
+                  return (
+                    <Pressable
+                      key={each.from}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${each.word}, ${text}`}
+                      accessibilityHint="Opens all its meanings"
+                      accessibilityState={{ selected: isTapped }}
+                      onPress={() => setOne(each)}
+                      style={[
+                        styles.one,
+                        { borderColor: theme.onBarMuted },
+                        isTapped && [styles.tapped, { borderLeftColor: theme.onBar }],
+                      ]}>
+                      <Words color={theme.onBar} style={styles.grow}>
+                        <Text style={styles.strong}>{each.word}</Text>
+                        {base && <Text style={{ color: theme.onBarMuted }}>{` (${base})`}</Text>}
+                        {text && `: ${text}`}
+                      </Words>
+                      <Icon name="open" color={theme.onBarMuted} />
+                    </Pressable>
+                  );
+                })}
+            </Entries>
+          )}
         </View>
       </Sheet>
     </>
@@ -54,11 +108,16 @@ function Entries({
   word,
   onHear,
   onRead,
+  side,
+  children,
 }: {
   found: Translation;
   word: Meaning;
   onHear: (text: string) => void;
   onRead?: () => void;
+  side?: Language;
+  /** The words of an expression. */
+  children?: ReactNode;
 }) {
   const theme = useTheme();
   const { words: kept } = useStudy();
@@ -84,6 +143,8 @@ function Entries({
   };
   const aboutIt = (entry: Entry) =>
     [bareWord(word.word) !== entry.base && entry.base, kindOf(entry)].filter(Boolean).join(' · ');
+  const isPlain =
+    found.englishPieces.length > 0 && !found.englishPieces.some(({ phrase }) => phrase === word.phrase);
   // Our own list is only for words that the dictionary doesn't have.
   const alone = own.length > 0 ? own : [short];
   return (
@@ -108,7 +169,11 @@ function Entries({
           }
         />
       </View>
-      {here && <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>}
+      {here ? (
+        <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>
+      ) : (
+        isPlain && <Words color={theme.onBarMuted}>The English has no word of its own for it.</Words>
+      )}
       <ScrollView
         style={{ maxHeight: most }}
         contentContainerStyle={styles.entries}
@@ -174,9 +239,17 @@ function Entries({
         {!card && entries.length === 0 && alone[0] !== here && alone[0] !== word.word && (
           <Words color={theme.onBar}>{alone.join(', ')}</Words>
         )}
+        {children && <View>{children}</View>}
       </ScrollView>
       {/* Beside the speaker, which only says the word, it wasn't clear which of them does what. */}
-      {onRead && <Key icon="play" label="Read on from here" onPress={onRead} style={styles.read} />}
+      {onRead && (
+        <Key
+          icon="play"
+          label={side === 'en' ? 'Read on in English' : 'Read on from here'}
+          onPress={onRead}
+          style={styles.read}
+        />
+      )}
     </View>
   );
 }
@@ -186,6 +259,19 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   grow: { flex: 1 },
   example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
+  back: { flexDirection: 'row', marginBottom: gap.sm },
+  one: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingLeft: gap.sm + 6,
+    paddingRight: gap.sm,
+    gap: gap.sm,
+    borderWidth: 2,
+    marginTop: -2,
+  },
+  tapped: { borderLeftWidth: 8, paddingLeft: gap.sm },
+  strong: { fontWeight: '700' },
   picture: { width: 84, height: 84, borderWidth: 2 },
   read: { marginRight: 3, marginBottom: 3 },
   entries: { gap: gap.md, paddingBottom: gap.sm },

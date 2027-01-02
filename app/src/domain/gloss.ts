@@ -65,3 +65,48 @@ export function meaningsOf(word: string): string[] | null {
   if (/^\p{N}/u.test(bare)) return [word];
   return meanings.get(bare) ?? null;
 }
+
+/** What a dictionary puts first isn't always the plain meaning: "coup" is no "sound of an action". */
+const plain = `
+coup=stroke,blow,shot,try|coups=strokes,blows,shots|soit=be,is|sois=be|autre=other,another|autres=other,others
+vu=seen|fut=was|furent=were|mieux=better,best|quelques=some,a few|chaque=each,every|gens=people|yeux=eyes|cheveux=hair
+mille=thousand|parti=left,gone|partie=part,left|bateau=boat|nouveau=new|nouvelle=new,news|vieux=old|vieil=old|vieille=old
+cours=course,class|sauf=except|moins=less,least|mort=dead,death,died|morte=dead,died|serai=will be|serez=will be|seront=will be|serais=would be
+serait=would be|seraient=would be|pourrais=could|pourrait=could|pourraient=could|aurais=would have|aurait=would have|auriez=would have
+étions=were|étiez=were|dieu=god|jeu=game,play|jeux=games|cartes=cards|carte=card,map|tiré=pulled,drawn|réussi=succeeded|vit=lives,sees
+plupart=most|accord=agreement|suite=following,rest|étranger=foreign,stranger|pire=worse,worst|surpris=surprised|entendu=heard
+changer=to change|herbes=herbs,grass|populaire=popular|japonais=Japanese|espagnol=Spanish|français=French|allemand=German|italien=Italian
+franc=frank|propos=matter,words|semblant=pretense|chez=at|bourse=purse,grant,scholarship|ainsi=thus|travers=across|dessiné=drawn|dessinés=drawn|dessinée=drawn|dessinées=drawn|aise=ease|essai=trial,try,essay|essais=trials,tries|bande=strip,band,gang|bandes=strips,bands|longtemps=long,a long time|plait=pleases|web=web|terme=term|termes=terms
+mien=mine|mienne=mine|tien=yours|tienne=yours|sien=his,hers|sienne=his,hers|nôtre=ours|vôtre=yours|réussir=to succeed|réussissent=succeed
+poser=to put,to ask|évanouir=to faint|cause=cause|maître=master,teacher|œuvre=work|tour=turn,tower|pièce=room,piece,coin
+`;
+const plainOnes = new Map(
+  plain
+    .trim()
+    .split(/[|\n]/)
+    .map((one) => {
+      const [word, found] = one.split('=');
+      return [word, found.split(',')] as const;
+    }),
+);
+const before = new Set(
+  "je j' tu il elle on nous vous ils elles m' t' s' l' n' me te se y lui leur les qui".split(' '),
+);
+
+/**
+ * The plain meanings of one word, the first first. The words around it decide about "en" and "s'": "en colère" is
+ * "in", and "j'en ai" is "of it". Null when a dictionary has to say it.
+ */
+export function literalOf(
+  word: string,
+  text: string,
+  { from, to }: { from: number; to: number },
+): string[] | null {
+  const bare = word.toLowerCase().replace(/’/g, "'");
+  const last = /(\p{L}+['’]?)[\s-]*$/u.exec(text.slice(0, from))?.[1].toLowerCase().replace(/’/g, "'");
+  const next = /^\s*(\p{L}+)/u.exec(text.slice(to))?.[1].toLowerCase();
+  if (bare === 'en')
+    return (last && before.has(last)) || next === 'avoir' ? ['of it', 'some', 'in'] : ['in', 'of it'];
+  if (bare === "s'" && (next === 'il' || next === 'ils')) return ['if'];
+  return plainOnes.get(bare) ?? meaningsOf(word);
+}

@@ -1,5 +1,6 @@
 import { lineOn, litOn, startingAt, wordAt } from '@/domain/both';
 import { linesIn } from '@/domain/text';
+import { isLit, tapLight, tapsOn } from '@/domain/taps';
 import { translationOf } from '@/domain/translation';
 
 const [line] = linesIn('Le robot est perdu !', 'fr', 'fr');
@@ -52,4 +53,32 @@ test('reads on from a word in the middle', () => {
       .trim(),
   ).toMatch(/^est perdu/);
   expect(words).toHaveLength(line.words.length);
+});
+
+test('a tap lights a word on both sides, and English opens the French it stands for', () => {
+  const on = (side: 'fr' | 'en', name: string) => {
+    const text = side === 'fr' ? found.french : found.english;
+    return tapsOn(found, side).find(({ from, to }) => text.slice(from, to) === name)!;
+  };
+  const lit = (side: 'fr' | 'en', name: string) => {
+    const tapped = { found, tap: on(side, name) };
+    return [
+      tapLight(tapped, 'fr').map(({ from, to }) => found.french.slice(from, to)),
+      tapLight(tapped, 'en').map(({ from, to }) => found.english.slice(from, to)),
+    ];
+  };
+  expect(lit('fr', 'robot')).toEqual([['robot'], ['robot']]);
+  expect(lit('fr', 'perdu')).toEqual([['est perdu'], ['is lost']]);
+  expect(lit('en', 'is')).toEqual([['est perdu'], ['is lost']]);
+  expect(on('en', 'robot').word?.word).toBe('robot');
+  const plain = { ...found, frenchPieces: [], englishPieces: [] };
+  const [the] = tapsOn(plain, 'en');
+  expect(the.word).toBe(null);
+  expect(tapLight({ found: plain, tap: the }, 'fr')).toEqual([]);
+  expect(tapLight({ found: plain, tap: the }, 'en')).toMatchObject([{ from: 0, to: 3 }]);
+  const tapped = { found, tap: on('fr', 'robot'), line: 1 };
+  expect(isLit(tapped, { found, tap: on('fr', 'robot'), line: 1 })).toBe(true);
+  expect(isLit(tapped, { found, tap: on('fr', 'robot'), line: 2 })).toBe(false);
+  expect(isLit(tapped, { found, tap: on('en', 'robot'), line: 1 })).toBe(true);
+  expect(isLit(tapped, { found, tap: on('fr', 'perdu'), line: 1 })).toBe(false);
 });

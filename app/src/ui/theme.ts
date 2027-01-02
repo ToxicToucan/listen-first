@@ -52,8 +52,8 @@ const mix = (one: string, other: string, share: number) => {
   return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 };
 
-/** Orange, blue, green, pink and violet, in an order where neighbors look different. */
-const hues = ['#d2620a', '#1f78c8', '#2f8f3a', '#c93a7c', '#7d55d0'];
+/** Orange, blue, green, pink, violet, teal and gold. An eighth looked too much like one of these. */
+const hues = ['#d2620a', '#1f78c8', '#2f8f3a', '#c93a7c', '#7d55d0', '#00908c', '#9a8200'];
 /** They are made darker or lighter until they can be read on this background. */
 export const phrasesOn = (surface: string): string[] => {
   const end = contrast('#000000', surface) > contrast('#ffffff', surface) ? '#000000' : '#ffffff';
@@ -68,7 +68,7 @@ function readable(hue: string, surface: string, end: string): string {
 /** How far apart two colors are, from 0 to 441. */
 export const distance = (one: string, other: string): number =>
   Math.hypot(...channels(one).map((value, at) => value - channels(other)[at]));
-/** Teal, brown and red: none of them is a color of a phrase. The one that stands out most is taken. */
+/** Teal, brown and red, for the words of a deck in their popup. The one that stands out most is taken. */
 const deckHues = ['#0b8a8f', '#8a6414', '#c22f2f'];
 function deckOn({ bar, onBar }: Palette): string {
   const end = contrast('#000000', bar) > contrast('#ffffff', bar) ? '#000000' : '#ffffff';

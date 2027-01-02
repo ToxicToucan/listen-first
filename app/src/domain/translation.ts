@@ -1,14 +1,25 @@
 /** A sentence in both languages, with the parts that belong together and what each word means by itself. */
 
 import type { Deck, DeckWord } from './deck';
-import { bareWord, Dictionary, kindAround, shortMeaning, sortedFor, type Entry } from './dictionary';
-import { meaningsOf, partsOf, type Part } from './gloss';
+import {
+  bareWord,
+  Dictionary,
+  kindAround,
+  shortMeaning,
+  shortMeanings,
+  sortedFor,
+  isSaid,
+  type Entry,
+} from './dictionary';
+import { literalOf, meaningsOf, partsOf, type Part } from './gloss';
+import { knownForm, noLiteral, wordsOf } from './expressions';
+import { groupsOf, plainMeanings } from './groups';
 import type { Language } from './language';
 import { phrasesOf, type Mark, type Piece } from './phrases';
 
 export type Meaning = Part & {
   phrase: number;
-  /** What stands under it: what it means by itself, or else what it is in this sentence. */
+  /** What stands under it, word for word. What it is in this sentence only counts when nothing else is known. */
   short: string;
   /** The English it became in this sentence, when that is known. */
   here: string | null;
@@ -17,6 +28,8 @@ export type Meaning = Part & {
   entries: Entry[];
   /** Its card in the player's own deck. */
   card: DeckWord | null;
+  /** The words of an expression, each by itself. */
+  inside: Meaning[];
 };
 export type Translation = {
   french: string;
@@ -37,28 +50,8 @@ export const placesToMark = (text: string, language: Language): [number, number]
         index + word.length,
       ]);
 
-const longestExpression = 5;
-/** Two small words are only one expression when it is one of these. "De la" isn't. */
-const smallExpressions = new Set(['parce que', 'quand même', 'tout le']);
-
-/** The parts of a sentence, where a fixed expression such as "bande dessinée" is one. */
-export function wordsOf(french: string, dictionary: Dictionary): Part[] {
-  const parts = partsOf(french);
-  const found: Part[] = [];
-  for (let at = 0; at < parts.length;) {
-    let count = Math.min(longestExpression, parts.length - at);
-    for (; count > 1; count--) {
-      const inside = parts.slice(at, at + count);
-      const word = french.slice(inside[0].from, inside[count - 1].to);
-      const isSmall = count === 2 && inside.every((one) => meaningsOf(one.word));
-      if (dictionary.has(word) && (!isSmall || smallExpressions.has(bareWord(word)))) break;
-    }
-    const [from, to] = [parts[at].from, parts[at + count - 1].to];
-    found.push({ from, to, word: french.slice(from, to) });
-    at += count;
-  }
-  return found;
-}
+/** "Machine to to wash" has one "to" too many. */
+const once = (text: string) => text.replace(/\b(\w+) (?=\1\b)/g, '');
 
 /** Parts of French without a meaning of their own here, each once, for the translator. */
 export const unknownIn = (french: string, dictionary: Dictionary): string[] => [
@@ -154,73 +147,82 @@ export function translationOf(
     else own.push({ from, to, phrase });
   });
   const isFrench = language === 'fr';
-  const [french, sure] = isFrench ? [text, own] : [found.text, phrases.pieces];
+  const [french, english] = isFrench ? [text, found.text] : [found.text, text];
   const parts = wordsOf(french, dictionary);
-  const frenchPieces = wholePhrases(french, sure, parts);
-  const [english, englishPieces] = isFrench ? [found.text, phrases.pieces] : [text, own];
-  const words = parts.map((part): Meaning => {
-    const inside = frenchPieces.filter(({ from, to }) => from < part.to && to > part.from);
-    const here = hereOf(
-      english,
-      englishPieces,
-      inside.map(({ phrase }) => phrase),
-    );
+  const [mine, theirs] = isFrench ? [own, phrases.pieces] : [phrases.pieces, own];
+  const { frenchPieces, englishPieces, along } = groupsOf(
+    { french, english, parts },
+    { frenchPieces: mine, englishPieces: theirs },
+    ({ word }) => {
+      const alone = single.get(word.toLowerCase());
+      const meanings = dictionary.of(word).flatMap((entry) => entry.meanings.slice(0, 3));
+      return plainMeanings(word, alone ? [alone, ...meanings] : meanings);
+    },
+  );
+  const meaningOf = (part: Part, isInside = false): Meaning => {
+    const phrase = frenchPieces.find(({ from, to }) => from <= part.from && part.to <= to)?.phrase ?? -1;
+    const here = along.has(part) || isInside ? null : hereOf(english, englishPieces, phrase);
     const own = meaningsOf(part.word) ?? [];
     // A name stays as it is written.
     const isName = !!here && /^\p{Lu}/u.test(part.word) && bareWord(here) === bareWord(part.word);
-    const entries = isName ? [] : sortedFor(dictionary.of(part.word), here, kindAround(french, part));
+    const entries = isName
+      ? []
+      : sortedFor(
+          dictionary.of(isInside ? knownForm(part.word, dictionary) : part.word),
+          here,
+          kindAround(french, part),
+        );
+    const mine = literalOf(part.word, french, part) ?? [];
     const alone = single.get(part.word.toLowerCase());
+    // "La Chine" is a country, and no form of "chiner".
+    const isProper =
+      part.from > parts[0].from &&
+      /^\p{Lu}/u.test(part.word) &&
+      mine.length === 0 &&
+      !(here && entries.some((entry) => isSaid(entry, here)));
+    /** What it means by itself. What the sentence says only picks among its meanings. */
+    const literal = isProper
+      ? (here ?? part.word)
+      : ((here && mine.find((meaning) => wordIn(meaning, here))) ??
+        mine[0] ??
+        entries.map((entry) => shortMeaning(entry, part.word, here)).find(Boolean) ??
+        (alone && alone !== part.word.toLowerCase() ? alone : here));
+    // An expression is said word for word too, and its popup has what it really means.
+    const all = partsOf(part.word);
+    const inside =
+      all.length < 2
+        ? []
+        : all.map((one) =>
+            meaningOf({ word: one.word, from: one.from + part.from, to: one.to + part.from }, true),
+          );
     const short = isName
       ? part.word
-      : ((here && own.find((one) => wordIn(one, here))) ??
-        own[0] ??
-        entries.map((entry) => shortMeaning(entry, part.word, here)).find(Boolean) ??
-        (alone && alone !== part.word.toLowerCase() ? alone : (here ?? part.word)));
+      : (noLiteral[bareWord(part.word)] ??
+        (inside.length > 0 &&
+        inside.every(
+          ({ short, word, entries }) => entries.length > 0 || short !== word || /^\p{Lu}|^\p{N}/u.test(word),
+        )
+          ? once(inside.map(({ short }) => short).join(' '))
+          : null) ??
+        literal ??
+        part.word);
     // "Répète" is on the card of "répéter".
     const card = deck?.find([part.word, ...entries.map(({ base }) => base)]) ?? null;
-    return { ...part, phrase: inside[0]?.phrase ?? -1, short, here, own, entries, card };
-  });
+    return { ...part, phrase, short, here, own, entries, card, inside };
+  };
+  const words = parts.map((part) => meaningOf(part));
   return { french, english, frenchPieces, englishPieces, words };
 }
 
-const nots = new Set(['pas', 'plus', 'jamais', 'rien', 'personne', 'guère']);
-/**
- * The translator often puts "because" on "que" alone, and "not" on "pas" alone. The rest of an expression gets the
- * same color when nothing else has it, and so does the "ne" that belongs to a "pas".
- */
-function wholePhrases(french: string, pieces: Piece[], parts: Part[]): Piece[] {
-  const inside = ({ from, to }: { from: number; to: number }) =>
-    pieces.filter((one) => one.from < to && one.to > from);
-  const more = parts.flatMap((part, at): Piece[] => {
-    const { from, to, word } = part;
-    const has = inside(part);
-    if (has.length === 0 && /^n(?:e|['’])$/i.test(word)) {
-      const not = parts.slice(at + 1, at + 5).find((one) => nots.has(bareWord(one.word)));
-      const [found] = not ? inside(not) : [];
-      return found ? [{ from, to, phrase: found.phrase }] : [];
-    }
-    return new Set(has.map(({ phrase }) => phrase)).size === 1 ? [{ from, to, phrase: has[0].phrase }] : [];
-  });
-  const all: Piece[] = [];
-  for (const one of [...pieces, ...more].sort((a, b) => a.from - b.from || b.to - a.to)) {
-    const last = all.at(-1);
-    if (last?.phrase === one.phrase && one.from <= last.to) last.to = Math.max(last.to, one.to);
-    else all.push({ ...one });
-  }
-  return all;
-}
-
 /** Small words have to be exactly the same: "his" or "her". */
-const wordIn = (one: string, here: string) =>
-  bareWord(here)
-    .split(/[^\p{L}']+/u)
-    .includes(one);
+const wordIn = (one: string, here: string) => ` ${wordsOnly(here)} `.includes(` ${wordsOnly(one)} `);
+const wordsOnly = (text: string) => bareWord(text).replace(/[^\p{L}\p{N}']+/gu, ' ');
 
-/** The piece of English that some phrases became, when nothing else stands between them. */
-function hereOf(english: string, pieces: Piece[], phrases: number[]): string | null {
-  const first = pieces.findIndex(({ phrase }) => phrases.includes(phrase));
-  const last = pieces.findLastIndex(({ phrase }) => phrases.includes(phrase));
-  if (first < 0 || pieces.slice(first, last + 1).some(({ phrase }) => !phrases.includes(phrase))) return null;
+/** The English of a phrase, when nothing else stands in the middle of it. */
+function hereOf(english: string, pieces: Piece[], phrase: number): string | null {
+  const first = pieces.findIndex((one) => one.phrase === phrase);
+  const last = pieces.findLastIndex((one) => one.phrase === phrase);
+  if (first < 0 || pieces.slice(first, last + 1).some((one) => one.phrase !== phrase)) return null;
   return english.slice(pieces[first].from, pieces[last].to);
 }
 
@@ -230,3 +232,21 @@ export const meaningsIn = ({ short, own, entries, card, word }: Meaning): string
   const all = own.length > 0 ? own : (entries[0]?.meanings.slice(0, 3) ?? []);
   return all.length > 0 ? all.join(', ') : short === word ? '' : short;
 };
+
+/** The whole words behind the short ones. "S'" and "l'" can be two, so they stay as they are. */
+const whole: Record<string, string> = { d: 'de', qu: 'que', j: 'je', n: 'ne', m: 'me', t: 'te', c: 'ce' };
+
+/** A word in one short line, as in the popup of an expression: "d'" is "de", and means "of". */
+export function briefOf({ word, short, own, entries }: Meaning): { base: string | null; text: string } {
+  const isShort = /^(\p{L}+)['’]$/u.exec(word.toLowerCase());
+  const base = isShort ? whole[isShort[1]] : entries[0]?.base;
+  const plainOnes = literalOf(word, '', { from: 0, to: 0 }) ?? [];
+  const more =
+    own.length > 0
+      ? own
+      : [...plainOnes, ...entries.slice(0, 1).flatMap((entry) => shortMeanings(entry, word))];
+  // Two plain ones say it at a glance. All of them are one tap away.
+  const plain = more.filter((one) => one.replace(/^to /, '').split(' ').length < 3);
+  const all = [short, ...plain].filter((one, at, each) => one !== word && each.indexOf(one) === at);
+  return { base: base && base !== bareWord(word) ? base : null, text: all.slice(0, 2).join(', ') || short };
+}

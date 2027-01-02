@@ -5,8 +5,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { fitSteps, type Meaning, type Translation } from '@/domain/translation';
+import { fitSteps } from '@/domain/translation';
 import type { Language } from '@/domain/language';
+import { isLit, type Tapped } from '@/domain/taps';
 import { linesIn } from '@/domain/text';
 import { changeBothSteps, narrator, setWhole, translateDone, translateShows } from '@/state/desk';
 import { askFor, getLanguages, lookAtTranslator, translationIn, typedLanguage } from '@/state/translating';
@@ -46,9 +47,17 @@ export default function Translate() {
   const { state } = known;
   const found = translationIn(known, text, language);
 
-  // The sentence it belongs to goes along, so another sentence closes it.
-  const [picked, setPicked] = useState<{ in: Translation; word: Meaning; line?: number } | null>(null);
-  const word = picked && (isWhole || picked.in === found) ? picked.word : null;
+  // The sentence it belongs to goes along, so another sentence puts out the light.
+  const [last, setTapped] = useState<Tapped | null>(null);
+  const tapped = last && (isWhole || last.found === found) ? last : null;
+  const [isOpen, setOpen] = useState(false);
+  const word = isOpen && tapped ? tapped.tap.word : null;
+  const close = () => setOpen(false);
+  /** The first tap lights a word in both languages, and the second opens its meanings. */
+  const tap = (one: Tapped) => {
+    setTapped(one);
+    setOpen(isLit(tapped, one) && one.tap.word !== null);
+  };
 
   useEffect(() => {
     void lookAtTranslator();
@@ -65,7 +74,8 @@ export default function Translate() {
 
   /** From one sentence to all of it and back, at the same place. */
   const turn = () => {
-    setPicked(null);
+    setTapped(null);
+    close();
     if (isWhole) {
       setLine(lineNow());
       stopSaying();
@@ -103,20 +113,22 @@ export default function Translate() {
           </>
         }
         over={
-          picked && (
+          tapped && (
             <WordSheet
-              found={picked.in}
+              found={tapped.found}
               word={word}
-              onClose={() => setPicked(null)}
+              inside={tapped.tap.inside}
+              side={tapped.tap.side}
+              onClose={close}
               onHear={hearWord}
-              onRead={() => {
-                sayFrom(picked.line ?? 0, 'fr', picked.word.from);
-                setPicked(null);
+              onRead={(from) => {
+                sayFrom(tapped.line ?? 0, tapped.tap.side, from ?? tapped.tap.from);
+                setTapped(null);
               }}
             />
           )
         }>
-        <WholeView onPick={(one, word, at) => setPicked({ in: one, word, line: at })} />
+        <WholeView tapped={tapped} onTap={tap} />
       </Page>
     );
   }
@@ -128,7 +140,15 @@ export default function Translate() {
       isWide
       right={isReading && <Key label="Read on" icon="play" isMain onPress={goBack} />}
       over={
-        found && <WordSheet found={found} word={word} onClose={() => setPicked(null)} onHear={hearWord} />
+        found && (
+          <WordSheet
+            found={found}
+            word={word}
+            inside={tapped?.tap.inside}
+            onClose={close}
+            onHear={hearWord}
+          />
+        )
       }>
       {isReading ? (
         <View style={styles.keys}>
@@ -181,8 +201,8 @@ export default function Translate() {
         <TranslationView
           key={text}
           found={found}
-          picked={word}
-          onPick={(one) => setPicked({ in: found, word: one })}
+          tapped={tapped}
+          onTap={(one) => tap({ found, tap: one })}
           onHear={hear}
           page={page}
         />

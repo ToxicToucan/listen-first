@@ -5,8 +5,9 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { lineOn, litOn } from '@/domain/both';
 import type { Language } from '@/domain/language';
+import { tapLight, tapsOn, type Tapped } from '@/domain/taps';
 import type { Line } from '@/domain/text';
-import { lettersIn, rowOf, rowStarts, type Meaning, type Translation } from '@/domain/translation';
+import { lettersIn, rowOf, rowStarts } from '@/domain/translation';
 import { textSizes, translateShows } from '@/state/desk';
 import { askFor, forget } from '@/state/translating';
 import { getReady, lineNow, saidNow, sayFrom, stopSaying } from '@/state/whole';
@@ -23,9 +24,9 @@ const smallest = 9;
 /** The edge beside the line the voice is at, and the room after it. */
 const edge = 3 + gap.sm;
 
-type Pick = (found: Translation, word: Meaning, line: number) => void;
+type Tapping = { tapped: Tapped | null; onTap: (tapped: Tapped) => void };
 
-export function WholeView({ onPick }: { onPick: Pick }) {
+export function WholeView({ tapped, onTap }: Tapping) {
   const { lines, textSize, bothSteps } = useDesk();
   const [width, setWidth] = useState(0);
   const at = useNarrationPart(lineNow);
@@ -45,15 +46,15 @@ export function WholeView({ onPick }: { onPick: Pick }) {
     <View
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       style={[styles.both, width >= wideEnough && styles.beside]}>
-      <Side language="fr" lines={lines} at={at} size={size} onPick={onPick} />
-      <Side language="en" lines={lines} at={at} size={size} onPick={onPick} />
+      <Side language="fr" lines={lines} at={at} size={size} tapped={tapped} onTap={onTap} />
+      <Side language="en" lines={lines} at={at} size={size} tapped={tapped} onTap={onTap} />
     </View>
   );
 }
 
-type SideProps = { language: Language; lines: Line[]; at: number; size: number; onPick: Pick };
+type SideProps = Tapping & { language: Language; lines: Line[]; at: number; size: number };
 
-function Side({ language, lines, at, size, onPick }: SideProps) {
+function Side({ language, lines, at, size, tapped, onTap }: SideProps) {
   const isFrench = language === 'fr';
   const name = isFrench ? 'French' : 'English';
   const isSaid = useNarrationPart(() => saidNow()?.language === language);
@@ -104,6 +105,22 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
     latest.current = number;
   }, [at, last.row, isFollowing, size, room.height, start, number]);
 
+  // What belongs to a word that was tapped on the other side comes into view.
+  const seen = useRef(new Set<string>());
+  const [onSeen] = useState(() => ({ viewableItems }: { viewableItems: { item: Line }[] }) => {
+    seen.current = new Set(viewableItems.map(({ item }) => item.id));
+  });
+  const shownTap = useRef<Tapped | null>(null);
+  useEffect(() => {
+    const to = tapped?.line;
+    if (!tapped || to === undefined || tapped.tap.side === language || shownTap.current === tapped) return;
+    if (to < start) return addAbove();
+    shownTap.current = tapped;
+    if (!lines[to] || seen.current.has(lines[to].id)) return;
+    setFollowing(false);
+    list.current?.scrollToIndex({ index: to - start, animated: true, viewPosition: 0.5 });
+  }, [tapped, language, lines, start, addAbove]);
+
   return (
     <View style={styles.fill}>
       <Box
@@ -123,7 +140,9 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
           data={shown}
           maintainVisibleContentPosition={keepsPlace}
           onStartReached={() => !isFollowing && addAbove()}
-          extraData={`${at} ${start}`}
+          extraData={tapped}
+          onViewableItemsChanged={onSeen}
+          viewabilityConfig={wellSeen}
           keyExtractor={({ id }) => id}
           initialNumToRender={8}
           windowSize={5}
@@ -149,7 +168,8 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
                 isHere={index === at}
                 isLast={lines[index + 1]?.para !== item.para}
                 size={size}
-                onPick={onPick}
+                tapped={tapped?.line === index ? tapped : null}
+                onTap={onTap}
               />
             );
           }}
@@ -159,7 +179,7 @@ function Side({ language, lines, at, size, onPick }: SideProps) {
   );
 }
 
-type RowProps = {
+type RowProps = Tapping & {
   language: Language;
   line: Line;
   number: number;
@@ -167,10 +187,9 @@ type RowProps = {
   /** The last of its paragraph. */
   isLast: boolean;
   size: number;
-  onPick: Pick;
 };
 
-const Row = memo(function Row({ language, line, number, isHere, isLast, size, onPick }: RowProps) {
+const Row = memo(function Row({ language, line, number, isHere, isLast, size, tapped, onTap }: RowProps) {
   const theme = useTheme();
   const found = useTranslation(line.text, line.language);
   const isOver = found !== undefined;
@@ -188,6 +207,7 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, on
   });
   const own = lineOn(language, line, found);
   const isFrench = language === 'fr';
+  const taps = useMemo(() => (found ? tapsOn(found, language) : []), [found, language]);
   const color = line.isSkipped ? theme.muted : theme.text;
   return (
     <View
@@ -200,11 +220,12 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, on
           color={color}
           size={size}
           lined={isFrench ? found?.words.filter(({ card }) => card) : undefined}
-          lit={lit === '' ? [] : lit.split(',').map(rangeIn)}
-          words={isFrench ? (found?.words ?? []) : []}
-          onWord={(word) => found && onPick(found, word, number)}
-          // The French words open their meanings, and that has a key to read from there.
-          onPress={isFrench ? undefined : () => sayFrom(number, saidNow()?.language ?? 'en')}
+          lit={[
+            ...(lit === '' ? [] : lit.split(',').map(rangeIn)),
+            ...(tapped ? tapLight(tapped, language) : []),
+          ]}
+          taps={taps}
+          onTap={(tap) => found && onTap({ found, tap, line: number })}
         />
       ) : (
         <Words color={theme.muted}>{found === null ? 'This one couldn’t be translated.' : '…'}</Words>
@@ -212,6 +233,8 @@ const Row = memo(function Row({ language, line, number, isHere, isLast, size, on
     </View>
   );
 });
+/** More than half of a line has to show. */
+const wellSeen = { itemVisiblePercentThreshold: 60 };
 const rangeIn = (text: string) => {
   const [from, to] = text.split(' ').map(Number);
   return { from, to };

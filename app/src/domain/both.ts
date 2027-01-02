@@ -2,6 +2,7 @@
 
 import type { Language } from './language';
 import { wordsOf, type Line } from './text';
+import { matchOf } from './taps';
 import type { Translation } from './translation';
 
 type Range = { from: number; to: number };
@@ -43,9 +44,5 @@ export function litOn(
   const own = lineOn(said, line, found)?.words[word];
   if (!own) return [];
   if (side === said) return [{ from: own.from, to: own.to }];
-  if (!found) return [];
-  const [here, there] =
-    side === 'fr' ? [found.frenchPieces, found.englishPieces] : [found.englishPieces, found.frenchPieces];
-  const phrases = there.filter(({ from, to }) => from < own.to && to > own.from).map(({ phrase }) => phrase);
-  return here.filter(({ phrase }) => phrases.includes(phrase)).map(({ from, to }) => ({ from, to }));
+  return found ? matchOf(found, said, own) : [];
 }

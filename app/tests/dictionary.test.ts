@@ -4,7 +4,9 @@ import { join } from 'path';
 
 import { Dictionary, kindOf } from '@/domain/dictionary';
 import type { Mark } from '@/domain/phrases';
-import { placesToMark, translationOf, wordsOf } from '@/domain/translation';
+import { wordsOf } from '@/domain/expressions';
+import { tapLight, tapsOn } from '@/domain/taps';
+import { briefOf, placesToMark, translationOf } from '@/domain/translation';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
 
@@ -69,11 +71,12 @@ test('no word is left without a meaning, also when the translator has no single 
     répète: 'repeat',
     Boréal: 'Boréal',
     nous: 'us',
+    // Word for word. Its popup says that it became "takes" here.
     embarque: 'board',
     Orla: 'Orla',
     Finch: 'Finch',
     signe: 'sign',
-    'bande dessinée': 'comic book',
+    'bande dessinée': 'strip drawn',
   });
   const one = (name: string) => words.find(({ word }) => word === name)!;
   expect(one('nous').here).toBe('us');
@@ -84,29 +87,121 @@ test('no word is left without a meaning, also when the translator has no single 
 
 test('an expression and "ne … pas" have one color, also when the translator only names a part', () => {
   const french = 'Mémoires d’une famille : parce que la vie n’est pas toujours un jeu, à travers de siècles';
-  const { frenchPieces, englishPieces, words } = found(
-    french,
-    'Memoirs of a family: because life is not always a game, through centuries',
-    [
-      ['que', 'because'],
-      ['vie', 'life'],
-      ['est', 'is'],
-      ['pas', 'not'],
-      ['travers', 'through'],
-      ['siècles', 'centuries'],
-    ],
-  );
+  const english = 'Memoirs of a family: because life is not always a game, through centuries';
+  const { frenchPieces, englishPieces, words } = found(french, english, [
+    ['que', 'because'],
+    ['vie', 'life'],
+    ['est', 'is'],
+    ['pas', 'not'],
+    ['travers', 'through'],
+    ['siècles', 'centuries'],
+  ]);
   const inColor = (name: string) => {
     const at = french.indexOf(name);
     return frenchPieces.find(({ from, to }) => from <= at && at + name.length <= to)?.phrase;
   };
-  expect(inColor('parce que')).toBe(englishPieces[0].phrase);
+  const inEnglish = (name: string) =>
+    englishPieces.find(({ from, to }) => english.slice(from, to) === name)?.phrase;
+  expect(inColor('parce que')).toBe(inEnglish('because'));
   expect(inColor('n’')).toBe(inColor('pas'));
   expect(inColor('à travers')).toBeDefined();
-  // What isn't known stays plain.
-  expect(inColor('la')).toBeUndefined();
-  expect(inColor('de')).toBeUndefined();
+  // "La vie" is just "life", and "de siècles" is "centuries".
+  expect(inColor('la vie')).toBe(inColor('vie'));
+  expect(inColor('de siècles')).toBe(inColor('siècles'));
+  expect(words.find(({ word }) => word === 'la')?.here).toBe(null);
+  // The translator said nothing about these, and both sides have one that means the same.
+  expect(inColor('toujours')).toBe(inEnglish('always'));
+  expect(inColor('famille')).toBe(inEnglish('a family'));
   expect(words.find(({ word }) => word === 'parce que')?.here).toBe('because');
+});
+
+test('a word has the same color in the sentence and word by word, and the longest expression wins', () => {
+  const french = 'Un coup d’essai qui a tout du coup de maître…';
+  const { frenchPieces, words } = found(french, 'A trial that has definitely mastered everything...', [
+    ['Un', 'A'],
+    ['essai', 'trial'],
+    ['qui', 'that'],
+    ['a', 'has definitely'],
+    ['maître', 'mastered'],
+    ['tout', 'everything'],
+  ]);
+  expect(words.map(({ word }) => word)).toEqual([
+    'Un',
+    'coup d’essai',
+    'qui',
+    'a',
+    'tout',
+    'du',
+    'coup de maître',
+  ]);
+  const colors = frenchPieces.map(({ from, to, phrase }) => [french.slice(from, to), phrase]);
+  expect(colors).toEqual([
+    ['Un', 0],
+    ['coup d’essai', 1],
+    ['qui', 2],
+    ['a', 3],
+    ['tout', 4],
+    ['du coup de maître', 5],
+  ]);
+  for (const { from, to, phrase } of words)
+    for (let at = from; at < to; at++)
+      expect(frenchPieces.find((one) => one.from <= at && at < one.to)?.phrase).toBe(phrase);
+  const parts = (text: string) => wordsOf(text, dictionary).map(({ word }) => word);
+  expect(parts('La ferme est loin.')).toEqual(['La', 'ferme', 'est', 'loin']);
+  expect(parts('Il donne un coup.')).toEqual(['Il', 'donne', 'un', 'coup']);
+  expect(parts('Un peu de thé, du coup.')).toEqual(['Un peu', 'de', 'thé', 'du coup']);
+});
+
+test('under a word stands what it means word for word, and never how it is used', () => {
+  const { words, frenchPieces, englishPieces } = found(
+    'Il y a des vies, et elle ne rit plus.',
+    'There are lives, and she no longer laughs.',
+    [
+      ['vies', 'lives'],
+      ['plus', 'no longer'],
+      ['rit', 'laughs'],
+    ],
+  );
+  const short = Object.fromEntries(words.map((one) => [one.word, one.short]));
+  expect(short).toMatchObject({ 'Il y a': 'there is', vies: 'life', plus: 'no longer' });
+  const literal = (text: string, name: string) =>
+    found(text, '', []).words.find(({ word }) => word === name)?.short;
+  expect(literal('Un coup d’essai.', 'coup d’essai')).toMatch(/^stroke of (trial|test|try)$/);
+  expect(literal('Il donne un coup.', 'coup')).toBe('stroke');
+  expect(literal('Il est parti parce que tu es là.', 'parce que')).toBe('because');
+  // Words that say by themselves what they mean together aren't an expression.
+  expect(literal('Elle est en colère.', 'colère')).toBe('anger');
+  expect(literal('Une tasse de thé.', 'tasse')).toBe('cup');
+  expect(literal('C’est ta mère.', 'mère')).toBe('mother');
+  expect(literal('J’en ai deux.', 'en')).toBe('of it');
+  expect(literal('Viens s’il te plaît.', 's’il te plaît')).toBe('if he you pleases');
+  expect(literal('Une pomme de terre.', 'pomme de terre')).toBe('apple of earth');
+  expect(literal('Il habite en Chine.', 'Chine')).toBe('Chine');
+  // Every word has a color, and here all of the English too.
+  expect(frenchPieces.map(({ phrase }) => phrase)).toEqual([0, 1, 2, 3, 4, 5, 4]);
+  expect(englishPieces).toHaveLength(6);
+});
+
+test('a phrase has each of its words in its popup, and knows which one was tapped', () => {
+  const text = 'C’est un coup d’essai.';
+  const one = found(text, 'It is a first try.', [['essai', 'first try']]);
+  const phrase = one.words.find(({ word }) => word === 'coup d’essai')!;
+  expect(phrase.here).toBe('first try');
+  expect(phrase.inside.map(briefOf)).toEqual([
+    { base: null, text: expect.stringMatching(/^stroke, /) },
+    { base: 'de', text: 'of, from' },
+    { base: null, text: expect.stringMatching(/^trial, /) },
+  ]);
+  // A tap on "essai" lights the whole phrase, and reading on starts at "essai".
+  const tap = tapsOn(one, 'fr').find(({ from }) => from === text.indexOf('essai'))!;
+  expect(tap.word).toBe(phrase);
+  expect(tap.inside).toBe(phrase.inside[2]);
+  expect(tapLight({ found: one, tap }, 'fr')).toEqual([
+    expect.objectContaining({ from: text.indexOf('coup') }),
+  ]);
+  // The English has no single word for it, so none is marked.
+  expect(tapsOn(one, 'en').at(-1)).toMatchObject({ word: phrase });
+  expect(tapsOn(one, 'en').at(-1)!.inside).toBeUndefined();
 });
 
 test('the words around one tell a noun from a verb', () => {

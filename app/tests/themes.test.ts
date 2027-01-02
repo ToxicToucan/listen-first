@@ -30,7 +30,7 @@ test.each(themeIds)('%s can be read, and its light is easy to see', (id) => {
   expect(words.map(([color, on], at) => [at, contrast(color, on) >= (at === 9 ? 3 : 4.45)])).toEqual(
     words.map((_, at) => [at, true]),
   );
-  expect(new Set(theme.phrases).size).toBe(5);
+  expect(new Set(theme.phrases).size).toBe(7);
   for (const color of theme.phrases) expect(contrast(color, theme.phraseLit)).toBeGreaterThan(3);
   expect(contrast(theme.phraseLit, theme.surface)).toBeGreaterThan(1.12);
   // What is from the deck has to look different from the words around it.

@@ -2,6 +2,8 @@
 
 export const icons = {
   back: 'M0 4h1v2h-1zM1 3h1v4h-1zM2 2h1v6h-1zM3 1h1v8h-1zM4 4h7v2h-7z',
+  /** A row that leads further in. */
+  open: 'M3 0h2v1h-2zM4 1h2v1h-2zM5 2h2v1h-2zM6 3h2v3h-2zM5 6h2v1h-2zM4 7h2v1h-2zM3 8h2v1h-2z',
   play: 'M3 0h1v9h-1zM4 1h1v7h-1zM5 2h1v5h-1zM6 3h1v3h-1zM7 4h1v1h-1z',
   pause: 'M2 1h2v8h-2zM7 1h2v8h-2z',
   stop: 'M2 1h7v8h-7z',
