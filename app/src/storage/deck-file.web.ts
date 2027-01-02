@@ -8,7 +8,7 @@ const sample = (name: string) =>
   deckOf(name, [
     {
       names,
-      values: ['une histoire', 'story, history', 'Il raconte une histoire.', 'He is telling a story.'],
+      values: ['une histoire', 'story, history', 'Cette histoire finit bien.', 'This story ends well.'],
     },
     { names, values: ['répéter', 'to repeat', 'Tu peux répéter ?', 'Can you repeat that?'] },
     {
