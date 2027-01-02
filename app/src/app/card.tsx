@@ -13,6 +13,7 @@ import { narrator } from '@/state/desk';
 import { readStudy } from '@/state/study';
 import { Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
+import { Aside, Say } from '@/ui/say';
 import { gap, useTheme } from '@/ui/theme';
 import { useBrowsing } from '@/ui/use-store';
 import { hasMore, WordCard } from '@/ui/word-sheet';
@@ -104,42 +105,17 @@ export default function CardPage() {
 }
 
 function LessonBox({ lesson: { use, watch, memory, says } }: { lesson: Lesson }) {
-  const theme = useTheme();
   return (
     <Box title="Lesson" isMain>
       <View style={styles.lesson}>
         <Words>{use}</Words>
-        {says.map(({ french, literal, english }) => (
-          <View key={french} style={styles.say}>
-            <View style={styles.grow}>
-              <Words color={theme.heading}>{french}</Words>
-              {literal !== english && (
-                <Words kind="small" color={theme.muted}>
-                  {literal}
-                </Words>
-              )}
-              <Words>{english}</Words>
-            </View>
-            <Key icon="speaker" says={`Hear ${french}`} onPress={() => hear(french)} />
-          </View>
+        {says.map((say) => (
+          <Say key={say.french} {...say} onHear={hear} />
         ))}
         {watch !== '' && <Aside name="Watch out" text={watch} />}
         {memory !== '' && <Aside name="To remember it" text={memory} />}
       </View>
     </Box>
-  );
-}
-
-/** Set apart by a line, so it is found at a glance. */
-function Aside({ name, text }: { name: string; text: string }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.aside, { borderColor: theme.accent }]}>
-      <Words kind="small" color={theme.muted}>
-        {name}
-      </Words>
-      <Words>{text}</Words>
-    </View>
   );
 }
 
@@ -182,10 +158,7 @@ function useSwipeAside(onSwipe: (step: 1 | -1) => void) {
 
 const styles = StyleSheet.create({
   all: { gap: gap.lg },
-  grow: { flex: 1 },
   place: { marginVertical: -gap.sm },
   card: { borderWidth: 2, padding: gap.md, gap: gap.sm },
   lesson: { padding: gap.md, gap: gap.md },
-  aside: { borderLeftWidth: 4, paddingLeft: gap.md },
-  say: { flexDirection: 'row', alignItems: 'center', gap: gap.sm },
 });
