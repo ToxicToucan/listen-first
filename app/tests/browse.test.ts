@@ -103,7 +103,7 @@ test('a word has the signs of how it sounds, by what it is in its sentence, and 
   expect(of('couvent', 'v')).toBe('kuv');
   expect(of('couvent')).toBe(undefined);
   expect(of('rêves')).toBe('ʁɛv');
-  expect(of('pas de mot')).toBe(undefined);
+  expect(of('pas de brol')).toBe(undefined);
   // Only the signs that the lessons explain.
   const all = new Set(sounds.replace(/^[^\t]*\t/gm, '').replace(/[a-z]:/g, ''));
   const known = new Set([...allSigns.join(''), ' ', '\t', '\n']);

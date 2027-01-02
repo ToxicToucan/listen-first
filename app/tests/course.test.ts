@@ -10,9 +10,11 @@ import { Dictionary } from '@/domain/dictionary';
 import { allSigns, plainSpelling } from '@/domain/sound';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
-const names = /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit|mamie)$/;
+const names =
+  /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit|mamie|jeanne|paul|léa|canadien|métro)$/;
 /** Right, but the dictionary has no entry of its own for them. */
-const unlisted = /^(?:vieil|aujourd’hui|quelqu’un)$/;
+const unlisted =
+  /^(?:vieil|aujourd’hui|quelqu’un|férié|finissiez|jusqu’|c’est-à-dire|(?:[ts]ien|[nv]ôtre)s?)$/;
 /** It only has these as a form of the man. */
 const onlyForms = /^(?:cousine|voisine|plus)$/;
 /** Single letters, which are said as the sound they stand for, and what “à le” became. */
@@ -22,10 +24,10 @@ const wordsIn = (french: string) =>
   french
     .toLowerCase()
     .replace(/états-unis/g, 'étatsunis')
-    .replace(/(?<!aujourd|quelqu)’/g, '’ ')
+    .replace(/(?<!aujourd|quelqu|(?<!\p{L})c(?=’est-à-dire))’/gu, '’ ')
     .replace(/-t-(?=il)/g, ' ')
     .replace(/-(?=(?:vous|ce|ci|là|moi|toi|le|lui|y|il)(?!\p{L}))/gu, ' ')
-    .match(/aujourd’hui|quelqu’un|[\p{L}]+(?:-\p{L}+)*’?/gu)!
+    .match(/aujourd’hui|quelqu’un|c’est-à-dire|[\p{L}]+(?:-\p{L}+)*’?/gu)!
     .map((word) => word.replace('étatsunis', 'états-unis'));
 const frenchIn = (part: Part): string[] =>
   part.kind === 'said'
@@ -48,12 +50,13 @@ const whole: Record<string, string> = {
   't’': 'te',
 };
 const plain = (word: string) => whole[word] ?? word;
-/** Shapes that follow a rule of the first lessons: one more, a she, and the persons of a verb on -er. */
+/** Shapes that follow a rule of the first lessons: one more, a she, and the shapes of a verb on -er. */
 const bases = (word: string) => [
   word,
   word.replace(/[sx]$/, ''),
+  word.replace(/t$/, 's'),
   word.replace(/es?$/, ''),
-  word.replace(/(?:es?|ez)$/, 'er'),
+  word.replace(/(?:es?|ez|ée?s?|ons|ai[st]|aient)$/, 'er'),
 ];
 
 test('every lesson has an id of its own, and they follow each other', () => {
@@ -120,6 +123,7 @@ test('the small word before a thing has the right group', () => {
           .map(({ gender }) => gender);
         if (
           group[word] &&
+          !/^(?:me|te|nous|vous)$/.test(all[at - 1] ?? '') &&
           !onlyForms.test(all[at + 1] ?? '') &&
           genders.length > 0 &&
           !genders.some((one) => one === group[word] || one === 'b' || !one)
