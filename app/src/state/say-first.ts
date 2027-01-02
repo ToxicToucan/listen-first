@@ -47,11 +47,14 @@ export const sayFirst = store<SayFirst>({
 });
 export const sayFirstSample = 'say first';
 
-/** The phrase in both languages. Undefined while it is being translated, and null when that isn't possible. */
-export function filled(phrase: Phrase | undefined): Phrase | null | undefined {
+/**
+ * The phrase in both languages. Undefined while it is being translated, and null when that isn't possible.
+ * A page has to give what is known, or its first answer is kept.
+ */
+export function filled(phrase: Phrase | undefined, known = translating.get()): Phrase | null | undefined {
   if (!phrase?.line) return phrase ?? null;
   const { text, language } = phrase.line;
-  const found = translationIn(translating.get(), text, language);
+  const found = translationIn(known, text, language);
   return found ? { ...phrase, english: found.english, french: found.french } : found;
 }
 

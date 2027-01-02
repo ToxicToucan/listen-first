@@ -43,7 +43,8 @@ export default function SayFirstPage() {
   const { from, what, wait, isTwice, phrases, at } = useSayFirst();
   const { deck } = useDeck();
   const { doc } = useDesk();
-  const { state } = useTranslating();
+  const known = useTranslating();
+  const { state } = known;
   useEffect(() => {
     void openSayFirst();
     return () => narrator.letGo();
@@ -52,7 +53,7 @@ export default function SayFirstPage() {
   const isPlaying = useNarrationPart(({ sample }) => sample === sayFirstSample);
   const isQuiet = useNarrationPart(({ isSampleQuiet }) => isSampleQuiet);
   const isHeard = useNarrationPart(isAnswered);
-  const phrase = filled(phrases?.[at]);
+  const phrase = filled(phrases?.[at], known);
   // A look at the answer is only for the phrase it was asked for.
   const [shown, setShown] = useState(-1);
   const isShown = isHeard || shown === at;
