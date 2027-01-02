@@ -1,10 +1,8 @@
 /** A whole text in French and in English. Both go along with the voice, whichever of them is said. */
 
-import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { shareKnown } from '@/domain/known';
 import { lineOn, litOn } from '@/domain/both';
 import type { Language } from '@/domain/language';
 import { tapLight, tapsOn, type Tapped } from '@/domain/taps';
@@ -15,6 +13,7 @@ import { getReady, lineNow, saidNow, stopSaying } from '@/state/whole';
 
 import { useListPart } from './list-part';
 import { Key, Words } from './parts';
+import { ShareKey } from './share-key';
 import { gap, useTheme } from './theme';
 import { useRows } from './rows';
 import {
@@ -28,7 +27,6 @@ import {
   type Using,
 } from './translation-view';
 import { useDesk, useNarrationPart } from './use-desk';
-import { usePageWords } from './page-words';
 import { useExtras, useTranslation } from './use-store';
 
 /** Smaller than this nobody can read it. */
@@ -316,20 +314,6 @@ function Side({ language, lines, at, size, onHear, jumps, used, onUse, isPaged, 
         />
       </UsedBox>
     </View>
-  );
-}
-
-/** How much of the page is known. A tap shows its words. */
-function ShareKey({ isSmall }: { isSmall: boolean }) {
-  const { found } = usePageWords();
-  if (!found || found.all === 0) return null;
-  const share = shareKnown(found);
-  return (
-    <Key
-      label={isSmall ? `${share}%` : `${share}% known`}
-      says={`You know ${share}% of this page. Shows its words`}
-      onPress={() => router.push('/known')}
-    />
   );
 }
 

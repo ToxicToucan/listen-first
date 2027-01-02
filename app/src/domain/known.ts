@@ -52,7 +52,9 @@ export function baseIn({ word, meaning, base }: StudyWord, dictionary: Dictionar
 
 export const marksOf = (words: StudyWord[], dictionary: Dictionary | null): Marks =>
   new Map(
-    words.map((word): [string, Mark] => [baseIn(word, dictionary), word.isKnown ? 'known' : 'learning']),
+    words
+      .filter(({ isSentence }) => !isSentence)
+      .map((word): [string, Mark] => [baseIn(word, dictionary), word.isKnown ? 'known' : 'learning']),
   );
 
 export type PageWord = { base: string; meaning: string; times: number; mark: Mark };
@@ -102,6 +104,14 @@ export function wordsOn(texts: string[], dictionary: Dictionary, marks: Marks): 
   const words = [...found.values()].filter(({ times }) => times > 0).sort((a, b) => b.times - a.times);
   return { all, known: count.known, learning: count.learning, words };
 }
+/**
+ * The most useful first: what the text says most often, and then what is common anywhere. `rankOf` gives the place
+ * in a list of common words.
+ */
+export const usefulFirst = (words: PageWord[], rankOf: (base: string) => number | undefined): PageWord[] => {
+  const place = ({ base }: PageWord) => rankOf(base) ?? Infinity;
+  return [...words].sort((a, b) => b.times - a.times || (place(a) === place(b) ? 0 : place(a) - place(b)));
+};
 /** Whole numbers, so that all of it is only said when it is all of it. */
 export const shareKnown = ({ all, known }: PageWords): number =>
   all === 0 ? 0 : Math.floor((known / all) * 100);

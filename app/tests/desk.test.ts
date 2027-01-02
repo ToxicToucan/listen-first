@@ -21,8 +21,10 @@ import {
   removeDoc,
   takeFile,
   takeFiles,
+  takeLink,
   takePage,
   takeText,
+  takeWanted,
   takeWritten,
   toggleNext,
   translateBegin,
@@ -283,6 +285,28 @@ test('a star makes a voice a favorite, and a second tap takes it away', () => {
   expect(getDesk().favorites).not.toContain('phonon/maeve');
   turnFavorite('pokka/clara');
   expect(getDesk().favorites).toContain('pokka/clara');
+});
+
+test('French from another app opens on Translate while French is on, and English is read', async () => {
+  const share = async (text: string) => {
+    takeLink(`altervox://shared?text=${encodeURIComponent(text)}`);
+    await new Promise((done) => setTimeout(done, 20));
+  };
+  const french = 'Le chat dort dans la cuisine. Il ne veut pas sortir ce matin.';
+  await share(french);
+  expect(takeWanted()).toBe('/read');
+  changeExtras({ french: true });
+  await share(french);
+  expect(takeWanted()).toEqual({ pathname: '/translate', params: { line: 0 } });
+  expect(texts()[0]).toBe('Le chat dort dans la cuisine.');
+  expect(narrator.now.status).not.toBe('playing');
+  await share('The cat sleeps in the kitchen. It does not want to go out.');
+  expect(takeWanted()).toBe('/read');
+  // What is pasted is read, in any language.
+  await takeText(french);
+  expect(takeWanted()).toBe('/read');
+  changeExtras({ french: false });
+  narrator.pause();
 });
 
 test('a text keeps its own speed, and the others keep theirs', async () => {

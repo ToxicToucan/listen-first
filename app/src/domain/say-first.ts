@@ -77,8 +77,8 @@ export type What = 'words' | 'sentences';
 
 /** The words that were kept. Those that are practiced next come first, and known ones stay out. */
 export function fromKept(words: StudyWord[], what: What, dictionary: Dictionary | null): Phrase[] {
-  return words
-    .filter(({ isKnown }) => !isKnown)
+  const asked = words
+    .filter(({ isKnown, isSentence }) => !isKnown && !(isSentence && what === 'words'))
     .sort((a, b) => a.due - b.due)
     .map((word) => ({
       english: what === 'words' ? askedOf(word.meaning, 1) : word.english,
@@ -87,6 +87,8 @@ export function fromKept(words: StudyWord[], what: What, dictionary: Dictionary 
       isLearning: word.known < 2,
     }))
     .filter(({ english, french }) => isSayable(english, french));
+  // Two words can be kept from one sentence, and that sentence by itself too.
+  return asked.filter(({ french }, at) => asked.findIndex((one) => one.french === french) === at);
 }
 
 /** The words of a deck. Two that are learned come between those that are new, which go on from `last`. */

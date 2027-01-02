@@ -11,6 +11,7 @@ import { baseOf } from '@/domain/known';
 import type { Language } from '@/domain/language';
 import { addedBy, merged } from '@/domain/merged';
 import { plainSpelling } from '@/domain/sound';
+import { verbTable } from '@/domain/verbs';
 import { soundOfWord } from '@/domain/word-sounds';
 import { briefOf, meaningsIn, type Meaning, type Translation } from '@/domain/translation';
 import { browsing, lessonFor, pageFor } from '@/state/browsing';
@@ -19,6 +20,7 @@ import { buzz } from '@/state/buzz';
 import { narrator } from '@/state/desk';
 import { isKept, keepWord } from '@/state/study';
 
+import { KeepSentence } from './keep-sentence';
 import { MarkKeys } from './mark-keys';
 import { Icon, Key, Words } from './parts';
 import { Signs } from './signs';
@@ -210,6 +212,9 @@ function Entries({
   // On its own page it is already.
   const page = part ? null : pageFor(word);
   const hasLesson = !!page && !!lessonFor(nameOf(page.shown[page.at]));
+  const first = entries[0];
+  const verb =
+    !part && first?.kind === 'v' && books && verbTable(first.base, books.dictionary) ? first.base : null;
   const isOurs = card?.isOurs;
   const cardColor = isOurs ? theme.onBar : theme.onBarDeck;
   const deckName = isOurs ? 'Alter Vox' : ((card && deckWith(card)?.file.name) ?? 'Your deck');
@@ -348,7 +353,16 @@ function Entries({
             icon="play"
             label={side === 'en' ? 'Read on in English' : 'Read on from here'}
             onPress={onRead}
-            style={styles.grow}
+            style={styles.wide}
+          />
+        )}
+        {/* On a page of its own there is no sentence. */}
+        {!part && found.words.length > 1 && <KeepSentence found={found} />}
+        {verb && (
+          <Key
+            label="Tenses"
+            says={`All tenses of ${verb}`}
+            onPress={() => router.push({ pathname: '/verb', params: { verb } })}
           />
         )}
         {page && (
@@ -411,6 +425,7 @@ const styles = StyleSheet.create({
   kept: { opacity: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   grow: { flex: 1 },
+  wide: { flexGrow: 1 },
   example: { flexDirection: 'row', alignItems: 'center', gap: gap.sm, paddingRight: 3 },
   back: { flexDirection: 'row', marginBottom: gap.sm },
   one: {
@@ -426,7 +441,7 @@ const styles = StyleSheet.create({
   tapped: { borderLeftWidth: 8, paddingLeft: gap.sm },
   strong: { fontWeight: '700' },
   picture: { width: 84, height: 84, borderWidth: 2 },
-  read: { flexDirection: 'row', gap: gap.sm, marginRight: 3, marginBottom: 3 },
+  read: { flexDirection: 'row', flexWrap: 'wrap', gap: gap.sm, marginRight: 3, marginBottom: 3 },
   sounds: { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap.md, marginTop: -4 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });

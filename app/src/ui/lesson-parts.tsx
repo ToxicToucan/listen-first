@@ -216,7 +216,8 @@ type WordLineProps = {
   lit: Side | null;
   onPress: () => void;
 };
-function WordLine({ french, english, note, signs, lit, onPress }: WordLineProps) {
+/** A word with its English and its sound, both ways. A tap says it. */
+export function WordLine({ french, english, note, signs, lit, onPress }: WordLineProps) {
   const theme = useTheme();
   const look = (side: Side) => lit === side && { backgroundColor: theme.word, color: theme.onWord };
   return (

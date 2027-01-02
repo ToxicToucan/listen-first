@@ -15,7 +15,7 @@
 | Comics | Bubbles in order, manga, French bubbles in English | Open |
 | Translate | Matching colors, Literal, words under words, the whole text in both languages | In use. File 110 is open |
 | Words | Dictionary, sound in two spellings, Anki decks, My words, Say it first, New, Learning and Known | A real deck works. The rest is open |
-| Lessons | 193 lessons from A1 to B2, 1,000 lessons for single words | Open. No French speaker has read them |
+| Lessons | 193 lessons from A1 to B2, 36 stories, verbs in all tenses, Today's French on Home, 1,000 lessons for single words | Open. No French speaker has read them |
 
 ## Being made
 
@@ -48,17 +48,17 @@ Deleting the app deletes everything, and a new copy with another signature start
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
 | A7 | B1 and B2 lessons | L | Built, not on the iPhone yet | |
-| A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | Approved 2 January 2027 | Next |
+| A8 | Today's French: the words that are due, the next lesson and something short to hear. No streaks or scores | M | Built, not on the iPhone yet | |
 | A9 | Real French speech with its text | M | Built, not on the iPhone yet | |
 | A10 | Recording yourself and comparing | S | Built, not on the iPhone yet | |
-| A11 | Stories by level, with few new words | M | Approved 2 January 2027 | Next |
+| A11 | Stories by level, with few new words | M | Built, not on the iPhone yet | |
 | A12 | A reading list of free books and articles, sorted by known words | M | New | Soon |
-| A13 | How much of a text is known, before it starts, and its most useful new words | S | Approved 2 January 2027 | Next |
-| A14 | Verb tables by tense, with meaning and sound | M | Approved 2 January 2027 | Next |
+| A13 | How much of a text is known, before it starts, and its most useful new words | S | Built, not on the iPhone yet | |
+| A14 | Verb tables by tense, with meaning and sound | M | Built, not on the iPhone yet | |
 | A15 | From a sentence to the lesson that explains it | M | New | Soon |
 | A16 | Words that sound nearly the same, by ear | S | New | Soon |
 | A17 | Everyday speech beside written French, in Translate | M | New | Soon |
-| A18 | Save a whole sentence, for Say it first too | S | Approved 2 January 2027 | Next |
+| A18 | Save a whole sentence, for Say it first too | S | Built, not on the iPhone yet | |
 | A19 | Small writing prompts | S | Offered | Later |
 | A20 | From own English to French in the same colors | M | New | Later |
 | A21 | A French speaker reads the lessons | S | New, may cost money | Soon |
@@ -72,7 +72,7 @@ Deleting the app deletes everything, and a new copy with another signature start
 | A24 | Past translations, with a star for some | S | New | Soon |
 | A25 | A photo translated in place | M | New | Soon |
 | A26 | Put a wrong match right, and remember it | M | New | Later |
-| A27 | Share a French text straight to Translate | S | Approved 2 January 2027 | Next |
+| A27 | Share a French text straight to Translate | S | Built, not on the iPhone yet | |
 
 ### Listening
 
@@ -127,7 +127,7 @@ Deleting the app deletes everything, and a new copy with another signature start
 | # | Idea | Size | Status | Advice |
 |---|---|---|---|---|
 | A56 | A short first tour that can be skipped | S | New | Soon |
-| A57 | With French on, Home starts with today's French and the last text | S | New | With A8 |
+| A57 | With French on, Home starts with today's French and the last text | S | New | Today's French is a box under the French keys now. The order of Home is as it was |
 | A58 | One more readable font | S | Listed | Later |
 | A59 | A full check with VoiceOver and large text | M | New | Before others use it |
 

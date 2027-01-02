@@ -17,6 +17,7 @@ import {
   type Section,
 } from '@/domain/doc';
 import { backupEnding } from '@/domain/backup';
+import { languageOf } from '@/domain/language';
 import { Listeners } from '@/domain/listeners';
 import { withSayings } from '@/domain/sayings';
 import {
@@ -192,7 +193,12 @@ function set(change: Partial<Desk>) {
 
 /** Which page of the app should show. The layout goes there, as soon as it can. */
 type Wanted =
-  '/read' | '/recording' | '/voices' | '/backup' | { pathname: '/web'; params: { address: string } };
+  | '/read'
+  | '/recording'
+  | '/voices'
+  | '/backup'
+  | { pathname: '/translate'; params: { line: number } }
+  | { pathname: '/web'; params: { address: string } };
 let wanted: Wanted | null = null;
 const openers = new Listeners();
 export const onWanted = openers.add;
@@ -814,6 +820,24 @@ export async function takeToTranslate(text: string): Promise<void> {
     isForTranslate = false;
   }
 }
+/** What another app shared opens on Translate when it is French, and French is switched on. */
+let isShared = false;
+async function takeFromShare(take: () => Promise<void>): Promise<void> {
+  isShared = true;
+  try {
+    await take();
+  } finally {
+    isShared = false;
+  }
+}
+const isInFrench = (chapters: Paragraph[][]) =>
+  languageOf(
+    chapters
+      .flat()
+      .map(({ text }) => text)
+      .join('\n')
+      .slice(0, 5000),
+  ) === 'fr';
 
 /** What is being written, and the text in Recent it is, once it was heard. */
 export type Draft = { text: string; doc: string | null };
@@ -882,7 +906,9 @@ async function takeParagraphs(
   const target = isAdding ? desk.doc : null;
   const isFull = target ? await addTo(target, sections) : false;
   if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
-  const waits = !isForTranslate && isLater();
+  const goesToTranslate = isShared && extras.get().french && isInFrench(chapters);
+  const staysQuiet = isForTranslate || goesToTranslate;
+  const waits = !staysQuiet && isLater();
   if (!waits) turn += 1;
   const letters = sections.flatMap((one) => one.paragraphs).reduce((sum, { text }) => sum + text.length, 0);
   const doc: Doc = {
@@ -907,7 +933,11 @@ async function takeParagraphs(
   set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
   soundFor(doc.id);
-  if (!isForTranslate) {
+  if (goesToTranslate) {
+    isWaitingFor = false;
+    show({ pathname: '/translate', params: { line: 0 } });
+  }
+  if (!staysQuiet) {
     narrator.play();
     show('/read');
   }
@@ -1717,8 +1747,9 @@ export async function lookForShared(): Promise<void> {
   const all = await takeShared().catch(() => []);
   for (const { files, url, text, title } of all) {
     if (files.length > 0) await takeFiles(files);
-    else if (text && !(url && text.length < 300)) await takeText(text, title ?? undefined);
-    else if (url) await takeAddress(url);
+    else if (text && !(url && text.length < 300))
+      await takeFromShare(() => takeText(text, title ?? undefined));
+    else if (url) await takeFromShare(() => takeAddress(url));
   }
 }
 
@@ -1744,9 +1775,9 @@ export function takeLink(link: string): boolean {
   const said = new URLSearchParams(shared[1] ?? '');
   const text = said.get('text');
   const url = said.get('url');
-  if (text && text.length >= 300) void takeText(text);
-  else if (url) void takeAddress(url);
-  else if (text) void takeText(text);
+  if (text && text.length >= 300) void takeFromShare(() => takeText(text));
+  else if (url) void takeFromShare(() => takeAddress(url));
+  else if (text) void takeFromShare(() => takeText(text));
   else void lookForShared();
   return true;
 }

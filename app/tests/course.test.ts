@@ -3,8 +3,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { allLessons, course, lessonAfter } from '@/domain/course';
-import { joined, type Part } from '@/domain/course/build';
+import { allLessons, course, lessonAfter, levels } from '@/domain/course';
+import { joined, type Lesson, type Part, type Unit } from '@/domain/course/build';
+import { newIn, stories } from '@/domain/course/stories';
 import { segmentsOf, spokenOf } from '@/domain/course/spoken';
 import { Dictionary } from '@/domain/dictionary';
 import { allSigns, plainSpelling } from '@/domain/sound';
@@ -59,6 +60,21 @@ const bases = (word: string) => [
   word.replace(/(?:es?|ez|ée?s?|ons|ai[st]|aient)$/, 'er'),
 ];
 
+type Any = Lesson & { after?: Unit };
+/** Each story stands after the last lesson of its unit. */
+const withStories: Any[] = allLessons.flatMap((lesson): Any[] => [
+  lesson,
+  ...stories.filter(({ after }) => after.lessons.at(-1) === lesson),
+]);
+
+test('every level has stories, each with few new words', () => {
+  expect(withStories).toHaveLength(allLessons.length + stories.length);
+  expect(new Set(stories.map(({ id }) => id)).size).toBe(stories.length);
+  for (const { units } of levels)
+    expect(stories.filter(({ after }) => units.includes(after)).length).toBeGreaterThan(3);
+  for (const tale of stories) expect([tale.id, newIn(tale) <= 4]).toEqual([tale.id, true]);
+});
+
 test('every lesson has an id of its own, and they follow each other', () => {
   expect(new Set(allLessons.map(({ id }) => id)).size).toBe(allLessons.length);
   expect(lessonAfter(allLessons[0])).toBe(allLessons[1]);
@@ -68,17 +84,21 @@ test('every lesson has an id of its own, and they follow each other', () => {
 
 test('a sentence only has words that were taught before it, or in its lesson', () => {
   const known = new Set<string>();
+  const own = new Set<string>();
   const early: string[] = [];
-  for (const { id, parts } of allLessons) {
+  for (const { id, parts, after } of withStories) {
+    // A story only has its own new words on top of the lessons.
+    const teach = after ? own : known;
+    own.clear();
     for (const part of parts)
       if (part.kind !== 'said' && part.kind !== 'story')
         frenchIn(part)
           .flatMap(wordsIn)
-          .forEach((word) => known.add(plain(word)));
+          .forEach((word) => teach.add(plain(word)));
     for (const part of parts)
       if (part.kind === 'said')
         for (const word of frenchIn(part).flatMap(wordsIn))
-          if (!bases(plain(word)).some((one) => known.has(one)) && !names.test(word))
+          if (!bases(plain(word)).some((one) => known.has(one) || own.has(one)) && !names.test(word))
             early.push(`${id}: ${word}`);
   }
   expect(early).toEqual([]);
@@ -86,7 +106,7 @@ test('a sentence only has words that were taught before it, or in its lesson', (
 
 test('every French word is in the dictionary', () => {
   const odd = new Set<string>();
-  for (const { id, parts } of allLessons)
+  for (const { id, parts } of withStories)
     for (const word of parts.flatMap(frenchIn).flatMap(wordsIn))
       if (
         !names.test(word) &&
@@ -113,7 +133,7 @@ test('the small word before a thing has the right group', () => {
     ta: 'f',
     sa: 'f',
   };
-  for (const { id, parts } of allLessons)
+  for (const { id, parts } of withStories)
     for (const french of parts.flatMap(frenchIn)) {
       const all = wordsIn(french);
       all.forEach((word, at) => {
@@ -149,7 +169,7 @@ test('every lesson explains something, and has a line to remember it', () => {
 });
 
 test('a lesson is heard in the order of the page, French in French', () => {
-  for (const lesson of allLessons) {
+  for (const lesson of withStories) {
     const all = spokenOf(lesson);
     expect(all.map(({ part }) => part)).toEqual([...all.map(({ part }) => part)].sort((a, b) => a - b));
     // Every part is heard, and what is lit is what is said.
@@ -196,7 +216,7 @@ test('every sign for a sound is one of ours, and is heard in a word', () => {
 });
 
 test('the sound of every word in a list is known', () => {
-  const rows = allLessons.flatMap(({ parts }) =>
+  const rows = withStories.flatMap(({ parts }) =>
     parts.flatMap((part) => (part.kind === 'words' ? part.rows : [])),
   );
   expect(rows.filter(({ signs }) => !signs).map(({ fr }) => fr)).toEqual([]);

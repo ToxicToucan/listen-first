@@ -36,6 +36,7 @@ export default function Course() {
         isTall
         onPress={() => open(next)}
       />
+      <Key label="Stories, from A1 to B2" icon="open" onPress={() => router.push('/stories')} />
       {levels.map(({ name, about: whatFor, units }) => (
         <Fragment key={name}>
           <View style={styles.level}>

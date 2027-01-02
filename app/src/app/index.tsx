@@ -20,6 +20,7 @@ import { openTranslate } from '@/ui/strip';
 import { GoOnKey, Recent, RecentKeys } from '@/ui/recent';
 import { Beside, Sheet } from '@/ui/sheet';
 import { gap, useTheme } from '@/ui/theme';
+import { Today } from '@/ui/today';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
 
@@ -93,6 +94,7 @@ export default function Home() {
           ))}
         </View>
         <French />
+        <Today />
         <VoiceOffer />
         <UpNext desk={desk} />
         {desk.recent.length > 0 ? (

@@ -1176,7 +1176,7 @@ def _():
     home()
     tap("Open a website")
     time.sleep(2)
-    write("en.wikipedia.org/wiki/Lighthouse\n")
+    write("en.wikipedia.org/wiki/Lighthouse", isGoing=True)
     time.sleep(12)
     for _ in range(3):
         ui("swipe", 150, 450, 150, 150, "--duration", "0.3")

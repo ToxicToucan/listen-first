@@ -1,4 +1,4 @@
-/** Words that are kept for learning, and when each should come back. */
+/** Words and sentences that are kept for learning, and when each should come back. */
 
 export type StudyWord = {
   id: string;
@@ -15,6 +15,8 @@ export type StudyWord = {
   base?: string;
   /** Marked as known. It stays here for when that changes, and isn't practiced. */
   isKnown?: boolean;
+  /** A whole sentence. It is in `word` and `line`, and its English in `meaning` and `english`. */
+  isSentence?: boolean;
 };
 
 const day = 86_400_000;
@@ -34,7 +36,10 @@ export function cardsOf(words: StudyWord[]): string {
   const cell = (text: string) => text.replace(/[\t\r\n]+/g, ' ').replace(/</g, '&lt;');
   const rows = words
     .filter(({ isKnown }) => !isKnown)
-    .map(({ word, meaning, line, english }) => [word, meaning, line, english].map(cell).join('\t'));
+    // A sentence is the front of its card already.
+    .map(({ word, meaning, line, english, isSentence }) =>
+      [word, meaning, ...(isSentence ? ['', ''] : [line, english])].map(cell).join('\t'),
+    );
   return ['#separator:tab', '#html:true', '#columns:French\tEnglish\tSentence\tTranslation', ...rows].join(
     '\n',
   );

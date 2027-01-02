@@ -40,10 +40,12 @@ import { Field } from '@/ui/field';
 import { MyVoice } from '@/ui/my-voice';
 import { Page } from '@/ui/page';
 import { Box, Key, Words } from '@/ui/parts';
+import { KeepSentence } from '@/ui/keep-sentence';
 import { PasteKey } from '@/ui/paste';
 import { SendKeys } from '@/ui/send-keys';
 import { gap, useTheme } from '@/ui/theme';
 import { WordSheet } from '@/ui/word-sheet';
+import { ShareKey } from '@/ui/share-key';
 import { Track } from '@/ui/track';
 import { TranslationView, wideEnough, type BoxName, type Held } from '@/ui/translation-view';
 import { WholeView } from '@/ui/whole-view';
@@ -69,6 +71,7 @@ export default function Translate() {
   if (doc?.id !== docHere) {
     setDocHere(doc?.id);
     setLine(doc ? 0 : -1);
+    setGiven('');
   }
   const isReading = line >= 0 && !!lines[line] && !given;
   const isWhole = isReading && wantsWhole;
@@ -288,6 +291,8 @@ export default function Translate() {
       isPlaying={said !== ''}
       isLooping={loops && said !== ''}
       isAll={held.from <= sentence.from && held.to >= sentence.to}
+      // Only all of it has an English of its own.
+      whole={held.from === 0 && held.to >= heldText.trimEnd().length ? held.found : null}
       onPlay={() => playHeld(false)}
       onLoop={() => playHeld(true)}
       onStop={stop}
@@ -483,6 +488,12 @@ export default function Translate() {
             </View>
           </Box>
         )
+      )}
+      {found && (
+        <View style={styles.keys}>
+          {isReading && <ShareKey />}
+          <KeepSentence found={found} style={styles.grow} />
+        </View>
       )}
       {myVoice && found && <MyVoice key={`me ${text}`} french={found.french} />}
       <SendKeys text={text} language={language} />
