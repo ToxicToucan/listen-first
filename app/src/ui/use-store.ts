@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { extras } from '@/state/extras';
 import type { Store } from '@/state/store';
 import { marks } from '@/state/marks';
+import { browsing } from '@/state/browsing';
 import { decks } from '@/state/deck';
 import { study } from '@/state/study';
 import { translating, translationIn } from '@/state/translating';
@@ -23,3 +24,4 @@ export const useTranslation = (text: string, language: Language) => {
 export const useMarks = () => useStore(marks);
 export const useDeck = () => useStore(decks);
 export const useStudy = () => useStore(study);
+export const useBrowsing = () => useStore(browsing);

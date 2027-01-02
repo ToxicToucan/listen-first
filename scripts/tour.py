@@ -768,10 +768,27 @@ def _():
     tap("My words", 60)
     try:
         expect("Sample deck", 30)
-        expect("2 words")
+        expect("Look through all 2 words")
     finally:
         print("deck:", [label[:160] for label, _ in elements()], flush=True)
         shot("deck")
+    tap("Look through ")
+    expect("Find in French or English")
+    shot("deck-list")
+    tap("Random")
+    expect("More meanings", 30)
+    shot("deck-word")
+    here = find("Word 1 of 2")
+    tap("The next word" if here else "The word before")
+    expect("Word 2 of 2" if here else "Word 1 of 2")
+    frame = expect("More meanings")
+    step = 1 if here else -1  # A swipe to the right goes back, and one to the left goes on.
+    ui("swipe", 170 - 80 * step, int(frame["y"]), 170 + 80 * step, int(frame["y"]), "--duration", "0.2")
+    time.sleep(1)
+    expect("Word 1 of 2" if here else "Word 2 of 2")
+    shot("deck-swiped")
+    tap("Back")
+    tap("Back")
     tap("Back")
 
 

@@ -34,7 +34,7 @@ export const bareWord = (word: string): string => word.toLowerCase().replace(/â€
 export class Dictionary {
   private readonly lines = new Map<string, string>();
 
-  constructor(text = '') {
+  constructor(private readonly text = '') {
     for (const line of text.split('\n')) {
       const end = line.indexOf('\t');
       if (end > 0) this.lines.set(line.slice(0, end), line.slice(end + 1));
@@ -42,6 +42,22 @@ export class Dictionary {
   }
 
   has = (word: string): boolean => this.lines.has(bareWord(word));
+
+  /** All forms of a word, such as those of a verb. Searching the text as a whole is quick, and going through its lines isn't. */
+  formsOf(word: string): string[] {
+    const { text } = this;
+    const sign = `=${bareWord(word)}`;
+    const forms: string[] = [];
+    for (let at = text.indexOf(sign); at >= 0; at = text.indexOf(sign, at + 1)) {
+      const end = text[at + sign.length];
+      const from = text.lastIndexOf('\n', at) + 1;
+      const kind = text.slice(Math.max(text.lastIndexOf('\t', at), from) + 1, at);
+      const form = text.slice(from, text.indexOf('\t', from));
+      const isOne = (!end || end === '\t' || end === '\n') && /^[a-z]+$/.test(kind);
+      if (isOne && !forms.includes(form)) forms.push(form);
+    }
+    return forms;
+  }
 
   /** Everything a word can be, with each base form once. */
   of(word: string, depth = 0): Entry[] {

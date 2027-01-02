@@ -1,6 +1,6 @@
 /** A sentence in both languages, with the parts that belong together and what each word means by itself. */
 
-import type { Deck, DeckWord } from './deck';
+import { nameOf, type Deck, type DeckWord } from './deck';
 import {
   bareWord,
   Dictionary,
@@ -249,4 +249,25 @@ export function briefOf({ word, short, own, entries }: Meaning): { base: string 
   const plain = more.filter((one) => one.replace(/^to /, '').split(' ').length < 3);
   const all = [short, ...plain].filter((one, at, each) => one !== word && each.indexOf(one) === at);
   return { base: base && base !== bareWord(word) ? base : null, text: all.slice(0, 2).join(', ') || short };
+}
+
+/** A word of a deck by itself, with all that the dictionary knows. */
+export function wordAlone(card: DeckWord, dictionary: Dictionary): Meaning {
+  const name = nameOf(card);
+  const { words } = translationOf(name, 'fr', { text: '', marks: [] }, new Map(), dictionary);
+  const [first] = words;
+  return words.length === 1
+    ? { ...first, card }
+    : {
+        word: name,
+        from: 0,
+        to: name.length,
+        phrase: -1,
+        short: card.meaning,
+        here: null,
+        own: [],
+        entries: [],
+        card,
+        inside: words,
+      };
 }

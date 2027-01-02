@@ -1,0 +1,34 @@
+manquer
+use: “Tu me manques” is “I miss you”. Who is missed comes first: you (tu), to me (me), are missing (manques).
+watch: “Je te manque” is the other way round: you miss me.
+say: Mon chien me manque. | My dog to me is missing. | I miss my dog.
+say: Il manque une chaise. | It is missing a chair. | There’s a chair missing.
+mem: You’re missing from me, so I miss you.
+
+chez
+use: It goes with a person, and is at or to their place: a home, a shop or an office.
+watch: With people, not with places: “chez le boulanger” (the baker), but “à la boulangerie” (the bakery).
+say: Je suis chez moi. | I am at the place of me. | I’m at home.
+say: On va chez le médecin. | One goes to the place of the doctor. | We’re going to the doctor’s.
+mem: A restaurant called “Chez Pierre” is Pierre’s place.
+
+toujours
+use: It is “always”, and often “still”. The rest of the sentence tells which.
+watch: “Pas toujours” is “not always”, but “toujours pas” is “still not”.
+say: Il habite toujours ici. | He lives still here. | He still lives here.
+say: Elle n’est toujours pas là. | She not is still not there. | She still isn’t here.
+mem: I still always remember toujours.
+
+librairie
+use: A shop that sells books.
+watch: It isn’t a library. That is “une bibliothèque”.
+say: J’achète mes livres à la librairie. | I buy my books at the bookshop. | I buy my books at the bookshop.
+say: Je rends ce livre à la bibliothèque. | I give back this book to the library. | I’m returning this book to the library.
+mem: In a library you borrow. In a librairie you buy.
+
+envie
+use: “Avoir envie de” is the everyday way to feel like something: you have a wish for it.
+watch: You have it, you aren’t it: “j’ai envie”, never “je suis envie”.
+say: J’ai envie de dormir. | I have wish of to sleep. | I feel like sleeping.
+say: Tu as envie d’un café ? | You have wish of a coffee? | Do you feel like a coffee?
+mem: I envy your ice cream, so I want one too: j’ai envie d’une glace.

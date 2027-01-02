@@ -78,7 +78,7 @@ const single = new Map<string, string>();
 
 let opening: Promise<Dictionary> | null = null;
 /** It takes a moment to open, so that is done when someone first translates. */
-const openDictionary = () =>
+export const openDictionary = () =>
   (opening ??= assetText(require('../../assets/french/words.txt'))
     .then((text) => new Dictionary(text))
     .catch(() => {

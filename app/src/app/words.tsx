@@ -1,5 +1,6 @@
 /** The words that were kept: the ones to practice today first, and then all of them. */
 
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,7 +10,7 @@ import { dropDeck, openDeck } from '@/state/deck';
 import { narrator, tell } from '@/state/desk';
 import { answerWord, dropWord, readStudy, sendToAnki } from '@/state/study';
 import { Page } from '@/ui/page';
-import { Box, Key, Row, Words } from '@/ui/parts';
+import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { gap, useTheme } from '@/ui/theme';
 import { pickFile } from '@/ui/pick';
 import { useDeck, useStudy } from '@/ui/use-store';
@@ -77,11 +78,22 @@ export default function StudyWords() {
             <Key label="Add" says="Add a deck from Anki" onPress={() => void pickFile()} />
           )
         }>
-        <Words color={theme.muted} style={styles.deck}>
-          {deck
-            ? `${deck.file.words.length.toLocaleString('en')} words. They are underlined when you translate, and a tap shows the card, with its own sound and picture.`
-            : 'Export a deck from Anki as an .apkg file, and add it here. Its words get a line when you translate. It stays on this iPhone.'}
-        </Words>
+        {deck ? (
+          <Row onPress={() => router.push('/deck')} says={`Look through ${deck.file.name}`}>
+            <View style={styles.grow}>
+              <Words>{`Look through all ${deck.file.words.length.toLocaleString('en')} words`}</Words>
+              <Words kind="small" color={theme.muted}>
+                They are also underlined when you translate.
+              </Words>
+            </View>
+            <Icon name="open" color={theme.muted} />
+          </Row>
+        ) : (
+          <Words color={theme.muted} style={styles.deck}>
+            Export a deck from Anki as an .apkg file, and add it here. Its words get a line when you
+            translate. It stays on this iPhone.
+          </Words>
+        )}
       </Box>
     </Page>
   );

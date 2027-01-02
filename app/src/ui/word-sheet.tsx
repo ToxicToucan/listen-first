@@ -31,74 +31,86 @@ type WordSheetProps = {
   side?: Language;
 };
 
-export function WordSheet({ found, word, inside, onClose, onHear, onRead, side }: WordSheetProps) {
+export function WordSheet({ word, onClose, ...rest }: WordSheetProps) {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  /** The word of an expression whose own meanings are open. */
-  const [one, setOne] = useState<Meaning | null>(null);
   // What it said stays readable while it slides away.
   const [last, setLast] = useState(word);
-  if (word && word !== last) {
-    setLast(word);
-    setOne(null);
-  }
-  const close = () => {
-    setOne(null);
-    onClose();
-  };
+  if (word && word !== last) setLast(word);
+  // Opened again, it starts with the whole phrase.
+  const [times, setTimes] = useState({ isOpen: !!word, number: 0 });
+  if (times.isOpen !== !!word) setTimes({ isOpen: !!word, number: times.number + (word ? 1 : 0) });
   return (
     <>
-      {word && <Beside onClose={close} />}
-      <Sheet isOpen={!!word} onClose={close} isAtBottom>
+      {word && <Beside onClose={onClose} />}
+      <Sheet isOpen={!!word} onClose={onClose} isAtBottom>
         <View
           style={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
             paddingBottom: Math.max(gap.md, insets.bottom),
           }}>
-          {last && one && (
-            <View style={styles.back}>
-              <Key icon="back" label={last.word} says={`Back to ${last.word}`} onPress={() => setOne(null)} />
-            </View>
-          )}
-          {last && (
-            <Entries
-              key={(one ?? last).from + (one ? '.' : '')}
-              found={found}
-              word={one ?? last}
-              onHear={onHear}
-              onRead={onRead && (() => onRead(one && side === 'fr' ? one.from : undefined))}
-              side={side}>
-              {!one &&
-                last.inside.map((each) => {
-                  const { base, text } = briefOf(each);
-                  const isTapped = each === inside;
-                  return (
-                    <Pressable
-                      key={each.from}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${each.word}, ${text}`}
-                      accessibilityHint="Opens all its meanings"
-                      accessibilityState={{ selected: isTapped }}
-                      onPress={() => setOne(each)}
-                      style={[
-                        styles.one,
-                        { borderColor: theme.onBarMuted },
-                        isTapped && [styles.tapped, { borderLeftColor: theme.onBar }],
-                      ]}>
-                      <Words color={theme.onBar} style={styles.grow}>
-                        <Text style={styles.strong}>{each.word}</Text>
-                        {base && <Text style={{ color: theme.onBarMuted }}>{` (${base})`}</Text>}
-                        {text && `: ${text}`}
-                      </Words>
-                      <Icon name="open" color={theme.onBarMuted} />
-                    </Pressable>
-                  );
-                })}
-            </Entries>
-          )}
+          {last && <WordCard key={`${last.from} ${times.number}`} {...rest} word={last} />}
         </View>
       </Sheet>
+    </>
+  );
+}
+
+type WordCardProps = Omit<WordSheetProps, 'word' | 'onClose'> & {
+  word: Meaning;
+  /** On a page of its own, in two parts: the word with the card of the deck, and what the dictionary has. */
+  part?: Part;
+};
+type Part = 'card' | 'dictionary';
+
+/** All about a word. An expression has its words under it, and a tap on one opens that. */
+export function WordCard({ found, word, inside, onHear, onRead, side, part }: WordCardProps) {
+  const theme = useTheme();
+  const [one, setOne] = useState<Meaning | null>(null);
+  return (
+    <>
+      {one && (
+        <View style={styles.back}>
+          <Key icon="back" label={word.word} says={`Back to ${word.word}`} onPress={() => setOne(null)} />
+        </View>
+      )}
+      <Entries
+        key={one ? `in ${one.from}` : 'all'}
+        found={found}
+        word={one ?? word}
+        onHear={onHear}
+        onRead={onRead && (() => onRead(one && side === 'fr' ? one.from : undefined))}
+        side={side}
+        part={one ? undefined : part}>
+        {!one &&
+          part !== 'card' &&
+          word.inside.length > 0 &&
+          word.inside.map((each) => {
+            const { base, text } = briefOf(each);
+            const isTapped = each === inside;
+            return (
+              <Pressable
+                key={each.from}
+                accessibilityRole="button"
+                accessibilityLabel={`${each.word}, ${text}`}
+                accessibilityHint="Opens all its meanings"
+                accessibilityState={{ selected: isTapped }}
+                onPress={() => setOne(each)}
+                style={[
+                  styles.one,
+                  { borderColor: theme.onBarMuted },
+                  isTapped && [styles.tapped, { borderLeftColor: theme.onBar }],
+                ]}>
+                <Words color={theme.onBar} style={styles.grow}>
+                  <Text style={styles.strong}>{each.word}</Text>
+                  {base && <Text style={{ color: theme.onBarMuted }}>{` (${base})`}</Text>}
+                  {text && `: ${text}`}
+                </Words>
+                <Icon name="open" color={theme.onBarMuted} />
+              </Pressable>
+            );
+          })}
+      </Entries>
     </>
   );
 }
@@ -109,6 +121,7 @@ function Entries({
   onHear,
   onRead,
   side,
+  part,
   children,
 }: {
   found: Translation;
@@ -116,6 +129,7 @@ function Entries({
   onHear: (text: string) => void;
   onRead?: () => void;
   side?: Language;
+  part?: Part;
   /** The words of an expression. */
   children?: ReactNode;
 }) {
@@ -149,38 +163,40 @@ function Entries({
   const alone = own.length > 0 ? own : [short];
   return (
     <View style={styles.all}>
-      <View style={styles.head}>
-        <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
-          {word.word}
-        </Words>
-        <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
-        <Key
-          label={isThere ? 'Kept' : 'Keep'}
-          says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
-          isDisabled={isThere}
-          isMain
-          onPress={() =>
-            void keepWord({
-              word: word.word,
-              meaning: meaningsIn(word) || (here ?? short),
-              line: found.french,
-              english: found.english,
-            })
-          }
-        />
-      </View>
+      {part !== 'dictionary' && (
+        <View style={styles.head}>
+          <Words kind="title" color={theme.onBar} numberOfLines={2} style={styles.grow}>
+            {word.word}
+          </Words>
+          <Key icon="speaker" says={`Hear ${word.word}`} onPress={() => void hear(word.word, 'sound')} />
+          <Key
+            label={isThere ? 'Kept' : 'Keep'}
+            says={isThere ? 'In your words' : `Keep ${word.word} in your words`}
+            isDisabled={isThere}
+            isMain
+            onPress={() =>
+              void keepWord({
+                word: word.word,
+                meaning: meaningsIn(word) || (here ?? short),
+                line: found.french,
+                english: found.english,
+              })
+            }
+          />
+        </View>
+      )}
       {here ? (
         <Words color={theme.onBar}>{`In this sentence: “${here}”`}</Words>
       ) : (
         isPlain && <Words color={theme.onBarMuted}>The English has no word of its own for it.</Words>
       )}
       <ScrollView
-        style={{ maxHeight: most }}
+        style={!part && { maxHeight: most }}
         contentContainerStyle={styles.entries}
         // Without anything to scroll, a swipe down closes it wherever it starts.
-        scrollEnabled={inside > most}
+        scrollEnabled={!part && inside > most}
         onContentSizeChange={(_, tall) => setInside(tall)}>
-        {card && both && (
+        {part !== 'dictionary' && card && both && (
           <View>
             <Words kind="small" color={theme.onBarMuted}>
               <Text style={{ color: theme.onBarDeck }}>{deck?.file.name ?? 'Your deck'}</Text>
@@ -224,18 +240,19 @@ function Entries({
             )}
           </View>
         )}
-        {(both?.rest ?? entries).map((entry) => (
-          <View key={`${entry.base} ${entry.kind} ${entry.meanings[0]}`}>
-            <Words kind="small" color={theme.onBarMuted}>
-              {aboutIt(entry)}
-            </Words>
-            {entry.meanings.map((meaning, at) => (
-              <Words key={meaning} color={theme.onBar}>
-                {entry.meanings.length > 1 ? `${at + 1}. ${meaning}` : meaning}
+        {part !== 'card' &&
+          (both?.rest ?? entries).map((entry) => (
+            <View key={`${entry.base} ${entry.kind} ${entry.meanings[0]}`}>
+              <Words kind="small" color={theme.onBarMuted}>
+                {aboutIt(entry)}
               </Words>
-            ))}
-          </View>
-        ))}
+              {entry.meanings.map((meaning, at) => (
+                <Words key={meaning} color={theme.onBar}>
+                  {entry.meanings.length > 1 ? `${at + 1}. ${meaning}` : meaning}
+                </Words>
+              ))}
+            </View>
+          ))}
         {!card && entries.length === 0 && alone[0] !== here && alone[0] !== word.word && (
           <Words color={theme.onBar}>{alone.join(', ')}</Words>
         )}
@@ -276,3 +293,7 @@ const styles = StyleSheet.create({
   read: { marginRight: 3, marginBottom: 3 },
   entries: { gap: gap.md, paddingBottom: gap.sm },
 });
+
+/** If the dictionary says more than the card of the deck. */
+export const hasMore = ({ card, entries, inside }: Meaning): boolean =>
+  inside.length > 0 || (card ? merged(card.meaning, entries).rest : entries).length > 0;
