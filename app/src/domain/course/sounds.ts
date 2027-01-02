@@ -13,12 +13,15 @@ export const sounds: Unit = {
       parts: [
         text(`French writes more letters than it says. When a word ends in a consonant, that letter is usually
           quiet. Tap each word and listen for what is missing.`),
+        text(`Each word has its sound twice. Under the French is how a dictionary writes it, and a few lessons from now
+          you can read that. Under the English is a plain spelling for English eyes. Start with that one. A small
+          raised n in it means that the sound goes through your nose.`),
         words(`
-          petit = small = puh-tee
-          grand = big, tall = grahn, with the n in your nose
-          vous = you = voo
-          trop = too much = troh
-          beaucoup = a lot = boh-koo`),
+          petit = small
+          grand = big, tall = the n is in your nose
+          vous = you
+          trop = too much
+          beaucoup = a lot`),
         why(`People did say these letters, hundreds of years ago. Speech changed and the spelling stayed.
           English did the same: nobody says the k in “knight” any more.`),
         text(`Four letters are often said at the end: c, r, f and l. The English word CaReFuL has all four.`),
@@ -76,18 +79,18 @@ export const sounds: Unit = {
         text(`Marks aren’t decoration. On an e they tell you its sound. With *é* it is close to the “ay” in
           “day”, cut short. With *è* or *ê* it is the “e” in “bed”.`),
         words(`
-          un café = a coffee = ka-fay
-          l’été = summer = ay-tay
-          un père = a father = pehr
-          une mère = a mother = mehr
-          très = very = treh
-          une fête = a party = feht`),
+          un café = a coffee
+          l’été = summer
+          un père = a father
+          une mère = a mother
+          très = very
+          une fête = a party`),
         text(
           `The tail under *ç* makes a c soft, like an s. Without it, a c before a, o or u is hard, like a k.`,
         ),
         words(`
-          ça = that = sa
-          un garçon = a boy = gar-sohn, with the last n in your nose`),
+          ça = that
+          un garçon = a boy = the last n is in your nose`),
         text(`On other letters a mark often only tells two words apart. They sound the same.`),
         words(`
           a = has
@@ -108,7 +111,8 @@ export const sounds: Unit = {
         text(`The letters *ou* are easy: “oo” as in “food”, but short. The letter *u* alone is a sound that
           English doesn’t have.`),
         text(`To make it, say “ee” and hold it. Keep your tongue exactly where it is. Now round your lips as if
-          you wanted to whistle. What comes out is *u*.`),
+          you wanted to whistle. What comes out is *u*. The plain
+          spelling shows it as a u with two dots.`),
         words(`
           tout = everything, all = oo
           tu = you, to a friend = the new sound
@@ -131,7 +135,9 @@ export const sounds: Unit = {
       parts: [
         text(`When n or m stands after a vowel and closes the beat, you don’t say it as a letter. It sends the
           vowel through your nose instead. Your tongue never touches the top of your mouth.`),
-        text(`There are three to know. First *on*, with round lips.`),
+        text(
+          `The plain spelling shows that with a small raised n. There are three to know. First *on*, with round lips.`,
+        ),
         words(`
           bon = good
           un nom = a name
@@ -239,14 +245,14 @@ export const sounds: Unit = {
         text(`The second: a quiet last letter wakes up and joins the next word. An s or an x sounds like a z
           then, and a d sounds like a t.`),
         words(`
-          les amis = the friends = lay-zamee
-          deux enfants = two children = duh-zahnfahn
-          vous avez = you have = voo-zavay
+          les amis = the friends
+          deux enfants = two children
+          vous avez = you have
           un homme = a man = you hear the n
           un grand homme = a great man = the d becomes a t`),
         text(`It happens when a small word leans on the one after it: the, a, two, you, my, in. After *et*, and, it
           never happens.`),
-        words(`et = and = ay, the t is always quiet`),
+        words(`et = and = the t is always quiet`),
         say('Un homme | et | un enfant.', 'A man | and | a child.', 'A man and a child.'),
         watch(`A few words with h refuse both ways. It is *le héros*, the hero, and nothing is linked in *les
           héros*. A good dictionary marks these words.`),
@@ -261,26 +267,26 @@ export const sounds: Unit = {
       about: 'What the symbols in a dictionary say',
       parts: [
         text(`A dictionary can show how a word sounds. It writes that between slashes, with symbols of its own.
-          They are called the IPA, the International Phonetic Alphabet.`),
+          They are called the IPA, the International Phonetic Alphabet. You have seen them under every French word so far.`),
         words(`
-          bonjour = hello = seven letters, five sounds = /bɔ̃ʒuʁ/
-          trop = too much = no p, because nobody says it = /tʁo/
-          beaucoup = a lot = eight letters, four sounds = /boku/`),
+          bonjour = hello = seven letters, five sounds
+          trop = too much = no p, because nobody says it
+          beaucoup = a lot = eight letters, four sounds`),
         why(`Spelling keeps old letters, and the same sound can be written in many ways. The symbols only write what
           you hear. One symbol is always one sound, and one sound always has the same symbol.`),
         text(`Most symbols for consonants are the letter you expect.`),
         words(`
-          le café = the coffee = the c is a /k/ = /lə kafe/
-          quatre = four = qu is a /k/ too = /katʁ/
-          une rose = a rose = this s is a /z/ = /yn ʁoz/
-          la gare = the station = always the hard g of “go” = /la ɡaʁ/`),
+          le café = the coffee = the c is a /k/
+          quatre = four = qu is a /k/ too
+          une rose = a rose = this s is a /z/
+          la gare = the station = always the hard g of “go”`),
         text(`These five look new, but you have already met the sounds of the first four.`),
         words(`
-          le chat = the cat = /ʃ/ is “sh” = /lə ʃa/
-          le jour = the day = /ʒ/ is the s of “measure” = /lə ʒuʁ/
-          Paris = Paris = /ʁ/ is the French r = /paʁi/
-          la montagne = the mountain = /ɲ/ is the “ny” of “canyon” = /la mɔ̃taɲ/
-          le parking = the parking lot = /ŋ/ is “ng”, in words from English = /lə paʁkiŋ/`),
+          le chat = the cat = /ʃ/ is “sh”
+          le jour = the day = /ʒ/ is the s of “measure”
+          Paris = Paris = /ʁ/ is the French r
+          la montagne = the mountain = /ɲ/ is the “ny” of “canyon”
+          le parking = the parking lot = /ŋ/ is “ng”, in words from English`),
         text(`Other dictionaries may put a dot between the beats, or write the French r as a plain r. The sound they
           mean is the same.`),
         remember(
@@ -296,35 +302,35 @@ export const sounds: Unit = {
         text(`The vowels come in three rows. In the first, your tongue is in front and your lips are spread. Your
           mouth opens a little more each time.`),
         words(`
-          la vie = life = /i/ is “ee” = /la vi/
-          l’été = summer = /e/ is é, “ay” cut short = /lete/
-          la mère = the mother = /ɛ/ is è, the “e” of “bed” = /la mɛʁ/
-          le chat = the cat = /a/ is wide open = /lə ʃa/`),
+          la vie = life = /i/ is “ee”
+          l’été = summer = /e/ is é, “ay” cut short
+          la mère = the mother = /ɛ/ is è, the “e” of “bed”
+          le chat = the cat = /a/ is wide open`),
         text(`In the second row, your tongue is at the back and your lips are round. Now your mouth closes a little
           more each time.`),
         words(`
-          la porte = the door = /ɔ/ is an open o, near the one in “for” = /la pɔʁt/
-          l’eau = water = /o/ is “oh” that stays still = /lo/
-          la roue = the wheel = /u/ is ou, “oo” = /la ʁu/`),
+          la porte = the door = /ɔ/ is an open o, near the one in “for”
+          l’eau = water = /o/ is “oh” that stays still
+          la roue = the wheel = /u/ is ou, “oo”`),
         text(`The third row mixes them: the tongue of the first row with the lips of the second. English has
           none of these, so they get symbols that look strange.`),
         words(`
-          la rue = the street = tongue of /i/, round lips = /la ʁy/
-          deux = two = tongue of /e/, round lips = /dø/
-          la sœur = the sister = tongue of /ɛ/, round lips = /la sœʁ/`),
+          la rue = the street = tongue of /i/, round lips
+          deux = two = tongue of /e/, round lips
+          la sœur = the sister = tongue of /ɛ/, round lips`),
         why(`This is why there are so many. French uses the lips and the tongue apart from each other. English
           mostly rounds its lips only when the tongue is at the back.`),
         text(`One is left, the soft one in short words. Its symbol is an e turned upside down.`),
         words(`
-          le = the = /ə/ is a soft “uh” = /lə/
-          petit = small = often so quick that it is gone = /pəti/`),
+          le = the = /ə/ is a soft “uh”
+          petit = small = often so quick that it is gone`),
         text(`You may also find /ɑ/, a darker a, in a few words such as *pâte*, dough. Most people in France now
           say it like any other a.`),
         watch(`Two symbols look like the wrong letter. The one that looks like u is the sound of *ou*: /u/. The one
           that looks like y is the sound of *u*: /y/.`),
         words(`
-          tout = everything, all = oo = /tu/
-          tu = you, to a friend = the new sound = /ty/`),
+          tout = everything, all = oo
+          tu = you, to a friend = the new sound`),
         remember(`*Tu* means you, and its symbol is the letter that “you” starts with: /ty/.`),
       ],
     },
@@ -336,29 +342,29 @@ export const sounds: Unit = {
         text(`A wave on top of a symbol means: through the nose. There is no n after it, because you don’t say
           one.`),
         words(`
-          le pont = the bridge = on = /lə pɔ̃/
-          le vent = the wind = en, and an = /lə vɑ̃/
-          le vin = the wine = in, and ain = /lə vɛ̃/
-          brun = brown = un. Many people say it like in = /bʁœ̃/`),
+          le pont = the bridge = on
+          le vent = the wind = en, and an
+          le vin = the wine = in, and ain
+          brun = brown = un. Many people say it like in`),
         text(`Three symbols are vowels in a hurry. They slide into the sound beside them.`),
         words(`
-          le pied = the foot = /j/ is the y of “yes” = /lə pje/
-          la fille = the girl = the same y, at the end = /la fij/
-          moi = me = /w/ is the w of “we” = /mwa/
-          la nuit = the night = /ɥ/ is a quick /y/ = /la nɥi/`),
+          le pied = the foot = /j/ is the y of “yes”
+          la fille = the girl = the same y, at the end
+          moi = me = /w/ is the w of “we”
+          la nuit = the night = /ɥ/ is a quick /y/`),
         watch(`The symbol that looks like j is never the sound of *je*. It is the y of “yes”: /j/. The j of *je* is
           the one that looks like a 3: /ʒ/.`),
         text(`Now read the symbols first, say the word, and only then tap it.`),
         words(`
-          le garçon = the boy = = /lə ɡaʁsɔ̃/
-          le soleil = the sun = = /lə sɔlɛj/
-          un bon vin blanc = a good white wine = all four waves = /œ̃ bɔ̃ vɛ̃ blɑ̃/`),
+          le garçon = the boy
+          le soleil = the sun
+          un bon vin blanc = a good white wine = all four waves`),
         why(`Most of the time the spelling tells you the sound, so you won’t need the symbols for every word. They
           are for the words that break the rules.`),
         words(`
-          la femme = the woman = the e is an a = /la fam/
-          monsieur = sir, Mr. = the n and the r are quiet = /məsjø/
-          le fils = the son = the l is quiet, the s isn’t = /lə fis/`),
+          la femme = the woman = the e is an a
+          monsieur = sir, Mr. = the n and the r are quiet
+          le fils = the son = the l is quiet, the s isn’t`),
         watch(`A dictionary shows a word by itself. It doesn’t tell you about the z in *les amis*, because that
           only comes when two words hold hands.`),
         remember(`The wave is air going up your nose. *Un bon vin blanc*, a good white wine: four words, four

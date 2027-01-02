@@ -1,19 +1,14 @@
 /** What a lesson is made of, and the short words that the units are written with. */
 
+import { signsOf } from './pronounced';
+
 /** One sentence in French, piece by piece with what each piece is in English, and what it really means. */
 export type Said = { kind: 'said'; pieces: { fr: string; en: string }[]; english: string; isApart: boolean };
 /**
- * A word, or a form of one. `sound` is a hint for English eyes, and only the voice has it right. `signs` is
- * how a dictionary writes the sound, without its slashes.
+ * A word, or a form of one. `note` is what to hear or see in it. `signs` is how a dictionary
+ * writes its sound, without the slashes, and the plain spelling is made from it.
  */
-export type WordRow = { fr: string; en: string; sound?: string; signs?: string };
-/** Every sign for a sound that a dictionary here can show, one line for each kind. A wave stands after its letter. */
-export const allSigns = [
-  ...['i', 'e', 'ɛ', 'a', 'ɑ', 'ɔ', 'o', 'u', 'y', 'ø', 'œ', 'ə'],
-  ...['ɑ\u0303', 'ɛ\u0303', 'ɔ\u0303', 'œ\u0303'],
-  ...['j', 'w', 'ɥ'],
-  ...['p', 'b', 't', 'd', 'k', 'ɡ', 'f', 'v', 's', 'z', 'ʃ', 'ʒ', 'm', 'n', 'ɲ', 'ŋ', 'l', 'ʁ'],
-];
+export type WordRow = { fr: string; en: string; note?: string; signs: string | null };
 /**
  * What stands between *stars* in a text is French: the French voice says it, and a tap plays it. What stands
  * between /slashes/ is signs for sounds: no voice says those, so the text has to make sense without them.
@@ -51,15 +46,15 @@ export const say = (french: string, literal: string, english: string): Said =>
 export const apart = (french: string, literal: string, english: string): Said =>
   take(french, literal, english, true);
 
-/** One word on each line: `French = English`, and then, if wanted, `= how it sounds` and `= /signs/`. */
+/** One word on each line: `French = English`, or `French = English = a note`. Its sound is from `pronounced.ts`. */
 export const words = (list: string): Part => ({
   kind: 'words',
   rows: list
     .trim()
     .split('\n')
     .map((line) => {
-      const [fr, en, sound, signs] = line.split('=').map((one) => one.trim());
-      return { fr: spaced(fr), en, ...(sound && { sound }), ...(signs && { signs: signs.slice(1, -1) }) };
+      const [fr, en, note] = line.split('=').map((one) => one.trim());
+      return { fr: spaced(fr), en, ...(note && { note }), signs: signsOf(fr) };
     }),
 });
 

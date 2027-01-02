@@ -33,8 +33,8 @@ export const asking: Unit = {
           'Do you have any bread?',
         ),
         words(`
-          est-ce que = makes a question = ess-kuh
-          est-ce qu’il = the same before a vowel = ess-keel
+          est-ce que = makes a question
+          est-ce qu’il = the same before a vowel
           du pain = bread, some bread`),
         say('Est-ce qu’ | il | est | là ?', 'Is it that | he | is | there?', 'Is he here?'),
         watch(`Don’t look for a word for “do” or “does”. There is none.`),
@@ -47,7 +47,7 @@ export const asking: Unit = {
       about: 'The words that ask for something',
       parts: [
         words(`
-          qui = who = kee
+          qui = who
           quoi = what = when it stands alone or last
           où = where
           quand = when = the d is quiet
@@ -63,8 +63,8 @@ export const asking: Unit = {
         text(`“What” in front becomes *qu’*. This is the one question you will use every day.`),
         apart('Qu’ | est-ce que | c’ | est ?', 'What | is it that | this | is?', 'What is it?'),
         words(`
-          qu’est-ce que = what = kess-kuh
-          qu’est-ce que c’est = what is it = kess-kuh-say`),
+          qu’est-ce que = what
+          qu’est-ce que c’est = what is it`),
         say('Pourquoi | pas ?', 'Why | not?', 'Why not?'),
         why(`*Pourquoi* is *pour*, for, and *quoi*, what. English has the same in “what for?” And the answer
           starts with *parce que*: by this, that.`),
@@ -85,13 +85,13 @@ export const asking: Unit = {
       about: 'The verb aller, and à, au, aux',
       parts: [
         words(`
-          aller = to go = ah-lay
-          je vais = I go = vay
+          aller = to go
+          je vais = I go
           tu vas = you go = the s is quiet
           il va = he goes
           on va = we go
-          nous allons = we go = noo-zalohn
-          vous allez = you go = voo-zalay
+          nous allons = we go
+          vous allez = you go
           ils vont = they go`),
         text(`To a place, and at a place, is *à*. French doesn’t tell those two apart. The verb does.`),
         apart('Je | vais | à | la | gare.', 'I | go | to | the | station.', 'I’m going to the station.'),
@@ -115,7 +115,7 @@ export const asking: Unit = {
         words(`
           en France = in France, to France
           au Canada = in Canada, to Canada
-          aux États-Unis = in the United States = oh-zay-tah-zoo-nee`),
+          aux États-Unis = in the United States`),
         say('Nous | allons | en | France.', 'We | go | in | France.', 'We’re going to France.'),
         watch(`To a person you don’t go *à*, but *chez*: at the home of.`),
         words(`
@@ -156,7 +156,7 @@ export const asking: Unit = {
         text(`Coming from somewhere is *venir de*.`),
         words(`
           venir = to come
-          je viens = I come = vyehn, through the nose
+          je viens = I come = through the nose
           tu viens = you come
           il vient = he comes
           nous venons = we come
@@ -229,7 +229,7 @@ export const asking: Unit = {
           voir = to see
           partir = to leave
           dormir = to sleep
-          travailler = to work = tra-va-yay`),
+          travailler = to work`),
         say(
           'Demain, | je | vais | travailler.',
           'Tomorrow, | I | go | to work.',
@@ -258,21 +258,21 @@ export const asking: Unit = {
       parts: [
         text(`These three work like “going to”: they change, and the verb behind them stays as it is.`),
         words(`
-          je veux = I want = vuh
+          je veux = I want
           tu veux = you want
           il veut = he wants
           nous voulons = we want
           vous voulez = you want
           ils veulent = they want = the l speaks`),
         words(`
-          je peux = I can = puh
+          je peux = I can
           tu peux = you can
           on peut = we can
           nous pouvons = we can
           vous pouvez = you can
           ils peuvent = they can = the v speaks`),
         words(`
-          je dois = I must, I have to = dwa
+          je dois = I must, I have to
           tu dois = you must
           il doit = he must
           vous devez = you must
@@ -283,7 +283,7 @@ export const asking: Unit = {
         words(`entrer = to enter, to come in`),
         text(`“I want” sounds as blunt as in English. To ask for something, use the soft shape.`),
         words(`
-          je voudrais = I would like = voo-dreh
+          je voudrais = I would like
           l’addition = the check, in a restaurant`),
         apart(
           'Je | voudrais | l’ | addition, | s’il vous plaît.',

@@ -31,7 +31,7 @@ export const things: Unit = {
         text(`For people it mostly goes the way you expect.`),
         words(`
           un homme = a man
-          une femme = a woman, a wife = fam, with an a
+          une femme = a woman, a wife = the e is an a
           un ami = a friend
           une amie = a friend, a woman = sounds the same as ami`),
         remember(`Keep the word and its *un* or *une* together, like a key on its ring: *une clé*.`),
@@ -89,8 +89,8 @@ export const things: Unit = {
           kept its group. It is also why you know these words already: “question”, “nation” and “action” are the
           same in both languages, except for the sound.`),
         words(`
-          une nation = a nation = na-syohn
-          une action = an action = ak-syohn`),
+          une nation = a nation
+          une action = an action`),
         say(
           'C’ | est | une | bonne | question.',
           'This | is | a | good | question.',
@@ -110,15 +110,15 @@ export const things: Unit = {
           start, in the small word.`),
         words(`
           le livre = the book
-          les livres = the books = lay
+          les livres = the books
           un livre = a book
-          des livres = books, some books = day`),
+          des livres = books, some books`),
         text(`English has no word for *des*. It is the plural of *un* and *une*, as if there were a word for
           “ones”.`),
         apart('Ce | sont | des | amis.', 'These | are | some | friends.', 'They’re friends.'),
         words(`
-          des amis = friends = day-zamee, with a z
-          les enfants = the children = lay-zahnfahn
+          des amis = friends = with a z
+          les enfants = the children
           des clés = keys`),
         say('Les | enfants | sont | fatigués.', 'The | children | are | tired.', 'The children are tired.'),
         words(`fatigués = tired = of more than one, and it sounds the same`),
@@ -206,7 +206,7 @@ export const things: Unit = {
         say('Ces | enfants | sont | petits.', 'These | children | are | small.', 'These children are small.'),
         words(`
           cet hôtel = this hotel
-          ces enfants = these children = say-zahnfahn
+          ces enfants = these children
           petits = small = of more than one`),
         watch(
           `In *c’est* there is a *ce* too, but there it stands alone, without a thing behind it: this is.`,

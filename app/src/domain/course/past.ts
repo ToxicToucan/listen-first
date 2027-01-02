@@ -16,7 +16,7 @@ export const past: Unit = {
         apart('J’ | ai | mangé.', 'I | have | eaten.', 'I ate. Or: I’ve eaten.'),
         text(`For all verbs on -er, the finished shape ends in -é. It sounds just like the -er.`),
         words(`
-          hier = yesterday = yehr
+          hier = yesterday
           mangé = eaten
           parlé = spoken
           regardé = looked at, watched
@@ -57,9 +57,9 @@ export const past: Unit = {
         text(`The verbs you use most are the ones that changed most, because they were worn down by use. English is
           the same: do, done, see, seen. Learn them by ear.`),
         words(`
-          fait = done, made = feh
+          fait = done, made
           vu = seen
-          pris = taken = pree
+          pris = taken
           eu = had = just the sound of u
           été = been
           pu = been able to
@@ -133,9 +133,9 @@ export const past: Unit = {
         text(`French has a second past. The first says what happened. This one says how things were, or what someone
           used to do.`),
         words(`
-          j’étais = I was = zhay-teh
+          j’étais = I was
           tu étais = you were
-          c’était = it was = say-teh
+          c’était = it was
           il était = he was
           ils étaient = they were = sounds like était
           j’avais = I had

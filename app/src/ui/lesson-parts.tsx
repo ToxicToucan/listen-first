@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { joined, type Part, type Said } from '@/domain/course/build';
+import { plainSpelling } from '@/domain/sound';
 import { noteNames, segmentsOf, spokenAt, type Side, type Spoken } from '@/domain/course/spoken';
 
 import { Bar, barKeys } from './dock';
@@ -63,12 +64,12 @@ export function LessonPart({ part, index, spoken, onSay, onMove }: PartProps) {
   if (part.kind === 'words') {
     return (
       <View>
-        {part.rows.map(({ fr, en, sound, signs }, row) => (
+        {part.rows.map(({ fr, en, note, signs }, row) => (
           <WordLine
             key={row}
             french={fr}
             english={en}
-            sound={sound}
+            note={note}
             signs={signs}
             lit={light?.row === row ? light.side : null}
             onPress={() => say('french', row)}
@@ -170,12 +171,12 @@ function Apart({ said, light, onSay }: { said: Said; light: Light; onSay: () => 
 type WordLineProps = {
   french: string;
   english: string;
-  sound?: string;
-  signs?: string;
+  note?: string;
+  signs: string | null;
   lit: Side | null;
   onPress: () => void;
 };
-function WordLine({ french, english, sound, signs, lit, onPress }: WordLineProps) {
+function WordLine({ french, english, note, signs, lit, onPress }: WordLineProps) {
   const theme = useTheme();
   const look = (side: Side) => lit === side && { backgroundColor: theme.word, color: theme.onWord };
   return (
@@ -196,9 +197,10 @@ function WordLine({ french, english, sound, signs, lit, onPress }: WordLineProps
       </View>
       <View style={styles.more}>
         <Words style={[styles.fit, look('english')]}>{english}</Words>
-        {sound && (
+        {signs && <Signs color={theme.text}>{plainSpelling(signs)}</Signs>}
+        {note && (
           <Words kind="small" color={theme.muted}>
-            {segmentsOf(sound).map(({ text, start, isSigns }) =>
+            {segmentsOf(note).map(({ text, start, isSigns }) =>
               isSigns ? <Signs key={start}>{text}</Signs> : text,
             )}
           </Words>

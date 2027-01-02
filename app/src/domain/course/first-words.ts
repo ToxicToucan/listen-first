@@ -29,9 +29,9 @@ export const firstWords: Unit = {
           merci = thank you
           oui = yes
           non = no
-          s’il vous plaît = please = seel voo pleh
+          s’il vous plaît = please
           salut = hi, or bye, between friends
-          monsieur = sir, Mr. = muh-syuh
+          monsieur = sir, Mr.
           madame = madam, Mrs.`),
         say(
           'Bonjour | madame, | un café, | s’il vous plaît.',
@@ -112,7 +112,7 @@ export const firstWords: Unit = {
       parts: [
         words(`
           nous sommes = we are
-          vous êtes = you are = voo-zet, with a z
+          vous êtes = you are = with a z
           ils sont = they are
           elles sont = they are = when all of them are “she”
           on est = we are = this is what people mostly say`),

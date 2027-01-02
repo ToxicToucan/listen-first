@@ -4,9 +4,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { allLessons, course, lessonAfter } from '@/domain/course';
-import { allSigns, joined, type Part } from '@/domain/course/build';
+import { joined, type Part } from '@/domain/course/build';
 import { segmentsOf, spokenOf } from '@/domain/course/spoken';
 import { Dictionary } from '@/domain/dictionary';
+import { allSigns, plainSpelling } from '@/domain/sound';
 
 const dictionary = new Dictionary(readFileSync(join(__dirname, '../assets/french/words.txt'), 'utf8'));
 const names = /^(?:marie|léo|nina|paris|france|canada|états-unis|noël|minuit)$/;
@@ -143,20 +144,20 @@ test('a lesson is heard in the order of the page, French in French', () => {
 });
 
 /** "bɔ̃" is b and ɔ̃. */
-const signsIn = (text: string) => text.replace(/\s/g, '').match(/.\u0303?/gu) ?? [];
+const signsIn = (text: string) => text.replace(/[\s…]/g, '').match(/.\u0303?/gu) ?? [];
 test('every sign for a sound is one of ours, and is heard in a word', () => {
   const heard = new Set<string>();
   const odd: string[] = [];
   for (const { id, parts } of allLessons)
     for (const part of parts) {
       const rows = part.kind === 'words' ? part.rows : [];
-      rows.flatMap(({ signs = '' }) => signsIn(signs)).forEach((one) => heard.add(one));
+      rows.flatMap(({ signs }) => signsIn(signs ?? '')).forEach((one) => heard.add(one));
       const inText = (text: string) =>
         segmentsOf(text)
           .filter(({ isSigns }) => isSigns)
           .flatMap((one) => signsIn(one.text.slice(1, -1)));
       const shown = [
-        ...rows.flatMap(({ signs = '', sound = '' }) => [...signsIn(signs), ...inText(sound)]),
+        ...rows.flatMap(({ signs, note = '' }) => [...signsIn(signs ?? ''), ...inText(note)]),
         ...('text' in part ? inText(part.text) : []),
       ];
       odd.push(...shown.filter((one) => !allSigns.includes(one)).map((one) => `${id}: ${one}`));
@@ -165,6 +166,27 @@ test('every sign for a sound is one of ours, and is heard in a word', () => {
   // The dark a has no word of its own, because most people don't say it any more.
   expect(allSigns.filter((one) => !heard.has(one))).toEqual(['ɑ']);
 });
+
+test('the sound of every word in a list is known', () => {
+  const rows = allLessons.flatMap(({ parts }) =>
+    parts.flatMap((part) => (part.kind === 'words' ? part.rows : [])),
+  );
+  expect(rows.filter(({ signs }) => !signs).map(({ fr }) => fr)).toEqual([]);
+});
+
+test.each([
+  ['pəti', 'puh-tee'],
+  ['ɡʁɑ̃', 'grahⁿ'],
+  ['bɔ̃ʒuʁ', 'bohⁿ-zhoor'],
+  ['bɔn nɥi', 'bonn nwee'],
+  ['tʁavaje', 'trah-vah-yay'],
+  ['lez ami', 'layz ah-mee'],
+  ['lezami', 'lay-zah-mee'],
+  ['yn mɔ̃taɲ', 'ün mohⁿ-tahnyuh'],
+  ['lə fis', 'luh feess'],
+  ['aksjɔ̃', 'ahk-syohⁿ'],
+  ['yn fij', 'ün feey'],
+])('/%s/ is spelled %s', (signs, plain) => expect(plainSpelling(signs)).toBe(plain));
 
 test('signs are seen and not said', () => {
   expect(segmentsOf('It is *tu*: /ty/.').map(({ text, isSigns }) => [text, isSigns])).toEqual([

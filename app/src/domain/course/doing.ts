@@ -12,14 +12,14 @@ export const doing: Unit = {
       about: 'The verb avoir, and what French “has” where English “is”',
       parts: [
         words(`
-          j’ai = I have = zhay
+          j’ai = I have
           tu as = you have = the s is quiet
           il a = he has
           elle a = she has
           on a = we have
-          nous avons = we have = noo-zavohn
-          vous avez = you have = voo-zavay
-          ils ont = they have = eel-zohn`),
+          nous avons = we have
+          vous avez = you have
+          ils ont = they have`),
         say('J’ | ai | un | chien.', 'I | have | a | dog.', 'I have a dog.'),
         text(
           `French also “has” many things that English “is”. In French you aren’t hungry, you have hunger.`,
@@ -57,14 +57,14 @@ export const doing: Unit = {
         text(`Most French verbs end in -er and work the same way. Take the -er off and put the ending for the
           person on.`),
         words(`
-          parler = to speak = par-lay
-          je parle = I speak = parl
-          tu parles = you speak = parl
-          il parle = he speaks = parl
-          on parle = we speak = parl
-          ils parlent = they speak = parl
-          nous parlons = we speak = par-lohn
-          vous parlez = you speak = par-lay`),
+          parler = to speak
+          je parle = I speak
+          tu parles = you speak
+          il parle = he speaks
+          on parle = we speak
+          ils parlent = they speak
+          nous parlons = we speak
+          vous parlez = you speak`),
         text(`It looks like a lot, but listen: five of them sound the same. Only *nous* and *vous* have an end you
           can hear.`),
         why(`Since the endings went quiet, the verb can’t show who is meant. So *je*, *tu* and *il* always have to
@@ -79,7 +79,7 @@ export const doing: Unit = {
           habiter = to live somewhere
           j’habite = I live = the h is quiet, so je becomes j’
           manger = to eat
-          ils mangent = they eat = mahnzh
+          ils mangent = they eat
           regarder = to look at, to watch
           elle regarde = she looks at`),
         say('J’ | habite | à | Paris.', 'I | live | at | Paris.', 'I live in Paris.'),
@@ -202,7 +202,7 @@ export const doing: Unit = {
         text(`Before an amount of time, the same words mean “ago”.`),
         apart('Il y a | deux | ans.', 'There is | two | years.', 'Two years ago.'),
         words(`
-          deux ans = two years = duh-zahn
+          deux ans = two years
           il y a une heure = an hour ago`),
         watch(`Pointing at something is *voilà* or *c’est*. *Il y a* only says that it exists.`),
         remember(`*Il y a* in one breath, “ya”: there is always time for a short one.`),
@@ -217,10 +217,10 @@ export const doing: Unit = {
           the verb is short, and for more than one a consonant wakes up.`),
         words(`
           finir = to finish
-          je finis = I finish = fee-nee
-          il finit = he finishes = fee-nee
+          je finis = I finish
+          il finit = he finishes
           nous finissons = we finish = the ss speaks
-          ils finissent = they finish = fee-neess`),
+          ils finissent = they finish`),
         words(`
           attendre = to wait, to wait for
           j’attends = I wait = the ds is quiet
@@ -253,11 +253,11 @@ export const doing: Unit = {
       parts: [
         text(`English has two verbs, do and make. French has one, *faire*.`),
         words(`
-          je fais = I do, I make = feh
+          je fais = I do, I make
           tu fais = you do
           il fait = he does
           on fait = we do
-          nous faisons = we do = fuh-zohn
+          nous faisons = we do
           vous faites = you do = an old shape of its own
           ils font = they do`),
         apart('Je | fais | un | gâteau.', 'I | make | a | cake.', 'I’m making a cake.'),

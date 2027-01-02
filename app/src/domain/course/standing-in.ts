@@ -15,7 +15,7 @@ export const standingIn: Unit = {
           the same words as “the”. And it puts them before the verb.`),
         apart('Je | le | vois.', 'I | it | see.', 'I see it. Or: I see him.'),
         words(`
-          je vois = I see = vwa
+          je vois = I see
           tu vois = you see
           je le vois = I see him, I see it
           je la vois = I see her, I see it
@@ -50,7 +50,7 @@ export const standingIn: Unit = {
         text(`For him, her and them, French asks one more thing: do you see him, or do you give something to him?
           “To him” and “to her” are both *lui*. “To them” is *leur*.`),
         words(`
-          lui = to him, to her = lwee
+          lui = to him, to her
           leur = to them
           donner = to give
           je donne = I give
@@ -120,13 +120,13 @@ export const standingIn: Unit = {
           elle = her
           nous = us
           vous = you
-          eux = them = uh, with round lips
+          eux = them = with round lips
           elles = them = when all are “she”`),
         text(`You need them after small words such as with, for and at the home of.`),
         words(`
           avec moi = with me
           pour toi = for you
-          chez eux = at their place = shay-zuh`),
+          chez eux = at their place`),
         say('Tu | viens | avec | nous ?', 'You | come | with | us?', 'Are you coming with us?'),
         say('C’ | est | pour | toi.', 'This | is | for | you.', 'It’s for you.'),
         text(`And you need them to put weight on someone. English just says the word louder. French can’t, because its
@@ -201,9 +201,9 @@ export const standingIn: Unit = {
         apart('J’ | en | veux.', 'I | of it | want.', 'I want some.'),
         say('J’ | en | ai | deux.', 'I | of them | have | two.', 'I have two.'),
         words(`
-          j’y vais = I’m going there = zhee vay
-          on y va = let’s go = ohn-nee-va
-          j’en ai = I have some = zhahn-nay
+          j’y vais = I’m going there
+          on y va = let’s go
+          j’en ai = I have some
           j’en veux = I want some`),
         why(`French doesn’t like to leave a hole. In English you say “I have two”, and everyone knows two of what.
           French fills the hole with *en*: of them, I have two.`),
