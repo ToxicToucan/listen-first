@@ -2,8 +2,11 @@
 
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { whenOf } from '@/domain/backup';
+import { readLastBackup } from '@/state/backup';
 import { buzz } from '@/state/buzz';
 import { setBuzz, setPasteMode, setTextSize, textSizes, type Desk } from '@/state/desk';
 import { voiceName } from '@/ui/dock';
@@ -13,13 +16,15 @@ import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { Swatch } from '@/ui/swatch';
 import { choiceName, gap, useTheme } from '@/ui/theme';
 import { useDesk } from '@/ui/use-desk';
-import { useExtras } from '@/ui/use-store';
+import { useBackups, useExtras } from '@/ui/use-store';
 
 const sizeNames = ['XS', 'S', 'M', 'L', 'XL'];
 
 export default function Settings() {
   const theme = useTheme();
   const desk = useDesk();
+  const { last } = useBackups();
+  useEffect(() => void readLastBackup(), []);
   const { french, sayFirst, known, sayings, send } = useExtras();
   const on = [
     french && 'French',
@@ -100,6 +105,19 @@ export default function Settings() {
             <Words>French and more</Words>
             <Words kind="small" color={theme.muted}>
               {on ? `On: ${on}` : 'All off'}
+            </Words>
+          </View>
+        </Row>
+      </Box>
+      <Box title="Backup">
+        <Row
+          onPress={() => router.push('/backup')}
+          says={last ? `Backup: last saved ${whenOf(last)}` : 'Backup: nothing is saved yet'}>
+          <Icon name="file" color={theme.accent} />
+          <View style={styles.grow}>
+            <Words>Save everything, or bring it back</Words>
+            <Words kind="small" color={theme.muted}>
+              {last ? `Last saved ${whenOf(last)}` : 'Nothing is saved yet'}
             </Words>
           </View>
         </Row>

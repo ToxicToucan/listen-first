@@ -16,6 +16,7 @@ import {
   type PasteMode,
   type Section,
 } from '@/domain/doc';
+import { backupEnding } from '@/domain/backup';
 import { Listeners } from '@/domain/listeners';
 import { withSayings } from '@/domain/sayings';
 import {
@@ -52,6 +53,7 @@ import { keepFile, keepText, keptFile } from '@/files/keep';
 import { pageReader } from '@/files/page-reader';
 import type { OpenedPages } from '@/files/page-reader.types';
 import { dropFolder, dropPictures, folderOf } from '@/files/pictures';
+import { dropHanded, isHanded } from '@/files/handed';
 import { takeShared } from '@/files/shared';
 import { library } from '@/storage/library';
 import { lockScreen } from '@/voice/lock-screen';
@@ -77,6 +79,7 @@ import { nobody } from '@/voice/source';
 import { engines } from '@/voice/on-phone/engine';
 import { Pc, PcKey, pcLinkIn, type PcAnswer, type PcLink } from '@/voice/pc';
 
+import { look } from './backup';
 import { takeDeck } from './deck';
 import { extras, practiceNow, readExtras, saysNow, setExtras, type Extras } from './extras';
 
@@ -176,7 +179,7 @@ function set(change: Partial<Desk>) {
 }
 
 /** Which page of the app should show. The layout goes there, as soon as it can. */
-type Wanted = '/read' | '/voices' | { pathname: '/web'; params: { address: string } };
+type Wanted = '/read' | '/voices' | '/backup' | { pathname: '/web'; params: { address: string } };
 let wanted: Wanted | null = null;
 const openers = new Listeners();
 export const onWanted = openers.add;
@@ -244,6 +247,10 @@ async function begin() {
     theme: saved.theme ?? 'auto',
     pc: link && { link, answer: null, state: 'looking' },
   });
+  if (saved.restored) {
+    tell(saved.restored);
+    void library.dropSetting('restored').catch(() => undefined);
+  }
   narrator.setSpeed(Number(saved.speed) || 1);
   translated = saved.translated ?? null;
   narrator.setSkip(desk.skip);
@@ -948,6 +955,7 @@ export async function takeFile(file: string, name: string, type = '', how: How =
     // One of 150 MB takes a while.
     set({ busy: `Adding ${title}…` });
     const place = await takeDeck(file, title);
+    dropHanded(file);
     set({ busy: null });
     return tell(
       place === null
@@ -956,6 +964,10 @@ export async function takeFile(file: string, name: string, type = '', how: How =
           ? `Words of ${title} are underlined when you translate.`
           : `${title} now fills in what your first deck doesn’t have.`,
     );
+  }
+  if (ending === backupEnding) {
+    show('/backup');
+    return look(file);
   }
   const mine = ++turn;
   set({ busy: 'Opening it…' });
@@ -1564,7 +1576,7 @@ export function takeLink(link: string): boolean {
     return true;
   }
   if (link.startsWith('file://')) {
-    void takeFile(link, decodeURIComponent(link.split('/').at(-1) ?? ''));
+    if (isHanded(link)) void takeFile(link, decodeURIComponent(link.split('/').at(-1) ?? ''));
     return true;
   }
   // The same as Shortcuts, for a link on a website or in a note.
