@@ -424,7 +424,7 @@ export class Narrator {
    * Says something by itself, to show how a voice sounds or to hear it again. The place in what is read stays.
    * `sample` and its word say where it is.
    */
-  preview(said: Line | Line[], speed = this.state.speed) {
+  preview(said: Line | Line[], speed?: number) {
     const lines = [said].flat();
     if (lines[0]) return this.previewFrom(lines[0].para, 0, (at) => lines[at] ?? null, speed);
     this.pause();
@@ -435,12 +435,12 @@ export class Narrator {
    * The same for lines that are made while it talks, such as a translation. `lineAt` gives nothing for one that
    * isn't there yet, and null after the last.
    */
-  previewFrom(name: string, first: number, lineAt: LineAt, speed = this.state.speed) {
+  previewFrom(name: string, first: number, lineAt: LineAt, speed?: number) {
     this.pause();
     this.quiet();
     this.dropTakes();
     this.set({ sample: name, sampleLine: first, sampleWord: 0 });
-    player.setSpeed(speed);
+    player.setSpeed(speed ?? this.state.speed);
     const mine = this.run;
     /** The line that no voice but the phone's can say. It waits for the ones before it. */
     let left = -1;
@@ -507,7 +507,7 @@ export class Narrator {
       look();
     }, looks);
   }
-  private previewOnPhone(name: string, at: number, lineAt: LineAt, speed: number) {
+  private previewOnPhone(name: string, at: number, lineAt: LineAt, speed?: number) {
     const line = lineAt(at);
     this.quiet();
     if (line === null) return;
@@ -521,7 +521,7 @@ export class Narrator {
     sayOnPhone(
       text,
       this.choice.phoneVoice,
-      speed,
+      speed ?? this.state.speed,
       {
         onStart: () => undefined,
         onWord: (place) => mine === this.run && this.set({ sampleWord: wordAt(place) }),

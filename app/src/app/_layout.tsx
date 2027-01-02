@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 
 import { narrator, lookForPc, lookForShared, lookForWanted, onWanted, start, takeWanted } from '@/state/desk';
 import { useDesk } from '@/ui/use-desk';
+import { StripTabs } from '@/ui/strip';
 import { useTheme } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -47,12 +48,15 @@ export default function Layout() {
 
   if (!isShown) return null;
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: theme.background },
-        statusBarStyle: theme.statusBar,
-      }}
-    />
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.background },
+          statusBarStyle: theme.statusBar,
+        }}
+      />
+      <StripTabs />
+    </>
   );
 }

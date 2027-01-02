@@ -87,13 +87,13 @@ export function Colored({
   );
 }
 
-/** What is around the two texts: the top of the page, the bars of the boxes, and the gaps. */
-const aroundTexts = { under: 340, beside: 250 };
+/** What is around the two texts: the top of the page, the bars of the boxes, the bar that plays, and the gaps. */
+const aroundTexts = { under: 360, beside: 270 };
 /** From here on there is room for both beside each other. */
 export const wideEnough = 760;
 /** The padding and the edges of a box. */
 const edgesOfBox = 2 * gap.md + 4;
-type Hear = (text: string, language: Language, isSlow: boolean) => void;
+type Hear = (text: string, language: Language) => void;
 
 const howToTap = 'Tap a word to light it in both languages, and again for its meanings.';
 
@@ -154,22 +154,15 @@ function Side({
       title={isFrench ? 'French' : 'English'}
       isMain={isFrench}
       right={
-        <View style={styles.keys}>
+        own ? (
+          <Key icon="pause" says="Stop" onPress={() => narrator.hush()} />
+        ) : (
           <Key
-            label="Slower"
-            says={`Hear the ${isFrench ? 'French' : 'English'} slower`}
-            onPress={() => onHear(text, language, true)}
+            icon="speaker"
+            says={`Hear the ${isFrench ? 'French' : 'English'}`}
+            onPress={() => onHear(text, language)}
           />
-          {own ? (
-            <Key icon="pause" says="Stop" onPress={() => narrator.hush()} />
-          ) : (
-            <Key
-              icon="speaker"
-              says={`Hear the ${isFrench ? 'French' : 'English'}`}
-              onPress={() => onHear(text, language, false)}
-            />
-          )}
-        </View>
+        )
       }>
       <ScrollView
         ref={scroller}
@@ -313,7 +306,6 @@ export function TranslationView({
 }
 
 const styles = StyleSheet.create({
-  keys: { flexDirection: 'row', gap: gap.sm },
   lined: { textDecorationLine: 'underline' },
   both: { gap: gap.lg },
   beside: { flexDirection: 'row', alignItems: 'flex-start' },

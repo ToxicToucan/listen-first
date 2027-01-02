@@ -28,6 +28,7 @@ import { SelectedKeys } from '@/ui/selected-keys';
 import { AddKeys } from '@/ui/paste';
 import { TextView } from '@/ui/text-view';
 import { fonts, gap, useTheme } from '@/ui/theme';
+import { useStrip } from '@/ui/strip';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras, useMarks } from '@/ui/use-store';
 import { placed, toggleMark } from '@/state/marks';
@@ -41,6 +42,7 @@ export default function Read() {
   const { width, height } = useWindowDimensions();
   const { doc, picking, pages, lines, textSize, isAwake, selected, isForAll } = useDesk();
   const { french } = useExtras();
+  const hasTab = useStrip() !== null;
   // A comic can be shown in English.
   const [isTurned, setTurned] = useState(false);
   const [isNaming, setNaming] = useState(false);
@@ -148,7 +150,8 @@ export default function Read() {
         <Key icon="search" says="Find, marks and contents" onPress={() => router.push('/find')} />
       )}
       {lines.length > 0 && <MarkKey />}
-      {french && lines.length > 0 && (
+      {/* On iPhone Duo it has a tab under the clock. */}
+      {french && !hasTab && lines.length > 0 && (
         <Key
           label="Translate"
           says="Translate this sentence"

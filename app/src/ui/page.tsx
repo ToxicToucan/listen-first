@@ -23,6 +23,8 @@ type PageProps = {
   right?: ReactNode;
   /** What lies over the page, such as a sheet. */
   over?: ReactNode;
+  /** Stays at the bottom, under what scrolls. */
+  bar?: ReactNode;
   scroller?: Ref<ScrollViewInstance>;
   /** As wide as the screen, for what stands beside each other on an open iPhone Duo. */
   isWide?: boolean;
@@ -31,11 +33,11 @@ type PageProps = {
   children: ReactNode;
 };
 
-export function Page({ title, right, over, scroller, isWide, isFixed, children }: PageProps) {
+export function Page({ title, right, over, bar, scroller, isWide, isFixed, children }: PageProps) {
   const insets = useSafeAreaInsets();
   const room = {
     paddingTop: Math.max(insets.top, 20),
-    paddingBottom: insets.bottom + (isFixed ? gap.md : 90),
+    paddingBottom: bar ? gap.lg : insets.bottom + (isFixed ? gap.md : 90),
     paddingLeft: gap.lg + insets.left,
     paddingRight: gap.lg + insets.right,
   };
@@ -73,8 +75,9 @@ export function Page({ title, right, over, scroller, isWide, isFixed, children }
         </ScrollView>
       )}
       <UnderClock />
+      {bar}
       {over}
-      <Note bottom={insets.bottom + 18} />
+      <Note bottom={insets.bottom + (bar ? 120 : 18)} />
     </View>
   );
 }

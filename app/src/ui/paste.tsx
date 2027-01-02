@@ -10,22 +10,36 @@ import { takePhoto } from './pick';
 import { useDesk } from './use-desk';
 import { gap, keyLook, useTheme } from './theme';
 
+type PasteKeyProps = {
+  isLarge?: boolean;
+  isAdding?: boolean;
+  /** Where the text goes, when it isn't to be read at once. */
+  onText?: (text: string) => void;
+  /** Only the drawing. */
+  isSmall?: boolean;
+};
+
 /**
  * Starts something new, or adds to what is open. Apple's own paste key doesn't ask for permission each time, so
  * it is used where there is one.
  */
-export function PasteKey({ isLarge = false, isAdding = false }: { isLarge?: boolean; isAdding?: boolean }) {
+export function PasteKey({ isLarge = false, isAdding = false, onText, isSmall = false }: PasteKeyProps) {
   const theme = useTheme();
-  const says = isAdding ? 'Paste at the end of this' : 'Paste and read';
+  const says = onText
+    ? 'Paste another text to translate'
+    : isAdding
+      ? 'Paste at the end of this'
+      : 'Paste and read';
+  const isPlain = !!onText;
   if (!Clipboard.isPasteButtonAvailable) {
     return (
       <Key
-        label="Paste"
+        label={isSmall ? undefined : 'Paste'}
         icon="paste"
         says={says}
-        isMain
+        isMain={!isPlain}
         isTall={isLarge}
-        onPress={() => void readCopied(isAdding)}
+        onPress={() => void readCopied(isAdding, onText)}
       />
     );
   }
@@ -33,19 +47,20 @@ export function PasteKey({ isLarge = false, isAdding = false }: { isLarge?: bool
     <View
       style={{
         ...keyLook(theme),
-        backgroundColor: theme.accent,
+        ...(!isPlain && { backgroundColor: theme.accent }),
       }}>
       <Clipboard.ClipboardPasteButton
         accessibilityLabel={says}
-        acceptedContentTypes={['plain-text', 'url', 'image']}
-        backgroundColor={theme.accent}
-        foregroundColor={theme.onAccent}
+        acceptedContentTypes={isPlain ? ['plain-text', 'url'] : ['plain-text', 'url', 'image']}
+        backgroundColor={isPlain ? theme.key : theme.accent}
+        foregroundColor={isPlain ? theme.onKey : theme.onAccent}
         cornerStyle="fixed"
-        displayMode="iconAndLabel"
+        displayMode={isSmall ? 'iconOnly' : 'iconAndLabel'}
         imageOptions={{ format: 'jpeg', jpegQuality: 0.9 }}
-        style={isLarge ? styles.large : styles.small}
+        style={isLarge ? styles.large : isSmall ? styles.icon : styles.small}
         onPress={(pasted) => {
-          if (pasted.type === 'text') void takeText(pasted.text, undefined, isAdding);
+          if (pasted.type === 'text')
+            void (onText ? onText(pasted.text) : takeText(pasted.text, undefined, isAdding));
           else void pastePicture(pasted.data, isAdding);
         }}
       />
@@ -90,6 +105,7 @@ export function AddKeys() {
 
 const styles = StyleSheet.create({
   large: { height: 60 },
+  icon: { height: 42, width: 42 },
   small: { height: 42, width: 104 },
   add: { gap: gap.sm },
   keys: { flexDirection: 'row', gap: gap.sm },

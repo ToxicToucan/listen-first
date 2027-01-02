@@ -232,6 +232,7 @@ async function begin() {
     pc: link && { link, answer: null, state: 'looking' },
   });
   narrator.setSpeed(Number(saved.speed) || 1);
+  translated = saved.translated ?? null;
   narrator.setSkip(desk.skip);
   applyVoice();
   sourceOf(desk.voice.from)
@@ -610,7 +611,28 @@ export function translateBegin(): number {
   return line;
 }
 /** Another sentence is shown there, or -1 for one that was written. */
-export const translateShows = (line: number) => void (shown = line);
+export function translateShows(line: number) {
+  shown = line;
+  const id = desk.doc?.id;
+  if (line < 0 || !id || id === translated) return;
+  translated = id;
+  void library.setSetting('translated', id).catch(() => undefined);
+}
+/** The text that was translated last. */
+let translated: string | null = null;
+/**
+ * What the tab Translate shows: what is read right now, or else the text that was translated last. Returns its
+ * line, or -1 when there is none yet.
+ */
+export async function translateAgain(isReading: boolean): Promise<number> {
+  await start();
+  const isHere = !!desk.doc && (isReading || narrator.now.status === 'playing');
+  const isThere = desk.recent.some(({ id }) => id === translated);
+  if (!isHere && translated && isThere && !(await openDoc(translated, false))) return -1;
+  // Its columns have to be tapped first.
+  if (desk.lines.length === 0 || desk.picking !== null) return -1;
+  return translateBegin();
+}
 /** It is closed. The voice goes on from the start of the sentence that was shown, if it was reading before. */
 export function translateDone() {
   if (shown >= 0 && isWaitingFor && narrator.now.status !== 'playing') narrator.playFrom(shown);
@@ -672,6 +694,18 @@ export async function takeText(text: string, title?: string, isAdding = false): 
   const paragraphs = paragraphsOf(text);
   if (paragraphs.length === 0) return tell('There is no text to read in that.');
   await takeParagraphs([paragraphs], title, isAdding, { text, ending: 'txt' });
+}
+
+/** On Translate a new text stays on that page, and is quiet until Play. */
+let isForTranslate = false;
+export async function takeToTranslate(text: string): Promise<void> {
+  isWaitingFor = false;
+  isForTranslate = true;
+  try {
+    await takeText(text);
+  } finally {
+    isForTranslate = false;
+  }
 }
 
 /** What is being written, and the text in Recent it is, once it was heard. */
@@ -741,7 +775,8 @@ async function takeParagraphs(
   const target = isAdding ? desk.doc : null;
   const isFull = target ? await addTo(target, sections) : false;
   if (isFull) return keepOrigin(target!.id, sections[0].id, origin);
-  if (!isLater()) turn += 1;
+  const waits = !isForTranslate && isLater();
+  if (!waits) turn += 1;
   const letters = sections.flatMap((one) => one.paragraphs).reduce((sum, { text }) => sum + text.length, 0);
   const doc: Doc = {
     id: randomUUID(),
@@ -754,7 +789,7 @@ async function takeParagraphs(
     total: 0,
     source: null,
   };
-  if (isLater()) {
+  if (waits) {
     await library.addDoc(doc);
     for (const section of sections) await library.addSection(doc.id, section);
     keepOrigin(doc.id, sections[0].id, origin);
@@ -764,8 +799,10 @@ async function takeParagraphs(
   // It is read before it is saved, so nothing waits for the storage.
   set({ doc, sections, pages: [], lines, picking: null, busy: null, before: null, selected: null });
   narrator.open(lines, doc.title);
-  narrator.play();
-  show('/read');
+  if (!isForTranslate) {
+    narrator.play();
+    show('/read');
+  }
   await library.addDoc(doc);
   for (const section of sections) await library.addSection(doc.id, section);
   keepOrigin(doc.id, sections[0].id, origin);
@@ -1462,9 +1499,10 @@ export async function goOn(): Promise<void> {
   if (!(await openDoc(last.id)) || desk.picking !== null) return;
   if (narrator.now.status !== 'playing') narrator.play();
 }
-export async function readCopied(isAdding = false): Promise<void> {
+export async function readCopied(isAdding = false, onText?: (text: string) => void): Promise<void> {
   const text = await getStringAsync().catch(() => '');
-  if (text.trim()) await takeText(text, undefined, isAdding);
+  if (text.trim() && onText) onText(text);
+  else if (text.trim()) await takeText(text, undefined, isAdding);
   else tell('Nothing to paste. Copy some text first.');
 }
 export async function lookForWanted(): Promise<void> {

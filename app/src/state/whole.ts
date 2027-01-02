@@ -61,11 +61,50 @@ export function sayFrom(line: number, language: Language, letter = 0) {
   });
 }
 
+/** Where the translation was when it stopped, to go on from the same word. The narrator keeps its own. */
+let rest: { line: number; language: Language; letter: number } | null = null;
+
 /** It keeps the place. */
 export function stopSaying() {
   const said = saidNow();
   if (!said) return;
   if (narrator.now.sample === null) return narrator.pause();
+  const line = getDesk().lines[said.line];
+  const letter = (line && lineOn(said.language, line, foundFor(line))?.words[said.word]?.from) ?? 0;
+  rest = { line: said.line, language: said.language, letter };
   narrator.hush();
   narrator.seek(said.line);
+}
+
+/** Goes on where it stopped. */
+export function goOn(language: Language) {
+  const { lines } = getDesk();
+  const { status, line } = narrator.now;
+  const isOwn = lines[line]?.language === language;
+  // After the last sentence it starts again.
+  const isOver = status === 'finished' && line >= lines.length - 1;
+  if (isOwn && (status === 'paused' || isOver)) return narrator.play();
+  const letter = rest?.line === line && rest.language === language ? rest.letter : 0;
+  sayFrom(isOver ? 0 : line, language, letter);
+}
+
+/** So many words into a sentence, back starts the same one again. */
+const begun = 2;
+/** The sentence before or after this one that isn't skipped, or null. */
+export function lineBeside(from: number, step: 1 | -1): number | null {
+  const { lines } = getDesk();
+  let at = from + step;
+  while (lines[at]?.isSkipped) at += step;
+  return lines[at] ? at : null;
+}
+/** One sentence back or forward. It goes on talking if it did, and else only the place moves. */
+export function goBy(step: 1 | -1) {
+  const said = saidNow();
+  const at = lineNow();
+  const isAgain = step < 0 && !!said && said.word > begun;
+  const to = isAgain ? at : lineBeside(at, step);
+  if (to === null) return;
+  rest = null;
+  if (said) sayFrom(to, said.language);
+  else narrator.seek(to);
 }

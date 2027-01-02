@@ -15,6 +15,7 @@ import type { IconName } from '@/ui/icons';
 import { Box, Icon, Key, Row, Words } from '@/ui/parts';
 import { PasteKey } from '@/ui/paste';
 import { pickFile, takePhoto } from '@/ui/pick';
+import { openTranslate, useStrip } from '@/ui/strip';
 import { gap, useTheme } from '@/ui/theme';
 import { useDesk, useNarrationPart } from '@/ui/use-desk';
 import { useExtras } from '@/ui/use-store';
@@ -118,10 +119,14 @@ export default function Home() {
 /** Only there while the French extra is on. */
 function French() {
   const { french } = useExtras();
+  const hasTab = useStrip() !== null;
   if (!french) return null;
   return (
     <View style={styles.keys}>
-      <Key label="Translate" icon="turn" onPress={() => router.push('/translate')} style={styles.way} />
+      {/* On iPhone Duo it has a tab under the clock. */}
+      {!hasTab && (
+        <Key label="Translate" icon="turn" onPress={() => void openTranslate()} style={styles.way} />
+      )}
       <Key label="My words" icon="notes" onPress={() => router.push('/words')} style={styles.way} />
     </View>
   );

@@ -86,6 +86,12 @@ def tap(label, seconds=15):
     time.sleep(1)
 
 
+def translate():
+    """On iPhone Duo there is a tab for it under the clock, and no key."""
+    expect("Speed ")
+    tap("Translate this sentence" if find("Translate this sentence") else "Translate")
+
+
 def stop():
     """Quiet again. The sentence can also end by itself between looking and tapping."""
     if frame := find("Stop"):
@@ -529,7 +535,7 @@ def _():
 def _():
     paste(lesson)
     listen(1, "before-translate")
-    tap("Translate this sentence")
+    translate()
     # A simulator has no translator, so its build has made-up sentences. Everything else is as on an iPhone.
     expect("Send to Google Translate")
     expect("Hear the English")
@@ -556,7 +562,19 @@ def _():
         for number in range(3):
             shot(f"heard-{language}-{number}")
         stop()
+    tap("Speed 1")
+    shot("both-speed")
+    tap("0.75 times as fast")
+    tap("Speed 0.75")
     tap("The next sentence")
+    tap("Play the ")
+    time.sleep(1)
+    shot("both-bar")
+    tap("Speed 0.75")
+    tap("1 times as fast")
+    tap("Speed 1")
+    if find("Pause"):
+        tap("Pause")
     expect("Hear the English")
     ui("swipe", 200, 300, 200, 600, "--duration", "0.3")  # A long sentence may have moved the page.
     time.sleep(1)
@@ -572,7 +590,7 @@ def _():
 def _():
     paste("Un coup d'essai. Orla compte les tours, parce que le vent se lève.")
     listen(1, "before-expression")
-    tap("Translate this sentence")
+    translate()
     expect("Hear the English")
     tap("coup d'essai, stroke of trial")
     shot("expression-lit")
@@ -586,11 +604,31 @@ def _():
     expect("essai, trial, try")
 
 
+@check("Opens the last text to translate from Home")
+def _():
+    paste(lesson)
+    listen(1, "before-tab")
+    translate()
+    expect("Hear the English")
+    tap("Back")
+    time.sleep(1)
+    if find("Pause"):
+        tap("Pause")
+    tap("Back")
+    expect("Paste and read")
+    shot("home-tab")
+    tap("Translate")
+    expect("sentence ")
+    shot("tab")
+    tap("Back")
+    expect("Paste and read")
+
+
 @check("Translates the whole text")
 def _():
     paste(lesson)
     listen(1, "before-whole")
-    tap("Translate this sentence")
+    translate()
     tap("Translate the whole text")
     expect("Show one sentence")
     shot("whole")
@@ -600,6 +638,11 @@ def _():
             time.sleep(1.5)
             shot(f"whole-{language}-{number}")
         stop()
+    tap("The next sentence")
+    tap("Play the English")
+    time.sleep(2)
+    shot("whole-bar")
+    tap("Pause")
     tap("Larger")
     time.sleep(1)
     # Any French word that is in view: what was scrolled away is in the list too.

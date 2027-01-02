@@ -1,7 +1,7 @@
 /** The bar that plays. It is always in the same place, and everything for listening is on it. */
 
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { narrator, type Desk } from '@/state/desk';
@@ -40,7 +40,6 @@ type Edges = { bottom: number; left?: number; right?: number };
 
 /** Its color runs to the edges of the screen, and `insets` keep the keys clear of the camera and the clock. */
 export function Dock({ insets }: { insets: Edges }) {
-  const theme = useTheme();
   const desk = useDesk();
   const { status, isWaiting, isStandIn, isSilent, speed } = useNarration();
   const { lines } = desk;
@@ -66,9 +65,66 @@ export function Dock({ insets }: { insets: Edges }) {
           : length > 0
             ? `${share}% · ${left} · ${isFrench ? frenchName(desk) : voiceName(desk)}`
             : 'Nothing to read yet';
+  const isWide = width >= widthForIcon;
+  return (
+    <Bar
+      insets={insets}
+      said={said}
+      sheet={<Listening />}
+      isOpen={isOpen}
+      onClose={() => setOpen(false)}
+      onWidth={setWidth}>
+      <Key
+        icon="rewind"
+        says={`Back ${desk.skip} seconds`}
+        onPress={() => narrator.skip(-desk.skip)}
+        style={barKeys.key}
+      />
+      <Key
+        icon={isPlaying ? 'pause' : 'play'}
+        says={isPlaying ? 'Pause' : 'Play'}
+        isMain
+        isDisabled={length === 0}
+        onPress={() => (isPlaying ? narrator.pause() : narrator.play())}
+        style={barKeys.play}
+      />
+      <Key
+        icon="skip"
+        says={`Forward ${desk.skip} seconds`}
+        onPress={() => narrator.skip(desk.skip)}
+        style={barKeys.key}
+      />
+      <Key
+        label={`${speed}×`}
+        icon={isWide ? 'clock' : undefined}
+        says={`Speed ${speed}, sleep timer and more`}
+        isOn={isOpen}
+        onPress={() => setOpen(!isOpen)}
+        style={[barKeys.speed, isWide && styles.wider]}
+      />
+      <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={barKeys.key} />
+    </Bar>
+  );
+}
+
+type BarProps = {
+  insets: Edges;
+  /** A line over the keys. */
+  said: string;
+  /** What comes up from it. */
+  sheet: ReactNode;
+  isOpen: boolean;
+  onClose: () => void;
+  onWidth?: (width: number) => void;
+  children: ReactNode;
+};
+
+/** The look of a bar that plays, for every page that has one. */
+export function Bar({ insets, said, sheet, isOpen, onClose, onWidth, children }: BarProps) {
+  const theme = useTheme();
   return (
     <>
-      {isOpen && <Beside onClose={() => setOpen(false)} />}
+      {isOpen && <Beside onClose={onClose} />}
       <View
         style={[
           styles.dock,
@@ -80,55 +136,29 @@ export function Dock({ insets }: { insets: Edges }) {
             paddingRight: 14 + (insets.right ?? 0),
           },
         ]}>
-        <Sheet isOpen={isOpen} onClose={() => setOpen(false)}>
-          <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-            <Listening />
-          </View>
+        <Sheet isOpen={isOpen} onClose={onClose}>
+          <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>{sheet}</View>
         </Sheet>
         <Words kind="small" color={theme.onBarMuted} numberOfLines={1} accessibilityLiveRegion="polite">
           {said}
         </Words>
-        <View style={styles.keys} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-          <Key
-            icon="rewind"
-            says={`Back ${desk.skip} seconds`}
-            onPress={() => narrator.skip(-desk.skip)}
-            style={styles.key}
-          />
-          <Key
-            icon={isPlaying ? 'pause' : 'play'}
-            says={isPlaying ? 'Pause' : 'Play'}
-            isMain
-            isDisabled={length === 0}
-            onPress={() => (isPlaying ? narrator.pause() : narrator.play())}
-            style={styles.play}
-          />
-          <Key
-            icon="skip"
-            says={`Forward ${desk.skip} seconds`}
-            onPress={() => narrator.skip(desk.skip)}
-            style={styles.key}
-          />
-          <Key
-            label={`${speed}×`}
-            icon={width >= widthForIcon ? 'clock' : undefined}
-            says={`Speed ${speed}, sleep timer and more`}
-            isOn={isOpen}
-            onPress={() => setOpen(!isOpen)}
-            style={[styles.speed, width >= widthForIcon && styles.wider]}
-          />
-          <Key icon="speaker" says="Voices" onPress={() => router.push('/voices')} style={styles.key} />
+        <View
+          style={styles.keys}
+          onLayout={onWidth && (({ nativeEvent }) => onWidth(nativeEvent.layout.width))}>
+          {children}
         </View>
       </View>
     </>
   );
 }
 
+export const barKeys = StyleSheet.create({
+  key: { flexGrow: 1, flexBasis: 0, minHeight: 48, width: undefined },
+  play: { flexGrow: 1.6, flexBasis: 0, minHeight: 48, width: undefined },
+  speed: { flexGrow: 1.3, flexBasis: 0, paddingHorizontal: 0 },
+});
 const styles = StyleSheet.create({
   dock: { borderTopWidth: 2, paddingTop: 9, gap: gap.sm },
   keys: { flexDirection: 'row', gap: gap.sm },
-  key: { flexGrow: 1, flexBasis: 0, minHeight: 48, width: undefined },
-  play: { flexGrow: 1.6, flexBasis: 0, minHeight: 48, width: undefined },
   wider: { flexGrow: 1.9 },
-  speed: { flexGrow: 1.3, flexBasis: 0, paddingHorizontal: 0 },
 });
