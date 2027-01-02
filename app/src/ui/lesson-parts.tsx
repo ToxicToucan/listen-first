@@ -197,7 +197,7 @@ function WordLine({ french, english, note, signs, lit, onPress }: WordLineProps)
       </View>
       <View style={styles.more}>
         <Words style={[styles.fit, look('english')]}>{english}</Words>
-        {signs && <Signs color={theme.text}>{plainSpelling(signs)}</Signs>}
+        {signs && <Signs color={theme.muted}>{plainSpelling(signs)}</Signs>}
         {note && (
           <Words kind="small" color={theme.muted}>
             {segmentsOf(note).map(({ text, start, isSigns }) =>
